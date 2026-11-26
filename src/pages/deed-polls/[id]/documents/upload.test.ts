@@ -1,4 +1,12 @@
-import { findDeedPoll, findDocumentTypes, InvalidInputError, NotFoundError, uploadDocument } from "@hmcts/deed-poll";
+import {
+  findDeedPoll,
+  findDocumentTypes,
+  InvalidInputError,
+  NotFoundError,
+  UPLOAD_CONTENT_ACTIVE_PDF,
+  UPLOAD_CONTENT_UNSAFE_WORD,
+  uploadDocument
+} from "@hmcts/deed-poll";
 import express, { type Request, type Response } from "express";
 import supertest from "supertest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -28,11 +36,17 @@ function request(body: Record<string, unknown> = {}, file?: unknown): Request {
   return Object.assign(pageRequest({ params: { id: "case-1" }, body, accessToken: "session-token" }), { file }) as unknown as Request;
 }
 
+/** The background submission's request: the same body and file, asking for JSON as upload-precheck.ts does. */
+function jsonRequest(body: Record<string, unknown> = {}, file?: unknown): Request {
+  return Object.assign(request(body, file), { accepts: (types: string[]) => (types.includes("json") ? "json" : false) }) as unknown as Request;
+}
+
 function response() {
-  const res = { render: vi.fn(), redirect: vi.fn(), status: vi.fn(), locals: {} } as unknown as Response & {
+  const res = { render: vi.fn(), redirect: vi.fn(), status: vi.fn(), json: vi.fn(), locals: {} } as unknown as Response & {
     render: ReturnType<typeof vi.fn>;
     redirect: ReturnType<typeof vi.fn>;
     status: ReturnType<typeof vi.fn>;
+    json: ReturnType<typeof vi.fn>;
   };
   res.status.mockReturnValue(res);
   return res;
@@ -310,6 +324,105 @@ describe("document upload page", () => {
 
       expect(uploadDocument).not.toHaveBeenCalled();
       expect(res.redirect).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("the background submission (Accept: application/json)", () => {
+    const valid = { documentTypeId: TYPE_ID, direction: "Incoming" };
+
+    it("should answer 200 with the documents tab's address instead of redirecting", async () => {
+      // Arrange
+      const res = response();
+
+      // Act
+      await handler(jsonRequest(valid, aFile), res);
+
+      // Assert
+      expect(res.status).toHaveBeenCalledWith(200);
+      expect(res.json).toHaveBeenCalledWith({ location: "/deed-polls/case-1#documents" });
+      expect(res.redirect).not.toHaveBeenCalled();
+    });
+
+    it("should answer 400 with the field and message, and read nothing to render", async () => {
+      // Arrange
+      const res = response();
+      vi.clearAllMocks();
+
+      // Act
+      await handler(jsonRequest({ direction: "Incoming" }, aFile), res);
+
+      // Assert
+      expect(res.status).toHaveBeenCalledWith(400);
+      expect(res.json).toHaveBeenCalledWith({ field: "documentTypeId", message: expect.any(String) });
+      expect(res.render).not.toHaveBeenCalled();
+      expect(findDeedPoll).not.toHaveBeenCalled();
+      expect(findDocumentTypes).not.toHaveBeenCalled();
+    });
+
+    it.each([UPLOAD_CONTENT_ACTIVE_PDF, UPLOAD_CONTENT_UNSAFE_WORD])("should add the re-save help to api's refusal %s", async (message) => {
+      // Arrange
+      vi.mocked(uploadDocument).mockRejectedValue(new InvalidInputError(message, [{ field: "file", message }]));
+      const res = response();
+
+      // Act
+      await handler(jsonRequest(valid, aFile), res);
+
+      // Assert
+      expect(res.json).toHaveBeenCalledWith({ field: "file", message, help: "resave" });
+    });
+
+    it("should not add the help to a size refusal", async () => {
+      // Arrange
+      const message = "The file must be smaller than 25MB";
+      vi.mocked(uploadDocument).mockRejectedValue(new InvalidInputError(message, [{ field: "file", message }]));
+      const res = response();
+
+      // Act
+      await handler(jsonRequest(valid, aFile), res);
+
+      // Assert
+      expect(res.json).toHaveBeenCalledWith({ field: "file", message });
+    });
+  });
+
+  describe("an ordinary form post keeps today's behaviour", () => {
+    it("should redirect on success and never answer JSON", async () => {
+      // Arrange
+      const res = response();
+
+      // Act
+      await handler(request({ documentTypeId: TYPE_ID, direction: "Incoming" }, aFile), res);
+
+      // Assert
+      expect(res.redirect).toHaveBeenCalledWith("/deed-polls/case-1#documents");
+      expect(res.json).not.toHaveBeenCalled();
+    });
+
+    it.each([UPLOAD_CONTENT_ACTIVE_PDF, UPLOAD_CONTENT_UNSAFE_WORD])("should re-render api's refusal %s with the re-save help", async (message) => {
+      // Arrange
+      vi.mocked(uploadDocument).mockRejectedValue(new InvalidInputError(message, [{ field: "file", message }]));
+      const res = response();
+
+      // Act
+      await handler(request({ documentTypeId: TYPE_ID, direction: "Incoming" }, aFile), res);
+
+      // Assert
+      expect(res.status).toHaveBeenCalledWith(400);
+      expect(res.render.mock.calls[0][1]).toMatchObject({ errorField: "file", errorMessage: message, showResaveHelp: true });
+      expect(res.json).not.toHaveBeenCalled();
+    });
+
+    it("should re-render a size refusal without the help", async () => {
+      // Arrange
+      const message = "The file must be smaller than 25MB";
+      vi.mocked(uploadDocument).mockRejectedValue(new InvalidInputError(message, [{ field: "file", message }]));
+      const res = response();
+
+      // Act
+      await handler(request({ documentTypeId: TYPE_ID, direction: "Incoming" }, aFile), res);
+
+      // Assert
+      expect(res.render.mock.calls[0][1]).toMatchObject({ showResaveHelp: false });
     });
   });
 });

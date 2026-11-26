@@ -258,16 +258,16 @@ Task 4 measures against these.
 
 ### Task 2: The route's JSON answers, and help on server-rendered refusals
 
-- [ ] In **`src/pages/deed-polls/[id]/documents/upload.ts`**, when the request `Accept`s `application/json`
+- [x] In **`src/pages/deed-polls/[id]/documents/upload.ts`**, when the request `Accept`s `application/json`
   (`req.accepts(["html", "json"]) === "json"`), answer per Decision 4. Leave every other path unchanged.
-- [ ] Add `resaveHelp` and `gatewayFallback` to `en` (Decision 3 and the user journey's wording). Pass the help to
+- [x] Add `resaveHelp` and `gatewayFallback` to `en` (Decision 3 and the user journey's wording). Pass the help to
   the template when the rendered `file` message is `UPLOAD_CONTENT_ACTIVE_PDF` or `UPLOAD_CONTENT_UNSAFE_WORD`.
-- [ ] Route tests (follow the existing ones beside this route, or the nearest page tests):
+- [x] Route tests (follow the existing ones beside this route, or the nearest page tests):
   - JSON success → `200` with `location`; JSON refusal → `400` with field and message, and help for active content;
   - an HTML request → today's redirect and re-render, unchanged;
   - a server-rendered `ACTIVE_PDF` refusal shows the help;
   - a size refusal doesn't.
-- [ ] Validation Commands green.
+- [x] Validation Commands green.
 
 ### Task 3: The browser script and the template
 
