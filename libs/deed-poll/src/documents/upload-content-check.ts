@@ -32,6 +32,13 @@ const MAX_PART_BYTES = 1024 * 1024;
 /** The most the check inflates across every part, after which it stops reading and accepts. */
 const MAX_INFLATED_BYTES = 2 * 1024 * 1024;
 const EXTERNAL_RELATIONSHIP_TYPES = ["/attachedTemplate", "/oleObject", "/frame"];
+const CONTENT_TYPES_NAMESPACE = "http://schemas.openxmlformats.org/package/2006/content-types";
+const RELATIONSHIPS_NAMESPACE = "http://schemas.openxmlformats.org/package/2006/relationships";
+/**
+ * One segment of a part name POI would keep: OPC's unreserved and sub-delimiter characters, never ending in a dot.
+ * A space is kept too, because POI encodes it as `%20` (Birch's review) and so checks that part like any other.
+ */
+const PART_SEGMENT = /^[A-Za-z0-9\-._~!$&'()*+,;=:@ ]*[A-Za-z0-9\-_~!$&'()*+,;=:@]$/;
 
 /**
  * api's answer for this file, or `undefined` if api would accept its content as far as this port can tell.
@@ -145,7 +152,8 @@ async function checkWord(bytes: Uint8Array): Promise<UploadContentRefusal | unde
  * a part that exists, and a `.rels` part counts only if its source does, so an orphan entry refuses nothing.
  */
 async function unsafeWordPackage(bytes: Uint8Array, entries: ZipEntry[]): Promise<boolean> {
-  const parts = entries.filter((entry) => !entry.name.endsWith("/") && entry.name !== "[Content_Types].xml");
+  // POI drops an entry whose name is not a valid part name, so it is never checked; keep only the ones it would keep.
+  const parts = entries.filter((entry) => !entry.name.endsWith("/") && entry.name !== "[Content_Types].xml" && isPartName(entry.name));
   const partNames = new Set(parts.map((entry) => `/${entry.name}`.toLowerCase()));
   for (const part of partNames) {
     if (part.endsWith("/vbaproject.bin") || part.includes("/activex/") || part.startsWith("/word/embeddings/")) {
@@ -155,7 +163,7 @@ async function unsafeWordPackage(bytes: Uint8Array, entries: ZipEntry[]): Promis
 
   const budget = { left: MAX_INFLATED_BYTES };
   const contentTypes = entries.find((entry) => entry.name === "[Content_Types].xml");
-  const typesXml = contentTypes ? await readText(bytes, contentTypes, budget) : undefined;
+  const typesXml = contentTypes ? plainOpcXml(await readText(bytes, contentTypes, budget), CONTENT_TYPES_NAMESPACE) : undefined;
   if (typesXml !== undefined && partContentTypes(typesXml, parts).some((type) => /vbaproject|macroenabled|activex/.test(type.toLowerCase()))) {
     return true;
   }
@@ -165,7 +173,7 @@ async function unsafeWordPackage(bytes: Uint8Array, entries: ZipEntry[]): Promis
     if (source === undefined || (source !== "" && !partNames.has(source.toLowerCase()))) {
       continue;
     }
-    const xml = await readText(bytes, rels, budget);
+    const xml = plainOpcXml(await readText(bytes, rels, budget), RELATIONSHIPS_NAMESPACE);
     if (xml !== undefined && externalUnsafeRelationship(xml)) {
       return true;
     }
@@ -184,6 +192,10 @@ function partContentTypes(xml: string, parts: ZipEntry[]): string[] {
   }
   for (const attributes of elements(xml, "Override")) {
     if (attributes.PartName !== undefined && attributes.ContentType !== undefined) {
+      if (attributes.PartName.includes("%")) {
+        // POI matches an override to its part as a URI, decoding it; rather than repeat that, check no types at all.
+        return [];
+      }
       overrides.set(attributes.PartName.toLowerCase(), attributes.ContentType);
     }
   }
@@ -221,14 +233,37 @@ function relationshipSource(relsName: string): string | undefined {
   return match[2] === "" ? "" : `/${match[1]}${match[2]}`;
 }
 
+/** Whether POI would keep this zip entry as a part: non-empty segments of OPC's characters, none ending in a dot. */
+function isPartName(name: string): boolean {
+  return name.split("/").every((segment) => PART_SEGMENT.test(segment));
+}
+
 /**
- * The attributes of every `<name …>` element, namespace prefix allowed, with comments removed and the five XML
- * entities and numeric references decoded. Enough for the flat lists these two parts are; not a general XML parser.
+ * The part's text with comments removed, but only if this port can read it as POI does: one root in the OPC namespace
+ * given as the default `xmlns`, no prefixed element, and no CDATA section or processing instruction after the XML
+ * declaration, any of which could make text look like an element POI never sees. Otherwise `undefined`, and the part
+ * is skipped (accepted), never refused on a guess.
  */
-function elements(xml: string, name: string): Record<string, string>[] {
-  const text = xml.replace(/<!--[\s\S]*?-->/g, "");
+function plainOpcXml(xml: string | undefined, namespace: string): string | undefined {
+  if (xml === undefined) {
+    return undefined;
+  }
+  const text = xml.replace(/^\uFEFF?\s*<\?xml[^?]*\?>/, "").replace(/<!--[\s\S]*?-->/g, "");
+  if (text.includes("<?") || text.includes("<![CDATA[") || /<\/?[\w.-]+:[\w.-]+/.test(text)) {
+    return undefined;
+  }
+  const root = /<([\w.-]+)((?:\s+[\w.:-]+\s*=\s*(?:"[^"]*"|'[^']*'))*)\s*\/?>/.exec(text);
+  const rootNamespace = root ? /\sxmlns\s*=\s*(?:"([^"]*)"|'([^']*)')/.exec(root[2]) : null;
+  return rootNamespace && (rootNamespace[1] ?? rootNamespace[2]) === namespace ? text : undefined;
+}
+
+/**
+ * The attributes of every unprefixed `<name …>` element in a part `plainOpcXml` has passed, reading quoted values
+ * whole (so a `>` inside one does not end the tag), with the five XML entities and numeric references decoded.
+ */
+function elements(text: string, name: string): Record<string, string>[] {
   const found: Record<string, string>[] = [];
-  for (const tag of text.matchAll(new RegExp(`<(?:[\\w.-]+:)?${name}(\\s[^>]*)?/?>`, "g"))) {
+  for (const tag of text.matchAll(new RegExp(`<${name}((?:\\s+[\\w.:-]+\\s*=\\s*(?:"[^"]*"|'[^']*'))*)\\s*/?>`, "g"))) {
     const attributes: Record<string, string> = {};
     for (const attribute of (tag[1] ?? "").matchAll(/([\w.:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) {
       attributes[attribute[1]] = decodeEntities(attribute[2] ?? attribute[3] ?? "");
@@ -275,8 +310,14 @@ function zipEntries(bytes: Uint8Array): ZipEntry[] | undefined {
     if (offset + 46 + nameLength > end) {
       return undefined;
     }
+    const name = new TextDecoder().decode(bytes.subarray(offset + 46, offset + 46 + nameLength));
+    if (localName(bytes, view.getUint32(offset + 42, true)) !== name) {
+      // api streams the local headers and never reads this directory, so a disagreement means this port would
+      // check names api does not see: accept and leave the file to api.
+      return undefined;
+    }
     entries.push({
-      name: new TextDecoder().decode(bytes.subarray(offset + 46, offset + 46 + nameLength)),
+      name,
       method: view.getUint16(offset + 10, true),
       compressedSize: view.getUint32(offset + 20, true),
       uncompressedSize: view.getUint32(offset + 24, true),
@@ -285,6 +326,16 @@ function zipEntries(bytes: Uint8Array): ZipEntry[] | undefined {
     offset += 46 + nameLength + extraLength + commentLength;
   }
   return entries;
+}
+
+/** The name in the local header at `offset`, as api's `ZipInputStream` reads it, or `undefined` if there is none. */
+function localName(bytes: Uint8Array, offset: number): string | undefined {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (offset + 30 > bytes.length || view.getUint32(offset, true) !== 0x04034b50) {
+    return undefined;
+  }
+  const length = view.getUint16(offset + 26, true);
+  return offset + 30 + length <= bytes.length ? new TextDecoder().decode(bytes.subarray(offset + 30, offset + 30 + length)) : undefined;
 }
 
 function findEndOfCentralDirectory(view: DataView): number {

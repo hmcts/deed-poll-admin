@@ -223,6 +223,82 @@ describe("documents/upload-content-check", () => {
       expect(await check(await docx({ "word/_rels/document.xml.rels": rels }), DOCX)).toBeUndefined();
     });
 
+    describe("only what api's POI would read (Birch's review, 2026-11-26)", () => {
+      const macroDefault = (extension: string) =>
+        CONTENT_TYPES.replace("</Types>", `<Default Extension="${extension}" ContentType="application/vnd.ms-word.document.macroEnabled.main+xml"/></Types>`);
+      const external = (type: string) =>
+        `<Relationship Id="rId9" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/${type}" Target="http://example.test/t" TargetMode="External"/>`;
+
+      it("should accept when the central directory names an entry differently from its local header", async () => {
+        expect(
+          await check(await docx({ "word/media/abcd.bin": "x" }, { centralNames: { "word/media/abcd.bin": "word/vbaProject.bin" } }), DOCX)
+        ).toBeUndefined();
+      });
+
+      it.each(["word./vbaProject.bin", "word/embeddings/x.", "word/embeddings/%41.bin", "word/embeddings//a.bin"])(
+        "should accept %s, which POI drops as an invalid part name",
+        async (name) => {
+          expect(await check(await docx({ [name]: "x" }), DOCX)).toBeUndefined();
+        }
+      );
+
+      it("should still refuse an embedding whose name has a space, which POI keeps as %20", async () => {
+        expect((await check(await docx({ "word/embeddings/a b.bin": "x" }), DOCX))?.message).toBe(UPLOAD_CONTENT_UNSAFE_WORD);
+      });
+
+      it("should accept a macro-enabled Default in a foreign namespace, which POI never reads", async () => {
+        const types = CONTENT_TYPES.replace(
+          "</Types>",
+          `<x:Default xmlns:x="urn:other" Extension="xml" ContentType="application/vnd.ms-word.document.macroEnabled.main+xml"/></Types>`
+        );
+        expect(await check(await docx({ "[Content_Types].xml": types, "word/styles.xml": "<x/>" }), DOCX)).toBeUndefined();
+      });
+
+      it("should accept an external relationship in a foreign namespace", async () => {
+        const rels = documentRels(
+          `<x:Relationship xmlns:x="urn:other" Id="rId9" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/attachedTemplate" Target="t" TargetMode="External"/>`
+        );
+        expect(await check(await docx({ "word/_rels/document.xml.rels": rels }), DOCX)).toBeUndefined();
+      });
+
+      it("should accept a relationships part whose root is not in the OPC namespace", async () => {
+        const rels = `<Relationships xmlns="urn:other">${external("oleObject")}</Relationships>`;
+        expect(await check(await docx({ "word/_rels/document.xml.rels": rels }), DOCX)).toBeUndefined();
+      });
+
+      it.each([
+        ["CDATA", (inner: string) => `<![CDATA[${inner}]]>`],
+        ["a processing instruction", (inner: string) => `<?x ${inner} ?>`]
+      ])("should accept markup-like text inside %s in a .rels part", async (_label, wrap) => {
+        expect(await check(await docx({ "word/_rels/document.xml.rels": documentRels(wrap(external("attachedTemplate"))) }), DOCX)).toBeUndefined();
+      });
+
+      it("should accept a macro-enabled Default hidden in CDATA in the content types", async () => {
+        const types = CONTENT_TYPES.replace("</Types>", `<![CDATA[<Default Extension="bin" ContentType="application/vnd.ms-office.vbaProject"/>]]></Types>`);
+        expect(await check(await docx({ "[Content_Types].xml": types, "word/data.bin": "x" }), DOCX)).toBeUndefined();
+      });
+
+      it("should skip the type check when an Override is percent-encoded, as POI decodes it", async () => {
+        const types = macroDefault("xml")
+          .replace('<Default Extension="xml" ContentType="application/xml"/>', "")
+          .replace("</Types>", `<Override PartName="/word/%61.xml" ContentType="application/xml"/></Types>`);
+        // `/word/%61.xml` is POI's `/word/a.xml`, so that part is application/xml there, not the macro-enabled Default.
+        expect(await check(await docx({ "[Content_Types].xml": types, "word/a.xml": "<x/>" }), DOCX)).toBeUndefined();
+      });
+
+      it("should still refuse an external template whose quoted Target holds a >", async () => {
+        const rels = documentRels(
+          `<Relationship Id="rId9" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/attachedTemplate" Target="a>b" TargetMode="External"/>`
+        );
+        expect((await check(await docx({ "word/_rels/document.xml.rels": rels }), DOCX))?.message).toBe(UPLOAD_CONTENT_UNSAFE_WORD);
+      });
+
+      it("should still read the content types and relationships behind an XML declaration and a byte order mark", async () => {
+        const rels = `\uFEFF<?xml version="1.0" encoding="UTF-8"?>${documentRels(external("frame")).replace(/^<\?xml[^?]*\?>/, "")}`;
+        expect((await check(await docx({ "word/_rels/document.xml.rels": rels }), DOCX))?.message).toBe(UPLOAD_CONTENT_UNSAFE_WORD);
+      });
+    });
+
     it.skipIf(!canDeflate)("should read a deflated .rels part", async () => {
       const rels = documentRels(
         `<Relationship Id="rId9" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/frame" Target="http://example.test/" TargetMode="External"/>`
@@ -252,13 +328,13 @@ function documentRels(relationships: string): string {
 }
 
 /** A minimal DOCX: content types, package relationships and the main part, with `extra` added or replacing. */
-async function docx(extra: Record<string, string> = {}, options: { deflate?: boolean } = {}): Promise<Uint8Array> {
+async function docx(extra: Record<string, string> = {}, options: { deflate?: boolean; centralNames?: Record<string, string> } = {}): Promise<Uint8Array> {
   const files = { "[Content_Types].xml": CONTENT_TYPES, "_rels/.rels": PACKAGE_RELS, "word/document.xml": DOCUMENT, ...extra };
-  return zip(files, options.deflate ?? false);
+  return zip(files, options.deflate ?? false, options.centralNames ?? {});
 }
 
 /** A zip with every entry stored, or deflated with the platform's `CompressionStream`; CRCs are left zero. */
-async function zip(files: Record<string, string>, deflate: boolean): Promise<Uint8Array> {
+async function zip(files: Record<string, string>, deflate: boolean, centralNames: Record<string, string> = {}): Promise<Uint8Array> {
   const locals: Uint8Array[] = [];
   const centrals: Uint8Array[] = [];
   let offset = 0;
@@ -276,15 +352,17 @@ async function zip(files: Record<string, string>, deflate: boolean): Promise<Uin
     lv.setUint16(26, nameBytes.length, true);
     local.set(nameBytes, 30);
     local.set(data, 30 + nameBytes.length);
-    const central = new Uint8Array(46 + nameBytes.length);
+    // The central directory may name the entry differently from its local header, as a crafted file can.
+    const centralName = encoder.encode(centralNames[name] ?? name);
+    const central = new Uint8Array(46 + centralName.length);
     const cv = new DataView(central.buffer);
     cv.setUint32(0, 0x02014b50, true);
     cv.setUint16(10, method, true);
     cv.setUint32(20, data.length, true);
     cv.setUint32(24, raw.length, true);
-    cv.setUint16(28, nameBytes.length, true);
+    cv.setUint16(28, centralName.length, true);
     cv.setUint32(42, offset, true);
-    central.set(nameBytes, 46);
+    central.set(centralName, 46);
     locals.push(local);
     centrals.push(central);
     offset += local.length;
