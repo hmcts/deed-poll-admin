@@ -94,10 +94,10 @@ describe("initUploadPrecheck", () => {
     await vi.waitFor(() => expect(location.assign).toHaveBeenCalledWith("/deed-polls/case-1#documents"));
   });
 
-  it("should never navigate to an address that is not this site's own path", async () => {
+  it.each(["//elsewhere.test/x", "/\\elsewhere.test/x", "https://elsewhere.test/x"])("should never navigate to %s, which is not this site", async (target) => {
     // Arrange
     const { document, fetch, location } = page(FORM);
-    fetch.mockResolvedValue(json(200, { location: "//elsewhere.test/x" }));
+    fetch.mockResolvedValue(json(200, { location: target }));
     choose(document, pdf("/Type /Catalog"));
     initUploadPrecheck();
 
@@ -227,10 +227,48 @@ describe("initUploadPrecheck", () => {
   });
 });
 
+describe("when something goes wrong in the browser", () => {
+  it("should post the form the plain way when the file cannot be read", async () => {
+    // Arrange
+    const { document, fetch } = page(FORM);
+    choose(document, { name: "moved.pdf", type: "application/pdf", size: 10, arrayBuffer: () => Promise.reject(new Error("NotReadableError")) });
+    const form = document.querySelector("form") as HTMLFormElement;
+    const plainPost = vi.spyOn(form, "submit").mockImplementation(() => {});
+    initUploadPrecheck();
+
+    // Act
+    submit(document);
+
+    // Assert
+    await vi.waitFor(() => expect(plainPost).toHaveBeenCalledOnce());
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("should show the fallback when an answer's body cannot be read", async () => {
+    // Arrange
+    const { document, fetch } = page(FORM);
+    fetch.mockResolvedValue({
+      type: "basic",
+      status: 403,
+      headers: new Headers({ "content-type": "text/html" }),
+      text: () => Promise.reject(new TypeError("network error"))
+    } as unknown as Response);
+    choose(document, pdf("/Type /Catalog"));
+    initUploadPrecheck();
+
+    // Act
+    submit(document);
+
+    // Assert
+    await vi.waitFor(() => expect(document.getElementById("file-error")?.textContent).toContain(FALLBACK));
+    expect((document.querySelector("button") as HTMLButtonElement).disabled).toBe(false);
+  });
+});
+
 function page(body: string) {
   const { window } = new JSDOM(`<!doctype html><body>${body}</body>`, { url: "https://admin.test/deed-polls/case-1/documents/upload" });
   const fetch = vi.fn();
-  const location = { assign: vi.fn(), reload: vi.fn() };
+  const location = { assign: vi.fn(), reload: vi.fn(), href: window.location.href, origin: window.location.origin };
   vi.stubGlobal("document", window.document);
   vi.stubGlobal("FormData", window.FormData);
   vi.stubGlobal("HTMLInputElement", window.HTMLInputElement);

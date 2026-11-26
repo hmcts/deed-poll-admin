@@ -37,15 +37,22 @@ async function submit(form: HTMLFormElement, body: FormData): Promise<void> {
   setBusy(form, button, true);
   let navigating = false;
   try {
-    const file = form.querySelector<HTMLInputElement>('input[type="file"]')?.files?.[0];
-    if (file) {
+    let refused: Awaited<ReturnType<typeof checkUploadContent>>;
+    try {
+      const file = form.querySelector<HTMLInputElement>('input[type="file"]')?.files?.[0];
       // A file over the limit is refused on its size alone, without reading 25 MB into memory.
-      const bytes = file.size > MAX_UPLOAD_BYTES ? new Uint8Array() : new Uint8Array(await file.arrayBuffer());
-      const refused = await checkUploadContent(bytes, file.type, file.size);
-      if (refused) {
-        showError(form, refused.field, refused.message, refused.help === "resave");
-        return;
-      }
+      const bytes = !file || file.size > MAX_UPLOAD_BYTES ? new Uint8Array() : new Uint8Array(await file.arrayBuffer());
+      refused = file ? await checkUploadContent(bytes, file.type, file.size) : undefined;
+    } catch {
+      // The browser could not read the file (moved or changed on disk since it was chosen), or the check itself
+      // failed: post the form the plain way, exactly as with no script, rather than leave the click doing nothing.
+      navigating = true;
+      form.submit();
+      return;
+    }
+    if (refused) {
+      showError(form, refused.field, refused.message, refused.help === "resave");
+      return;
     }
     navigating = await send(form, body);
   } finally {
@@ -62,6 +69,17 @@ async function send(form: HTMLFormElement, body: FormData): Promise<boolean> {
     showGatewayFallback(form);
     return false;
   }
+  try {
+    return await answer(form, response);
+  } catch {
+    // An answer whose body could not be read is no answer from admin.
+    showGatewayFallback(form);
+    return false;
+  }
+}
+
+/** Each kind of answer to the background post; true when the page is being replaced. */
+async function answer(form: HTMLFormElement, response: Response): Promise<boolean> {
   if (response.type === "opaqueredirect") {
     // The session has gone and sign-in wants a navigation; the file has to be chosen again, as browsers never keep it.
     location.reload();
@@ -72,13 +90,14 @@ async function send(form: HTMLFormElement, body: FormData): Promise<boolean> {
     return false;
   }
   if ((response.headers.get("content-type") ?? "").includes("application/json")) {
-    const answer = (await response.json().catch(() => null)) as UploadAnswer | null;
-    if (response.status === 200 && typeof answer?.location === "string" && answer.location.startsWith("/") && !answer.location.startsWith("//")) {
-      location.assign(answer.location);
+    const body = (await response.json().catch(() => null)) as UploadAnswer | null;
+    const target = response.status === 200 ? sameOriginPath(body?.location) : undefined;
+    if (target !== undefined) {
+      location.assign(target);
       return true;
     }
-    if (response.status === 400 && typeof answer?.field === "string" && typeof answer.message === "string") {
-      showError(form, answer.field, answer.message, answer.help === "resave");
+    if (response.status === 400 && typeof body?.field === "string" && typeof body.message === "string") {
+      showError(form, body.field, body.message, body.help === "resave");
       return false;
     }
     showGatewayFallback(form);
@@ -90,6 +109,20 @@ async function send(form: HTMLFormElement, body: FormData): Promise<boolean> {
   document.write(html);
   document.close();
   return true;
+}
+
+/**
+ * The address to go to, only if the browser resolves it to this site: a string test is not enough, because a browser
+ * reads `/\host` as `//host`.
+ */
+function sameOriginPath(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  try {
+    const url = new URL(value, location.href);
+    return url.origin === location.origin ? `${url.pathname}${url.search}${url.hash}` : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 function showGatewayFallback(form: HTMLFormElement): void {
