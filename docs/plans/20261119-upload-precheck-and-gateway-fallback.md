@@ -238,10 +238,10 @@ Task 4 measures against these.
 
 ### Task 1: The content check (domain)
 
-- [ ] Create **`libs/deed-poll/src/documents/upload-content-check.ts`**, exporting
+- [x] Create **`libs/deed-poll/src/documents/upload-content-check.ts`**, exporting
   `checkUploadContent(bytes: Uint8Array, declaredType: string, size: number): Promise<UploadContentRefusal | undefined>`,
   per Decision 2. Export it from `libs/deed-poll/src/index.ts`.
-- [ ] Create `upload-content-check.test.ts`, building fixtures **in the test** from bytes (no binary files committed):
+- [x] Create `upload-content-check.test.ts`, building fixtures **in the test** from bytes (no binary files committed):
   - **PDF:** clean; `/JS`; `/JavaScript`; `/Launch`; `/EmbeddedFile`; `/RichMedia`; `/XFA`; `/Encrypt`;
     `/Encrypt` before `/JS` (`ENCRYPTED` wins); `#4A#53` (escaped `JS`) refused; `/JSX`, `/JavaScriptX` and a
     33-byte name **accepted**; a name next to each delimiter; a missing `%PDF-` prefix.
@@ -254,7 +254,7 @@ Task 4 measures against these.
     an unparseable zip **accepted**.
   - **Any type:** empty; one byte over `MAX_UPLOAD_BYTES` (pass `size`, don't allocate 25 MB); a type not allowed.
   - Assert `help === "resave"` exactly for `ACTIVE_PDF` and `UNSAFE_WORD`.
-- [ ] Validation Commands green.
+- [x] Validation Commands green.
 
 ### Task 2: The route's JSON answers, and help on server-rendered refusals
 
