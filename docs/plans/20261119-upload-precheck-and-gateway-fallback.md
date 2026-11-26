@@ -292,22 +292,42 @@ Task 4 measures against these.
 
 ### Task 4: End to end, and measurements
 
-- [ ] Create **`e2e-tests/playwright.upload.config.ts`** on private ports: mock `3220`, app `3320`, Redis
-  `redis://127.0.0.1:6379/6`, `IDAM_REDIRECT_URI` `http://localhost:3320/oauth2/callback`, modelled on
+- [x] Create **`e2e-tests/playwright.upload.config.ts`** on private ports: mock `3220`, app `3320`, Redis
+  `redis://127.0.0.1:6379/6`, **changed to mock `3221`, app `3321` and database 7**, because the application deletion
+  journeys (admin#422) took 3220, 3320 and database 6 after this plan was written, `IDAM_REDIRECT_URI` `http://localhost:3320/oauth2/callback`, modelled on
   `playwright.document-viewer.config.ts`. Add `"test:upload"` to the root `package.json`, like
   `"test:document-viewer"`.
-- [ ] Create **`e2e-tests/tests/upload-precheck.spec.ts`**, signing in as the existing specs do, e.g.
+- [x] Create **`e2e-tests/tests/upload-precheck.spec.ts`**, signing in as the existing specs do, e.g.
   `deed-polls.spec.ts`:
   - uploading a generated PDF containing `/JS` shows the error and help, and sends no request (assert with
     `page.on("request")`);
   - a clean PDF uploads and lands on the case's documents;
   - with `page.route` answering the upload POST `502` with an HTML body, the form shows the fallback and stays on
     the page.
-- [ ] Run `yarn test:upload` and `yarn test:e2e` by hand (see Validation Commands for the port and container
+- [x] Run `yarn test:upload` and `yarn test:e2e` by hand (see Validation Commands for the port and container
   caveats), and record the results here.
-- [ ] Record `yarn welsh:check`'s counts. The strings and the still-identical count should each rise by exactly the
+- [x] Record `yarn welsh:check`'s counts. The strings and the still-identical count should each rise by exactly the
   new keys.
-- [ ] Record final `yarn lint` and `npx turbo test test:app --concurrency=1` totals against Task 0's baselines.
+- [x] Record final `yarn lint` and `npx turbo test test:app --concurrency=1` totals against Task 0's baselines.
+
+
+**Results, 2026-11-26 (Yarrow), on `feat/upload-precheck`:**
+- `yarn test:upload`: 1 passed. The journey shows a PDF with scripts refused in the browser with nothing sent, a
+  simulated 502 keeping the caseworker on the form with the fallback and the help, and a clean upload landing on the
+  case's documents. `upload-precheck.spec.ts` is added to the base config's `testIgnore`, as the other dedicated specs are.
+- `yarn test:e2e` (the app and mock started by hand, because its `webServer` runs `docker compose up` from the
+  worktree and collides with the main checkout's `deed-poll-redis`/`deed-poll-idam` containers): 53 passed, 2 failed
+  before any fix here, neither from this plan:
+  - `persona-switcher.spec.ts` asserted a Team leader has no Gazette link, which admin#421 (2026-11-25) made false;
+    fixed in this branch (`3417562`), now passing.
+  - `confirmation.spec.ts` clicks an "Awaiting confirmation" tab that #417 (2026-11-18) removed; **left alone and
+    reported**, since #417's change is not this plan's.
+- `yarn welsh:check`: 1,209 strings, 985 still identical in `cy` (from 1,207 and 983): exactly the two new keys,
+  `resaveHelp` and `gatewayFallback`.
+- `yarn lint`: exit 0. `npx turbo test test:app --concurrency=1`: `8 successful, 8 total`. App: 189 files, 3,741 tests
+  passed, none skipped (Redis was up, so the Redis-gated session suites ran too; against the baseline's 3,623 passed
+  and 93 skipped, the new app tests are the route's 9, the template's 4 and the script's 12). `@hmcts/deed-poll`
+  1,906 (80 files; +68, the content check). The other libraries are unchanged.
 
 ## Not in this plan
 
