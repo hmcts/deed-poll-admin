@@ -271,14 +271,14 @@ Task 4 measures against these.
 
 ### Task 3: The browser script and the template
 
-- [ ] **`src/pages/deed-polls/document-upload.njk`:** add `data-module="app-upload-precheck"` to the form,
+- [x] **`src/pages/deed-polls/document-upload.njk`:** add `data-module="app-upload-precheck"` to the form,
   `data-*` attributes carrying `gatewayFallback`, `resaveHelp` and the error summary title, and a help slot under
   the file field. Render it server-side when the route passes help. No visual change otherwise.
-- [ ] **`src/assets/js/upload-precheck.ts`** (new), per Decisions 4 and 5: on submit, read
+- [x] **`src/assets/js/upload-precheck.ts`** (new), per Decisions 4 and 5: on submit, read
   `file.arrayBuffer()` and run `checkUploadContent(bytes, file.type, file.size)`. If refused, render the errors and
   don't send. Otherwise `fetch` and handle each answer. Wire `initUploadPrecheck()` in `src/assets/js/index.ts`
   after `initAll()`.
-- [ ] **`src/assets/js/upload-precheck.test.ts`** (jsdom; follow `document-type-autocomplete.test.ts`), with
+- [x] **`src/assets/js/upload-precheck.test.ts`** (jsdom; follow `document-type-autocomplete.test.ts`), with
   `fetch` mocked:
   - a refused PDF never calls `fetch` and shows the summary, field error and help;
   - a clean file calls `fetch` with `Accept: application/json` and `redirect: "manual"`;
@@ -288,7 +288,7 @@ Task 4 measures against these.
   - a `429` HTML answer (admin's `errors/429`) → that page is shown, and the fallback is not;
   - the button is disabled while sending and restored after;
   - with no form on the page, nothing happens.
-- [ ] Validation Commands green.
+- [x] Validation Commands green.
 
 ### Task 4: End to end, and measurements
 
