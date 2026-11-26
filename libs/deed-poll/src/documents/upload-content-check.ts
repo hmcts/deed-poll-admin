@@ -35,10 +35,11 @@ const EXTERNAL_RELATIONSHIP_TYPES = ["/attachedTemplate", "/oleObject", "/frame"
 const CONTENT_TYPES_NAMESPACE = "http://schemas.openxmlformats.org/package/2006/content-types";
 const RELATIONSHIPS_NAMESPACE = "http://schemas.openxmlformats.org/package/2006/relationships";
 /**
- * One segment of a part name POI would keep: OPC's unreserved and sub-delimiter characters, never ending in a dot.
- * A space is kept too, because POI encodes it as `%20` (Birch's review) and so checks that part like any other.
+ * One segment of a part name POI 5.4.1 keeps, as Birch measured it one character at a time: OPC's unreserved and
+ * sub-delimiter characters, `:`, `@` and any non-ASCII character (which POI percent-encodes and keeps), never ending in
+ * a dot. POI drops a name with a space, `%` or any other character, so that entry is never checked.
  */
-const PART_SEGMENT = /^[A-Za-z0-9\-._~!$&'()*+,;=:@ ]*[A-Za-z0-9\-_~!$&'()*+,;=:@]$/;
+const PART_SEGMENT = /^[A-Za-z0-9\-._~!$&'()*+,;=:@\u0080-\u{10FFFF}]*[A-Za-z0-9\-_~!$&'()*+,;=:@\u0080-\u{10FFFF}]$/u;
 
 /**
  * api's answer for this file, or `undefined` if api would accept its content as far as this port can tell.
@@ -239,17 +240,22 @@ function isPartName(name: string): boolean {
 }
 
 /**
- * The part's text with comments removed, but only if this port can read it as POI does: one root in the OPC namespace
- * given as the default `xmlns`, no prefixed element, and no CDATA section or processing instruction after the XML
- * declaration, any of which could make text look like an element POI never sees. Otherwise `undefined`, and the part
- * is skipped (accepted), never refused on a guess.
+ * The part's text with its comments, CDATA sections and processing instructions removed (none of them is an element
+ * to POI, though their text can look like one), but only if this port can then read it as POI does: one root in the
+ * OPC namespace given as the default `xmlns`, and no prefixed element. Otherwise `undefined`, and the part is skipped
+ * (accepted), never refused on a guess.
  */
 function plainOpcXml(xml: string | undefined, namespace: string): string | undefined {
   if (xml === undefined) {
     return undefined;
   }
-  const text = xml.replace(/^\uFEFF?\s*<\?xml[^?]*\?>/, "").replace(/<!--[\s\S]*?-->/g, "");
-  if (text.includes("<?") || text.includes("<![CDATA[") || /<\/?[\w.-]+:[\w.-]+/.test(text)) {
+  const text = xml
+    .replace(/^\uFEFF/, "")
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/<!\[CDATA\[[\s\S]*?\]\]>/g, "")
+    .replace(/<\?[\s\S]*?\?>/g, "");
+  if (text.includes("<!") || text.includes("<?") || /<\/?[\w.-]+:[\w.-]+/.test(text)) {
+    // An unterminated section, a DOCTYPE or a prefixed element: not something this port reads as POI would.
     return undefined;
   }
   const root = /<([\w.-]+)((?:\s+[\w.:-]+\s*=\s*(?:"[^"]*"|'[^']*'))*)\s*\/?>/.exec(text);

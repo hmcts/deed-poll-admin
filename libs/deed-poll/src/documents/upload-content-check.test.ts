@@ -235,15 +235,28 @@ describe("documents/upload-content-check", () => {
         ).toBeUndefined();
       });
 
-      it.each(["word./vbaProject.bin", "word/embeddings/x.", "word/embeddings/%41.bin", "word/embeddings//a.bin"])(
-        "should accept %s, which POI drops as an invalid part name",
+      it.each([
+        "word./vbaProject.bin",
+        "word/embeddings/x.",
+        "word/embeddings/%41.bin",
+        "word/embeddings//a.bin",
+        "word/embeddings/a b.bin",
+        "word/embeddings/a#b.bin",
+        "word/embeddings/a[b].bin"
+      ])("should accept %s, which POI drops as an invalid part name", async (name) => {
+        expect(await check(await docx({ [name]: "x" }), DOCX)).toBeUndefined();
+      });
+
+      it.each(["word/embeddings/é.bin", "word/embeddings/a..bin", "word/embeddings/.bin", "word/embeddings/a~!$&'()*+,;=:@b.bin"])(
+        "should still refuse %s, which POI keeps as a part",
         async (name) => {
-          expect(await check(await docx({ [name]: "x" }), DOCX)).toBeUndefined();
+          expect((await check(await docx({ [name]: "x" }), DOCX))?.message).toBe(UPLOAD_CONTENT_UNSAFE_WORD);
         }
       );
 
-      it("should still refuse an embedding whose name has a space, which POI keeps as %20", async () => {
-        expect((await check(await docx({ "word/embeddings/a b.bin": "x" }), DOCX))?.message).toBe(UPLOAD_CONTENT_UNSAFE_WORD);
+      it("should still refuse a real external template beside a harmless CDATA section", async () => {
+        const rels = documentRels(`<![CDATA[x]]>${external("attachedTemplate")}`);
+        expect((await check(await docx({ "word/_rels/document.xml.rels": rels }), DOCX))?.message).toBe(UPLOAD_CONTENT_UNSAFE_WORD);
       });
 
       it("should accept a macro-enabled Default in a foreign namespace, which POI never reads", async () => {
