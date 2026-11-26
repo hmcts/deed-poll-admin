@@ -188,6 +188,15 @@ npx turbo test test:app --concurrency=1
   `simple-router` 45 (4); `express-session-redis` 7 (1).
 - `yarn welsh:check`: 1,102 strings, 878 still identical in `cy`.
 
+**Re-measured 2026-11-26 on `feat/upload-precheck` `c214f08` (admin `origin/master` `4399727` plus Task 0's one
+test), because master had moved:**
+- `yarn lint`: exit 0.
+- `npx turbo test test:app --concurrency=1`: `8 successful, 8 total`. App: 184 files passed, 4 skipped; 3,623 tests
+  passed, 93 skipped. Libraries: `@hmcts/deed-poll` 1,838 (79 files); `@hmcts/deed-poll-api-client` 1,619 (25);
+  `cloud-native-platform` 156 (13); `express-govuk-starter` 136 (13); `express-session-postgres` 85 (2);
+  `simple-router` 45 (4); `express-session-redis` 7 (1).
+- `yarn welsh:check`: 1,207 strings, 983 still identical in `cy`.
+
 Task 4 measures against these.
 
 **Keep these out of this section:**
@@ -214,17 +223,17 @@ Task 4 measures against these.
 
 ### Task 0: Reconcile with deed-poll-api#176, and record baselines
 
-- [ ] Confirm deed-poll-api#176 is merged:
+- [x] Confirm deed-poll-api#176 is merged:
   `git -C ../deed-poll-api fetch origin && git -C ../deed-poll-api log --oneline origin/master -- src/main/java/uk/gov/hmcts/reform/deedpoll/domain/documents/UploadContentPolicy.java | head -3`.
   If not merged, stop.
-- [ ] Read api `origin/master`'s `UploadContentPolicy.java` and `DocxContentPolicy.java`. Confirm the rules match
+- [x] Read api `origin/master`'s `UploadContentPolicy.java` and `DocxContentPolicy.java`. Confirm the rules match
   Decision 2's table and scan. Stop on any difference.
-- [ ] In **`libs/deed-poll/src/documents/upload-policy.ts`**, add the five exported constants
+- [x] In **`libs/deed-poll/src/documents/upload-policy.ts`**, add the five exported constants
   `UPLOAD_CONTENT_MISMATCH`, `UPLOAD_CONTENT_ENCRYPTED`, `UPLOAD_CONTENT_WORD_FORMAT`, `UPLOAD_CONTENT_ACTIVE_PDF`
   and `UPLOAD_CONTENT_UNSAFE_WORD`, copied **character for character** from api's `MISMATCH`, `ENCRYPTED`,
   `WORD_FORMAT`, `ACTIVE_PDF` and `UNSAFE_WORD`. Give them a comment naming the api file and #176.
-- [ ] In `libs/deed-poll/src/documents/upload-policy.test.ts`, add a test pinning each constant's exact text.
-- [ ] Re-measure the baselines in "Validation Commands" if master has moved since 2026-11-19 (`17b28c7`), and
+- [x] In `libs/deed-poll/src/documents/upload-policy.test.ts`, add a test pinning each constant's exact text.
+- [x] Re-measure the baselines in "Validation Commands" if master has moved since 2026-11-19 (`17b28c7`), and
   update them there.
 
 ### Task 1: The content check (domain)
