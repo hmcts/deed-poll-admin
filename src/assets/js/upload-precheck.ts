@@ -8,14 +8,18 @@
  *
  * **A failure in front of admin is shown on the form, not on Front Door's page.** The form is posted with `fetch`
  * and `Accept: application/json`, which the upload route alone answers with `{location}` or `{field, message,
- * help?}`. A 5xx with no such answer, or no connection at all, puts this service's sentence on the file field
- * instead: on 2026-11-19 a PDF with scripts was reset by the hub firewall and the caseworker saw a generic 502. An
- * answer from admin that is not JSON (its 429, 403 or 404 pages) is shown as a plain post would show it.
+ * help?}`. Every answer admin sends carries `X-Deed-Poll-Admin` (`src/admin-response-marker.ts`), so one that does
+ * not, whatever its status, or no connection at all, came from in front of admin and puts the gateway sentence on the
+ * file field: on 2026-11-19 a PDF with scripts was reset by the hub firewall and the caseworker saw a generic 502.
+ * Admin's own non-JSON answers are said in this service's words without leaving the form, never written over the
+ * page (Aspen's review: a written page's scripts never start): a 429 says how long to wait, a 5xx says the service
+ * has a problem (not that the file may contain scripts), and a 403 or 404 reloads the page so its real answer shows.
  *
  * With no script the form posts as it always did. Nothing about the file is logged.
  */
 import { checkUploadContent } from "../../../libs/deed-poll/src/documents/upload-content-check.js";
 import { MAX_UPLOAD_BYTES } from "../../../libs/deed-poll/src/documents/upload-policy.js";
+import { ADMIN_RESPONSE_HEADER } from "../../admin-response-marker.js";
 
 const SELECTOR = 'form[data-module="app-upload-precheck"]';
 const HELP_SELECTOR = "[data-upload-resave-help]";
@@ -85,7 +89,8 @@ async function answer(form: HTMLFormElement, response: Response): Promise<boolea
     location.reload();
     return true;
   }
-  if (response.status >= 500) {
+  if (response.headers.get(ADMIN_RESPONSE_HEADER) !== "1") {
+    // Not admin's answer at all: a block page, a size limit or a 502 from a hop in front of it.
     showGatewayFallback(form);
     return false;
   }
@@ -100,15 +105,35 @@ async function answer(form: HTMLFormElement, response: Response): Promise<boolea
       showError(form, body.field, body.message, body.help === "resave");
       return false;
     }
-    showGatewayFallback(form);
+    showError(form, "file", form.dataset.serviceProblem ?? "", false);
     return false;
   }
-  // Admin's own page (its 429, a 403, a 404): what a plain post would have shown, since it already says what is wrong.
-  const html = await response.text();
-  document.open();
-  document.write(html);
-  document.close();
+  if (response.status === 429) {
+    showError(form, "file", tooManyRequests(form, response.headers.get("retry-after")), false);
+    return false;
+  }
+  if (response.status >= 500) {
+    // Admin's own failure (api unreachable, say): the file is not the problem, so neither the hint nor the help.
+    showError(form, "file", form.dataset.serviceProblem ?? "", false);
+    return false;
+  }
+  // Admin's own 403 or 404 page: reloading shows it as a navigation, with its scripts running, and changes nothing.
+  location.reload();
   return true;
+}
+
+/** Admin's 429 page's own words, on the form: the limit, then how long to wait when api or the limiter said. */
+function tooManyRequests(form: HTMLFormElement, retryAfter: string | null): string {
+  const seconds = retryAfter !== null && /^\d+$/.test(retryAfter.trim()) ? Number(retryAfter.trim()) : null;
+  // Rounded up and never below one, as errors.ts does, because "try again in 0 minutes" reads as "now".
+  const minutes = seconds === null ? null : Math.max(1, Math.ceil(seconds / 60));
+  const wait =
+    minutes === null
+      ? form.dataset.tryAgainLater
+      : minutes === 1
+        ? form.dataset.tryAgainInOneMinute
+        : form.dataset.tryAgainInMinutes?.replace("{minutes}", String(minutes));
+  return [form.dataset.tooManyRequests, wait].filter(Boolean).join(". ");
 }
 
 /**

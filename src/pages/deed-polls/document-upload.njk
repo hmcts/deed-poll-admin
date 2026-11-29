@@ -45,7 +45,12 @@
       <form method="post" action="/deed-polls/{{ case.id }}/documents/upload" enctype="multipart/form-data" novalidate
         data-module="app-upload-precheck"
         data-error-summary-title="{{ errorSummaryTitle }}"
-        data-gateway-fallback="{{ gatewayFallback }}">
+        data-gateway-fallback="{{ gatewayFallback }}"
+        data-service-problem="{{ serviceProblem }}"
+        data-too-many-requests="{{ tooManyRequests.heading }}"
+        data-try-again-in-one-minute="{{ tooManyRequests.tryAgainInOneMinute }}"
+        data-try-again-in-minutes="{{ tooManyRequests.tryAgainInMinutes }}"
+        data-try-again-later="{{ tooManyRequests.tryAgainLater }}">
         {% set resaveHelpHtml %}<p class="govuk-body" id="file-resave-help" data-upload-resave-help{% if not showResaveHelp %} hidden{% endif %}>{{ resaveHelp }}</p>{% endset %}
         {{ govukFileUpload({
           id: "file",

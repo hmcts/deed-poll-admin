@@ -746,10 +746,15 @@ The upload form checks the chosen file in the browser and sends it in the backgr
   and shows api's own words, copied into `upload-policy.ts` as `UPLOAD_CONTENT_*` (pinned by a test). Where it cannot
   be sure it **accepts** and leaves the file to api, and it follows Apache POI so it never refuses what api would
   accept. Change a rule here only when api's changes, and copy api's wording with it.
-- **A failure in front of admin stays on the form.** `src/assets/js/upload-precheck.ts` posts with `fetch`; a 5xx with
-  no JSON or no connection shows `gatewayFallback` and the re-save help on the file field, because Front Door's 502
-  page (a firewall reset, 2026-11-19) told the caseworker nothing. Admin's own non-JSON pages (429, 403, 404) are shown
-  as a plain post would show them. With no script the form posts exactly as before.
+- **A failure in front of admin stays on the form, and admin's own answers are told apart from it.** Every response
+  admin sends carries `X-Deed-Poll-Admin: 1` (`src/admin-response-marker.ts`, mounted second in `createApp`, so error
+  pages carry it too); a page Front Door, its WAF or an Application Gateway makes itself does not. So
+  `src/assets/js/upload-precheck.ts` shows an **unmarked** answer of any status, or no connection, as `gatewayFallback`
+  with the re-save help (Front Door's 502 for a firewall reset, 2026-11-19, told the caseworker nothing). Admin's own
+  non-JSON answers stay on the form in this service's words: a 429 uses the app's `tooManyRequests` copy and
+  `Retry-After`, a 5xx says `serviceProblem` with no hint about the file, and a 403 or 404 reloads the page. Nothing is
+  ever written over the page with `document.write`, whose scripts would never start. With no script the form posts
+  exactly as before. Do not drop the marker middleware or move it below anything that can answer.
 - **The script imports the check by relative path** from the domain's source, never `@hmcts/deed-poll`, which would
   bundle the api client into the page. It is initialised after the type-ahead, whose submit listener sets the select.
 - **`yarn test:upload` runs the browser journey** on a mock of its own (3221, app 3321, Redis database 7), out of

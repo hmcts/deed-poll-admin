@@ -142,6 +142,13 @@ The script handles each answer:
 While sending, disable the Upload button and set `aria-busy` on the form, and restore both afterwards. Move focus
 to the error summary when one is shown, as govuk-frontend does.
 
+**Revised 2026-11-29 (Steve, after Aspen's review of the build):** the "answer from admin that isn't JSON and isn't 5xx"
+rule above could not tell admin's page from a hop's (a WAF 403, a 413, Front Door's 429), wrote pages whose scripts never
+start, and blamed an api outage (admin's own 5xx) on the file. Admin now marks every response with `X-Deed-Poll-Admin: 1`
+(`src/admin-response-marker.ts`), and the script treats an **unmarked** answer of any status as the gateway fallback,
+says admin's 429 (with `Retry-After`) and admin's 5xx (`serviceProblem`, no help) on the form, and reloads for admin's
+403 or 404. There is no `document.write`.
+
 **This JSON is a deliberate, narrow exception to CLAUDE.md's "this app exposes no JSON API".** It is one page
 answering its own form's background submission through content negotiation on the same route, not an endpoint
 for anyone else. It needs no OpenAPI entry, no new path, and nothing beyond `{location}` or `{field, message, help}`.

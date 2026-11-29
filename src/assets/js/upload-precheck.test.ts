@@ -5,12 +5,18 @@ import { initUploadPrecheck } from "./upload-precheck.js";
 
 const FALLBACK = "The file could not be uploaded. Try again. If it is a PDF or Word document, it may contain scripts, macros or attached files";
 const TITLE = "There is a problem";
+const SERVICE_PROBLEM = "The file could not be uploaded because of a problem with the service. Try again later.";
+/** What every answer admin sends carries (src/admin-response-marker.ts); a hop's own page does not. */
+const ADMIN = { "x-deed-poll-admin": "1" };
 
 /** What document-upload.njk renders, cut down to the parts the script touches. */
 const FORM = `<div class="govuk-grid-column-two-thirds">
   <h1 class="govuk-heading-xl">Upload a document</h1>
   <form method="post" action="/deed-polls/case-1/documents/upload" enctype="multipart/form-data" novalidate
-    data-module="app-upload-precheck" data-error-summary-title="${TITLE}" data-gateway-fallback="${FALLBACK}">
+    data-module="app-upload-precheck" data-error-summary-title="${TITLE}" data-gateway-fallback="${FALLBACK}"
+    data-service-problem="${SERVICE_PROBLEM}" data-too-many-requests="You have made too many requests"
+    data-try-again-in-one-minute="Try again in 1 minute." data-try-again-in-minutes="Try again in {minutes} minutes."
+    data-try-again-later="Try again later.">
     <div class="govuk-form-group">
       <label class="govuk-label" for="file">Choose a file</label>
       <div id="file-hint" class="govuk-hint">PDF, JPG, PNG, TIFF or Word (.docx), up to 25MB.</div>
@@ -105,7 +111,7 @@ describe("initUploadPrecheck", () => {
     submit(document);
 
     // Assert
-    await vi.waitFor(() => expect(document.getElementById("file-error")?.textContent).toContain(FALLBACK));
+    await vi.waitFor(() => expect(document.getElementById("file-error")?.textContent).toContain(SERVICE_PROBLEM));
     expect(location.assign).not.toHaveBeenCalled();
   });
 
@@ -172,10 +178,10 @@ describe("initUploadPrecheck", () => {
     expect(document.querySelector("h1")?.textContent).toBe("Upload a document");
   });
 
-  it("should show admin's own 429 page as a plain post would, never the fallback", async () => {
+  it("should treat a page from in front of admin as the gateway failure whatever its status, such as a WAF's 403", async () => {
     // Arrange
-    const { document, fetch } = page(FORM);
-    fetch.mockResolvedValue(new Response("<html><body><h1>Too many uploads</h1></body></html>", { status: 429, headers: { "content-type": "text/html" } }));
+    const { document, fetch, location } = page(FORM);
+    fetch.mockResolvedValue(new Response("<html><body><h1>Request blocked</h1></body></html>", { status: 403, headers: { "content-type": "text/html" } }));
     choose(document, pdf("/Type /Catalog"));
     initUploadPrecheck();
 
@@ -183,8 +189,62 @@ describe("initUploadPrecheck", () => {
     submit(document);
 
     // Assert
-    await vi.waitFor(() => expect(document.querySelector("h1")?.textContent).toBe("Too many uploads"));
+    await vi.waitFor(() => expect(document.getElementById("file-error")?.textContent).toContain(FALLBACK));
+    expect(document.body.textContent).not.toContain("Request blocked");
+    expect(location.reload).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["120", "You have made too many requests. Try again in 2 minutes."],
+    ["30", "You have made too many requests. Try again in 1 minute."],
+    [null, "You have made too many requests. Try again later."]
+  ])("should say admin's own 429 on the form, waiting for Retry-After %s, with no hint about the file", async (retryAfter, sentence) => {
+    // Arrange
+    const { document, fetch } = page(FORM);
+    const headers: Record<string, string> = { ...ADMIN, "content-type": "text/html" };
+    if (retryAfter !== null) headers["retry-after"] = retryAfter;
+    fetch.mockResolvedValue(new Response("<html>429</html>", { status: 429, headers }));
+    choose(document, pdf("/Type /Catalog"));
+    initUploadPrecheck();
+
+    // Act
+    submit(document);
+
+    // Assert
+    await vi.waitFor(() => expect(document.getElementById("file-error")?.textContent).toContain(sentence));
     expect(document.body.textContent).not.toContain(FALLBACK);
+    expect(document.querySelector<HTMLElement>("[data-upload-resave-help]")?.hidden).toBe(true);
+  });
+
+  it("should call admin's own 5xx an outage, not a problem with the file", async () => {
+    // Arrange
+    const { document, fetch } = page(FORM);
+    fetch.mockResolvedValue(new Response("<html>Sorry</html>", { status: 500, headers: { ...ADMIN, "content-type": "text/html" } }));
+    choose(document, pdf("/Type /Catalog"));
+    initUploadPrecheck();
+
+    // Act
+    submit(document);
+
+    // Assert
+    await vi.waitFor(() => expect(document.getElementById("file-error")?.textContent).toContain(SERVICE_PROBLEM));
+    expect(document.body.textContent).not.toContain(FALLBACK);
+    expect(document.querySelector<HTMLElement>("[data-upload-resave-help]")?.hidden).toBe(true);
+  });
+
+  it.each([403, 404])("should reload for admin's own %s page, so it shows as a navigation with its scripts", async (status) => {
+    // Arrange
+    const { document, fetch, location } = page(FORM);
+    fetch.mockResolvedValue(new Response("<html>Page not found</html>", { status, headers: { ...ADMIN, "content-type": "text/html" } }));
+    choose(document, pdf("/Type /Catalog"));
+    initUploadPrecheck();
+
+    // Act
+    submit(document);
+
+    // Assert
+    await vi.waitFor(() => expect(location.reload).toHaveBeenCalledOnce());
+    expect(document.body.textContent).not.toContain("Page not found");
   });
 
   it("should disable the button and mark the form busy while sending, and restore both after", async () => {
@@ -249,9 +309,9 @@ describe("when something goes wrong in the browser", () => {
     const { document, fetch } = page(FORM);
     fetch.mockResolvedValue({
       type: "basic",
-      status: 403,
-      headers: new Headers({ "content-type": "text/html" }),
-      text: () => Promise.reject(new TypeError("network error"))
+      status: 200,
+      headers: new Headers({ ...ADMIN, "content-type": "application/json" }),
+      json: () => Promise.reject(new TypeError("network error"))
     } as unknown as Response);
     choose(document, pdf("/Type /Catalog"));
     initUploadPrecheck();
@@ -260,7 +320,7 @@ describe("when something goes wrong in the browser", () => {
     submit(document);
 
     // Assert
-    await vi.waitFor(() => expect(document.getElementById("file-error")?.textContent).toContain(FALLBACK));
+    await vi.waitFor(() => expect(document.getElementById("file-error")?.textContent).toContain(SERVICE_PROBLEM));
     expect((document.querySelector("button") as HTMLButtonElement).disabled).toBe(false);
   });
 });
@@ -294,5 +354,5 @@ function submit(document: Document): Event {
 }
 
 function json(status: number, body: unknown): Response {
-  return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+  return new Response(JSON.stringify(body), { status, headers: { ...ADMIN, "content-type": "application/json" } });
 }

@@ -69,7 +69,9 @@ const en = {
   resaveHelp:
     "Ask the applicant for a copy without them if you can. If you save a new copy yourself (for example, Print then Save as PDF), check every page is complete and readable before you upload it, and keep the original.",
   // What the browser shows when the upload got no answer from this service: a 5xx in front of it, or no connection.
-  gatewayFallback: "The file could not be uploaded. Try again. If it is a PDF or Word document, it may contain scripts, macros or attached files"
+  gatewayFallback: "The file could not be uploaded. Try again. If it is a PDF or Word document, it may contain scripts, macros or attached files",
+  // What the browser shows when admin itself failed (api unreachable, say): an outage, not a hint about the file.
+  serviceProblem: "The file could not be uploaded because of a problem with the service. Try again later."
 };
 
 // English content in the cy shape — see the note in ../../index.ts.
