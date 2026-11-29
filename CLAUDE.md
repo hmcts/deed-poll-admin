@@ -754,7 +754,10 @@ The upload form checks the chosen file in the browser and sends it in the backgr
   non-JSON answers stay on the form in this service's words: a 429 uses the app's `tooManyRequests` copy and
   `Retry-After`, a 5xx says `serviceProblem` with no hint about the file, and a 403 or 404 reloads the page. Nothing is
   ever written over the page with `document.write`, whose scripts would never start. With no script the form posts
-  exactly as before. Do not drop the marker middleware or move it below anything that can answer.
+  exactly as before. Do not drop the marker middleware or move it below anything that can answer. **If a security test
+lists the header as information disclosure** (it is on every response, public pages and assets included, like the ITHC
+header findings D6/D7): it names only the service, which the host name already does, and carries no version, framework
+or environment; it is what lets the upload page tell admin's own error from a hop's (Aspen's review, 2026-11-26).
 - **The script imports the check by relative path** from the domain's source, never `@hmcts/deed-poll`, which would
   bundle the api client into the page. It is initialised after the type-ahead, whose submit listener sets the select.
 - **`yarn test:upload` runs the browser journey** on a mock of its own (3221, app 3321, Redis database 7), out of
