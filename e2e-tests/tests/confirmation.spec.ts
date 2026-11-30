@@ -115,19 +115,16 @@ test("caseworker follows the awaiting-confirmation count to the longest wait and
   await receivedHeader.focus();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/[?&]sort=dateReceived%3Aasc/);
-  // The tab, exactly — the banner's link above it goes to the same place under longer words.
-  await page.getByRole("link", { name: "Awaiting confirmation", exact: true }).click();
+  // Through the banner's link, the worklist's only way in since #417 took its tab out of the quick filters.
+  await banner.getByRole("link", { name: "View applications awaiting confirmation" }).click();
   await expect(page).toHaveURL(WORKLIST_URL);
   // And no heading on this tab is a control, because the order is not this app's to offer — the handler drops any
   // `sort` the worklist is asked for, so a header link would be a control that does nothing.
   await expect(page.locator("thead").getByRole("link")).toHaveCount(0);
   expect(await rowOrder(page, waiting.surname)).toEqual([oldest.reference, newest.reference]);
 
-  await banner.getByRole("link", { name: "View applications awaiting confirmation" }).click();
-
-  // The same key the count was read with, and no order, term or page: the worklist is not narrowed by the tab it
-  // was clicked from, and it carries no `sort` precisely so api's own default for this tab stands.
-  await expect(page).toHaveURL(WORKLIST_URL);
+  // The same key the count was read with, and no order, term or page: the worklist is not narrowed by the sorted list
+  // it was clicked from, and it carries no `sort` precisely so api's own default for it stands.
   await expectWorklistTotalMatchesApi(page, request);
   await expect(columnHeader(page, "Waiting")).toHaveCount(1);
   // Not a sortable heading, deliberately: ascending by the date the applicant was asked is descending by the days
