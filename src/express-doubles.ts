@@ -130,6 +130,8 @@ export function pageRequest({
     query: query ?? {},
     body,
     originalUrl: originalUrl ?? "/",
+    // A browser's own navigation or form post prefers HTML, so content negotiation answers the first type offered.
+    accepts: (types: string[]) => types[0],
     sessionStore: refreshCoordinatorDouble(),
     session: sessionDouble({
       ...(user ? { user } : {}),

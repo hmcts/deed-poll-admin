@@ -3,6 +3,7 @@ import { initAll } from "govuk-frontend";
 import { initDocumentTypeAutocomplete } from "./document-type-autocomplete.js";
 import { initQueryBuilder } from "./query-builder.js";
 import { initSessionTimeout } from "./session-timeout.js";
+import { initUploadPrecheck } from "./upload-precheck.js";
 
 initAll();
 
@@ -18,6 +19,10 @@ initQueryBuilder();
 // The upload form's document-type type-ahead, through this bundle for the query builder's reason, and after `initAll`
 // for the same one. A no-op on every page but the upload form.
 initDocumentTypeAutocomplete();
+
+// The upload form's in-browser check and background submission. After the type-ahead, because both listen for the
+// form's submit and the type-ahead's sets the select that this one reads into the posted form. A no-op elsewhere.
+initUploadPrecheck();
 
 // The session timeout warning. A no-op on pages without a signed-in session, which carry no dialog.
 initSessionTimeout();

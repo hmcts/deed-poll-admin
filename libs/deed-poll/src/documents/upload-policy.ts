@@ -54,6 +54,19 @@ export const ALLOWED_UPLOAD_MIME_TYPES = new Set([
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 ]);
 
+/**
+ * api's five file-content refusals, copied character for character from deed-poll-api's `UploadContentPolicy`
+ * (`MISMATCH`, `ENCRYPTED`, `WORD_FORMAT`, `ACTIVE_PDF`, `UNSAFE_WORD`, as reworded by deed-poll-api#176). The
+ * browser's pre-check shows them before sending, and the upload page compares a server-rendered refusal with the
+ * last two to decide whether to show the re-save help, so a change to api's wording must be copied here.
+ */
+export const UPLOAD_CONTENT_MISMATCH = "The selected file's contents do not match its type. Upload a PDF, JPG, PNG, TIFF or DOCX file";
+export const UPLOAD_CONTENT_ENCRYPTED = "The selected file is password-protected, so it cannot be uploaded";
+export const UPLOAD_CONTENT_WORD_FORMAT =
+  "The selected Word document is password-protected or in the old .doc format. Remove the password or save it as .docx, then upload it again";
+export const UPLOAD_CONTENT_ACTIVE_PDF = "The selected PDF contains scripts or attached files, so it cannot be uploaded";
+export const UPLOAD_CONTENT_UNSAFE_WORD = "The selected Word document contains macros, embedded objects or links to templates, so it cannot be uploaded";
+
 export function isAllowedUploadType(mimeType: string): boolean {
   return ALLOWED_UPLOAD_MIME_TYPES.has(mimeType);
 }
