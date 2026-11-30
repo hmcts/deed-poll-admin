@@ -1,16 +1,16 @@
-import { DOCUMENT_DELETION_REASON_LIMITS, DOCUMENT_DELETION_REFUSAL_CODE } from "@hmcts/deed-poll-api-client";
+import { DOCUMENT_DELETION_REASON_LIMITS } from "@hmcts/deed-poll-api-client";
 import { z } from "zod";
 
 // The page bounds its textarea by api's limit and picks its sentences by api's codes, and reaches them only here.
-export { DOCUMENT_DELETION_REASON_LIMITS, DOCUMENT_DELETION_REFUSAL_CODE };
+export { DOCUMENT_DELETION_REASON_LIMITS, DOCUMENT_DELETION_REFUSAL_CODE } from "@hmcts/deed-poll-api-client";
 
 // Java's `String.strip()`, which api applies (`CreateDocumentDeletionRequest.reason`): `Character.isWhitespace` at
 // either end. Not JavaScript's `trim()`, which also takes U+00A0 and U+FEFF and keeps U+001C to U+001F.
-const JAVA_WHITESPACE = "[\\t\\n\\u000b\\f\\r\\u001c-\\u001f \\u1680\\u2000-\\u2006\\u2008-\\u200a\\u2028\\u2029\\u205f\\u3000]";
+const JAVA_WHITESPACE = String.raw`[\t\n\u000b\f\r\u001c-\u001f \u1680\u2000-\u2006\u2008-\u200a\u2028\u2029\u205f\u3000]`;
 const STRIP = new RegExp(`^${JAVA_WHITESPACE}+|${JAVA_WHITESPACE}+$`, "g");
 const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
 // api's bidirectional controls: the Arabic letter mark, the LRM and RLM, the embeddings and overrides, the isolates.
-const BIDI_CONTROL = /[؜‎‏‪-‮⁦-⁩]/;
+const BIDI_CONTROL = /[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/;
 
 /**
  * Reads the confirmation form's one control into the reason api's `CreateDocumentDeletionRequest` takes. The reason
@@ -42,7 +42,7 @@ function reasonRefusal(reason: string, messages: DocumentDeletionFormMessages): 
 
 // Java's `Character.isISOControl` (C0, DEL and C1) and the line and paragraph separators.
 function isForbidden(character: string): boolean {
-  const unit = character.charCodeAt(0);
+  const unit = character.codePointAt(0) ?? 0;
   return unit <= 0x1f || (unit >= 0x7f && unit <= 0x9f) || unit === 0x2028 || unit === 0x2029;
 }
 

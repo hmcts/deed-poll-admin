@@ -62,7 +62,7 @@ export async function openDocumentDeletionJourney(req: Request, caseId: string, 
   if (!payload || !mac || extra !== undefined || !/^[a-f0-9]{64}$/.test(mac)) return INVALID;
   if (!timingSafeEqual(Buffer.from(mac), Buffer.from(await signature(req, payload)))) return INVALID;
   const journey = parsed(payload);
-  if (journey === null || journey.caseId !== caseId || journey.documentId !== documentId) return INVALID;
+  if (journey?.caseId !== caseId || journey.documentId !== documentId) return INVALID;
   if (now - journey.issuedAt > DOCUMENT_DELETION_JOURNEY_TTL_MS || journey.issuedAt > now) return { state: "expired" };
   return { state: "open", journey };
 }

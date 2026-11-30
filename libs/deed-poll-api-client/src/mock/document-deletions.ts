@@ -35,7 +35,7 @@ const JSON_INTEGER = /^-?(0|[1-9]\d*)$/;
 const LONE_SURROGATE = /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/;
 // Java's `String.strip()`: `Character.isWhitespace` at either end, which is not JavaScript's `trim()` (that also takes
 // U+00A0 and U+FEFF, which Java keeps, and keeps U+001C to U+001F, which Java strips).
-const JAVA_WHITESPACE = "[\\t\\n\\u000b\\f\\r\\u001c-\\u001f \\u1680\\u2000-\\u2006\\u2008-\\u200a\\u2028\\u2029\\u205f\\u3000]";
+const JAVA_WHITESPACE = String.raw`[\t\n\u000b\f\r\u001c-\u001f \u1680\u2000-\u2006\u2008-\u200a\u2028\u2029\u205f\u3000]`;
 const STRIP = new RegExp(`^${JAVA_WHITESPACE}+|${JAVA_WHITESPACE}+$`, "g");
 const ENTER = "Enter why this document is being deleted";
 const FORBIDDEN = "The reason for deletion must not contain line breaks, tabs or control characters";
@@ -150,7 +150,7 @@ export function createDocumentDeletions<C extends DocumentHolder>(store: Documen
       if (statusReadsUnavailable) return failure(503, "deed-poll-api is unavailable");
       if (!store.cases.has(caseId)) return failure(404, NO_SUCH_CASE);
       const request = CANONICAL_UUID.test(requestId) ? requests.get(requestId.toLowerCase()) : undefined;
-      if (!request || request.caseId !== caseId) return failure(404, NO_SUCH_REQUEST);
+      if (request?.caseId !== caseId) return failure(404, NO_SUCH_REQUEST);
       return { status: 200, body: statusBody(request) };
     },
 
@@ -231,7 +231,7 @@ function reasonRefusal(reason: string | null): string | null {
 
 // Java's `Character.isISOControl`, the line and paragraph separators, and api's bidirectional controls.
 function isForbidden(character: string): boolean {
-  const unit = character.charCodeAt(0);
+  const unit = character.codePointAt(0) ?? 0;
   return (
     unit <= 0x1f ||
     (unit >= 0x7f && unit <= 0x9f) ||
