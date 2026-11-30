@@ -739,6 +739,33 @@ Search, email preview, email send and upload are limited per IDAM subject
   `TooManyRequestsError`, because only a published Gazette refusal proves nothing was admitted under the request's
   key. The Gazette batch page is not limited here; api limits it.
 
+## Upload pre-check
+
+The upload form checks the chosen file in the browser and sends it in the background (plan
+`docs/plans/20261119-upload-precheck-and-gateway-fallback.md`). Facts that span several files:
+
+- **The browser check is a shortcut; api's check is the control.** `checkUploadContent`
+  (`libs/deed-poll/src/documents/upload-content-check.ts`) ports api's `UploadContentPolicy` and `DocxContentPolicy`
+  and shows api's own words, copied into `upload-policy.ts` as `UPLOAD_CONTENT_*` (pinned by a test). Where it cannot
+  be sure it **accepts** and leaves the file to api, and it follows Apache POI so it never refuses what api would
+  accept. Change a rule here only when api's changes, and copy api's wording with it.
+- **A failure in front of admin stays on the form, and admin's own answers are told apart from it.** Every response
+  admin sends carries `X-Deed-Poll-Admin: 1` (`src/admin-response-marker.ts`, mounted second in `createApp`, so error
+  pages carry it too); a page Front Door, its WAF or an Application Gateway makes itself does not. So
+  `src/assets/js/upload-precheck.ts` shows an **unmarked** answer of any status, or no connection, as `gatewayFallback`
+  with the re-save help (Front Door's 502 for a firewall reset, 2026-11-19, told the caseworker nothing). Admin's own
+  non-JSON answers stay on the form in this service's words: a 429 uses the app's `tooManyRequests` copy and
+  `Retry-After`, a 5xx says `serviceProblem` with no hint about the file, and a 403 or 404 reloads the page. Nothing is
+  ever written over the page with `document.write`, whose scripts would never start. With no script the form posts
+  exactly as before. Do not drop the marker middleware or move it below anything that can answer. **If a security test
+lists the header as information disclosure** (it is on every response, public pages and assets included, like the ITHC
+header findings D6/D7): it names only the service, which the host name already does, and carries no version, framework
+or environment; it is what lets the upload page tell admin's own error from a hop's (Aspen's review, 2026-11-26).
+- **The script imports the check by relative path** from the domain's source, never `@hmcts/deed-poll`, which would
+  bundle the api client into the page. It is initialised after the type-ahead, whose submit listener sets the select.
+- **`yarn test:upload` runs the browser journey** on a mock of its own (3221, app 3321, Redis database 7), out of
+  `yarn test:e2e`, because it answers the upload with a simulated 502.
+
 ## Document viewer
 
 Every document link opens one app-owned viewer (plan `docs/plans/completed/20261023-full-page-document-viewer.md`). Facts that
@@ -1261,7 +1288,10 @@ Follow these strict naming conventions throughout the project:
 
 ### 6. API Endpoints
 - This app exposes **no JSON API** — `apps/api` was deleted with the data access layer, and what is left
-  serves pages. The endpoints it *calls* are api's, and their shape is api's decision: read
+  serves pages. The one narrow exception is the upload form answering its own background submission: a request to
+  `/deed-polls/:id/documents/upload` that `Accept`s `application/json` (only `src/assets/js/upload-precheck.ts` sends
+  one) gets `{location}` or `{field, message, help?}` instead of a redirect or re-render (plan
+  `docs/plans/20261119-upload-precheck-and-gateway-fallback.md`, Decision 4). Do not add it to other routes. The endpoints it *calls* are api's, and their shape is api's decision: read
   `libs/deed-poll-api-client/openapi.json`, do not invent a path
 
 ### 7. Package Names

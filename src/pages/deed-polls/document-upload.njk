@@ -18,6 +18,11 @@
 
   The type select is enhanced into a type-ahead by `src/assets/js/document-type-autocomplete.ts`; it stays the
   submitted control, so with no script this is the page as it always was.
+
+  `src/assets/js/upload-precheck.ts` checks the chosen file in the browser and sends the form in the background
+  (plan 20261119-upload-precheck-and-gateway-fallback). It reads its copy from the form's data-* attributes and
+  toggles the help paragraph under the file field; with no script the form posts as it always did, and the help
+  shows only when the server rendered a refusal that needs it.
 #}
 {% block content %}
 <div class="govuk-grid-row">
@@ -37,13 +42,23 @@
       <p class="govuk-body">{{ noTypes }}</p>
       <p class="govuk-body"><a class="govuk-link" href="{{ case.id | casePath }}#documents">{{ cancel }}</a></p>
     {% else %}
-      <form method="post" action="/deed-polls/{{ case.id }}/documents/upload" enctype="multipart/form-data" novalidate>
+      <form method="post" action="/deed-polls/{{ case.id }}/documents/upload" enctype="multipart/form-data" novalidate
+        data-module="app-upload-precheck"
+        data-error-summary-title="{{ errorSummaryTitle }}"
+        data-gateway-fallback="{{ gatewayFallback }}"
+        data-service-problem="{{ serviceProblem }}"
+        data-too-many-requests="{{ tooManyRequests.heading }}"
+        data-try-again-in-one-minute="{{ tooManyRequests.tryAgainInOneMinute }}"
+        data-try-again-in-minutes="{{ tooManyRequests.tryAgainInMinutes }}"
+        data-try-again-later="{{ tooManyRequests.tryAgainLater }}">
+        {% set resaveHelpHtml %}<p class="govuk-body" id="file-resave-help" data-upload-resave-help{% if not showResaveHelp %} hidden{% endif %}>{{ resaveHelp }}</p>{% endset %}
         {{ govukFileUpload({
           id: "file",
           name: "file",
           label: { text: fileLabel },
           hint: { text: fileHint },
-          errorMessage: { text: errorMessage } if errorField == "file"
+          errorMessage: { text: errorMessage } if errorField == "file",
+          formGroup: { afterInput: { html: resaveHelpHtml } }
         }) }}
 
         {{ govukSelect({

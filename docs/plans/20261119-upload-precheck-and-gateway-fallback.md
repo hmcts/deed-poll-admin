@@ -142,6 +142,13 @@ The script handles each answer:
 While sending, disable the Upload button and set `aria-busy` on the form, and restore both afterwards. Move focus
 to the error summary when one is shown, as govuk-frontend does.
 
+**Revised 2026-11-29 (Steve, after Aspen's review of the build):** the "answer from admin that isn't JSON and isn't 5xx"
+rule above could not tell admin's page from a hop's (a WAF 403, a 413, Front Door's 429), wrote pages whose scripts never
+start, and blamed an api outage (admin's own 5xx) on the file. Admin now marks every response with `X-Deed-Poll-Admin: 1`
+(`src/admin-response-marker.ts`), and the script treats an **unmarked** answer of any status as the gateway fallback,
+says admin's 429 (with `Retry-After`) and admin's 5xx (`serviceProblem`, no help) on the form, and reloads for admin's
+403 or 404. There is no `document.write`.
+
 **This JSON is a deliberate, narrow exception to CLAUDE.md's "this app exposes no JSON API".** It is one page
 answering its own form's background submission through content negotiation on the same route, not an endpoint
 for anyone else. It needs no OpenAPI entry, no new path, and nothing beyond `{location}` or `{field, message, help}`.
@@ -188,6 +195,15 @@ npx turbo test test:app --concurrency=1
   `simple-router` 45 (4); `express-session-redis` 7 (1).
 - `yarn welsh:check`: 1,102 strings, 878 still identical in `cy`.
 
+**Re-measured 2026-11-26 on `feat/upload-precheck` `c214f08` (admin `origin/master` `4399727` plus Task 0's one
+test), because master had moved:**
+- `yarn lint`: exit 0.
+- `npx turbo test test:app --concurrency=1`: `8 successful, 8 total`. App: 184 files passed, 4 skipped; 3,623 tests
+  passed, 93 skipped. Libraries: `@hmcts/deed-poll` 1,838 (79 files); `@hmcts/deed-poll-api-client` 1,619 (25);
+  `cloud-native-platform` 156 (13); `express-govuk-starter` 136 (13); `express-session-postgres` 85 (2);
+  `simple-router` 45 (4); `express-session-redis` 7 (1).
+- `yarn welsh:check`: 1,207 strings, 983 still identical in `cy`.
+
 Task 4 measures against these.
 
 **Keep these out of this section:**
@@ -214,25 +230,25 @@ Task 4 measures against these.
 
 ### Task 0: Reconcile with deed-poll-api#176, and record baselines
 
-- [ ] Confirm deed-poll-api#176 is merged:
+- [x] Confirm deed-poll-api#176 is merged:
   `git -C ../deed-poll-api fetch origin && git -C ../deed-poll-api log --oneline origin/master -- src/main/java/uk/gov/hmcts/reform/deedpoll/domain/documents/UploadContentPolicy.java | head -3`.
   If not merged, stop.
-- [ ] Read api `origin/master`'s `UploadContentPolicy.java` and `DocxContentPolicy.java`. Confirm the rules match
+- [x] Read api `origin/master`'s `UploadContentPolicy.java` and `DocxContentPolicy.java`. Confirm the rules match
   Decision 2's table and scan. Stop on any difference.
-- [ ] In **`libs/deed-poll/src/documents/upload-policy.ts`**, add the five exported constants
+- [x] In **`libs/deed-poll/src/documents/upload-policy.ts`**, add the five exported constants
   `UPLOAD_CONTENT_MISMATCH`, `UPLOAD_CONTENT_ENCRYPTED`, `UPLOAD_CONTENT_WORD_FORMAT`, `UPLOAD_CONTENT_ACTIVE_PDF`
   and `UPLOAD_CONTENT_UNSAFE_WORD`, copied **character for character** from api's `MISMATCH`, `ENCRYPTED`,
   `WORD_FORMAT`, `ACTIVE_PDF` and `UNSAFE_WORD`. Give them a comment naming the api file and #176.
-- [ ] In `libs/deed-poll/src/documents/upload-policy.test.ts`, add a test pinning each constant's exact text.
-- [ ] Re-measure the baselines in "Validation Commands" if master has moved since 2026-11-19 (`17b28c7`), and
+- [x] In `libs/deed-poll/src/documents/upload-policy.test.ts`, add a test pinning each constant's exact text.
+- [x] Re-measure the baselines in "Validation Commands" if master has moved since 2026-11-19 (`17b28c7`), and
   update them there.
 
 ### Task 1: The content check (domain)
 
-- [ ] Create **`libs/deed-poll/src/documents/upload-content-check.ts`**, exporting
+- [x] Create **`libs/deed-poll/src/documents/upload-content-check.ts`**, exporting
   `checkUploadContent(bytes: Uint8Array, declaredType: string, size: number): Promise<UploadContentRefusal | undefined>`,
   per Decision 2. Export it from `libs/deed-poll/src/index.ts`.
-- [ ] Create `upload-content-check.test.ts`, building fixtures **in the test** from bytes (no binary files committed):
+- [x] Create `upload-content-check.test.ts`, building fixtures **in the test** from bytes (no binary files committed):
   - **PDF:** clean; `/JS`; `/JavaScript`; `/Launch`; `/EmbeddedFile`; `/RichMedia`; `/XFA`; `/Encrypt`;
     `/Encrypt` before `/JS` (`ENCRYPTED` wins); `#4A#53` (escaped `JS`) refused; `/JSX`, `/JavaScriptX` and a
     33-byte name **accepted**; a name next to each delimiter; a missing `%PDF-` prefix.
@@ -245,31 +261,31 @@ Task 4 measures against these.
     an unparseable zip **accepted**.
   - **Any type:** empty; one byte over `MAX_UPLOAD_BYTES` (pass `size`, don't allocate 25 MB); a type not allowed.
   - Assert `help === "resave"` exactly for `ACTIVE_PDF` and `UNSAFE_WORD`.
-- [ ] Validation Commands green.
+- [x] Validation Commands green.
 
 ### Task 2: The route's JSON answers, and help on server-rendered refusals
 
-- [ ] In **`src/pages/deed-polls/[id]/documents/upload.ts`**, when the request `Accept`s `application/json`
+- [x] In **`src/pages/deed-polls/[id]/documents/upload.ts`**, when the request `Accept`s `application/json`
   (`req.accepts(["html", "json"]) === "json"`), answer per Decision 4. Leave every other path unchanged.
-- [ ] Add `resaveHelp` and `gatewayFallback` to `en` (Decision 3 and the user journey's wording). Pass the help to
+- [x] Add `resaveHelp` and `gatewayFallback` to `en` (Decision 3 and the user journey's wording). Pass the help to
   the template when the rendered `file` message is `UPLOAD_CONTENT_ACTIVE_PDF` or `UPLOAD_CONTENT_UNSAFE_WORD`.
-- [ ] Route tests (follow the existing ones beside this route, or the nearest page tests):
+- [x] Route tests (follow the existing ones beside this route, or the nearest page tests):
   - JSON success → `200` with `location`; JSON refusal → `400` with field and message, and help for active content;
   - an HTML request → today's redirect and re-render, unchanged;
   - a server-rendered `ACTIVE_PDF` refusal shows the help;
   - a size refusal doesn't.
-- [ ] Validation Commands green.
+- [x] Validation Commands green.
 
 ### Task 3: The browser script and the template
 
-- [ ] **`src/pages/deed-polls/document-upload.njk`:** add `data-module="app-upload-precheck"` to the form,
+- [x] **`src/pages/deed-polls/document-upload.njk`:** add `data-module="app-upload-precheck"` to the form,
   `data-*` attributes carrying `gatewayFallback`, `resaveHelp` and the error summary title, and a help slot under
   the file field. Render it server-side when the route passes help. No visual change otherwise.
-- [ ] **`src/assets/js/upload-precheck.ts`** (new), per Decisions 4 and 5: on submit, read
+- [x] **`src/assets/js/upload-precheck.ts`** (new), per Decisions 4 and 5: on submit, read
   `file.arrayBuffer()` and run `checkUploadContent(bytes, file.type, file.size)`. If refused, render the errors and
   don't send. Otherwise `fetch` and handle each answer. Wire `initUploadPrecheck()` in `src/assets/js/index.ts`
   after `initAll()`.
-- [ ] **`src/assets/js/upload-precheck.test.ts`** (jsdom; follow `document-type-autocomplete.test.ts`), with
+- [x] **`src/assets/js/upload-precheck.test.ts`** (jsdom; follow `document-type-autocomplete.test.ts`), with
   `fetch` mocked:
   - a refused PDF never calls `fetch` and shows the summary, field error and help;
   - a clean file calls `fetch` with `Accept: application/json` and `redirect: "manual"`;
@@ -279,26 +295,46 @@ Task 4 measures against these.
   - a `429` HTML answer (admin's `errors/429`) → that page is shown, and the fallback is not;
   - the button is disabled while sending and restored after;
   - with no form on the page, nothing happens.
-- [ ] Validation Commands green.
+- [x] Validation Commands green.
 
 ### Task 4: End to end, and measurements
 
-- [ ] Create **`e2e-tests/playwright.upload.config.ts`** on private ports: mock `3220`, app `3320`, Redis
-  `redis://127.0.0.1:6379/6`, `IDAM_REDIRECT_URI` `http://localhost:3320/oauth2/callback`, modelled on
+- [x] Create **`e2e-tests/playwright.upload.config.ts`** on private ports: mock `3220`, app `3320`, Redis
+  `redis://127.0.0.1:6379/6`, **changed to mock `3221`, app `3321` and database 7**, because the application deletion
+  journeys (admin#422) took 3220, 3320 and database 6 after this plan was written, `IDAM_REDIRECT_URI` `http://localhost:3320/oauth2/callback`, modelled on
   `playwright.document-viewer.config.ts`. Add `"test:upload"` to the root `package.json`, like
   `"test:document-viewer"`.
-- [ ] Create **`e2e-tests/tests/upload-precheck.spec.ts`**, signing in as the existing specs do, e.g.
+- [x] Create **`e2e-tests/tests/upload-precheck.spec.ts`**, signing in as the existing specs do, e.g.
   `deed-polls.spec.ts`:
   - uploading a generated PDF containing `/JS` shows the error and help, and sends no request (assert with
     `page.on("request")`);
   - a clean PDF uploads and lands on the case's documents;
   - with `page.route` answering the upload POST `502` with an HTML body, the form shows the fallback and stays on
     the page.
-- [ ] Run `yarn test:upload` and `yarn test:e2e` by hand (see Validation Commands for the port and container
+- [x] Run `yarn test:upload` and `yarn test:e2e` by hand (see Validation Commands for the port and container
   caveats), and record the results here.
-- [ ] Record `yarn welsh:check`'s counts. The strings and the still-identical count should each rise by exactly the
+- [x] Record `yarn welsh:check`'s counts. The strings and the still-identical count should each rise by exactly the
   new keys.
-- [ ] Record final `yarn lint` and `npx turbo test test:app --concurrency=1` totals against Task 0's baselines.
+- [x] Record final `yarn lint` and `npx turbo test test:app --concurrency=1` totals against Task 0's baselines.
+
+
+**Results, 2026-11-26 (Yarrow), on `feat/upload-precheck`:**
+- `yarn test:upload`: 1 passed. The journey shows a PDF with scripts refused in the browser with nothing sent, a
+  simulated 502 keeping the caseworker on the form with the fallback and the help, and a clean upload landing on the
+  case's documents. `upload-precheck.spec.ts` is added to the base config's `testIgnore`, as the other dedicated specs are.
+- `yarn test:e2e` (the app and mock started by hand, because its `webServer` runs `docker compose up` from the
+  worktree and collides with the main checkout's `deed-poll-redis`/`deed-poll-idam` containers): 53 passed, 2 failed
+  before any fix here, neither from this plan:
+  - `persona-switcher.spec.ts` asserted a Team leader has no Gazette link, which admin#421 (2026-11-25) made false;
+    fixed in this branch (`3417562`), now passing.
+  - `confirmation.spec.ts` clicks an "Awaiting confirmation" tab that #417 (2026-11-18) removed; **left alone and
+    reported**, since #417's change is not this plan's.
+- `yarn welsh:check`: 1,209 strings, 985 still identical in `cy` (from 1,207 and 983): exactly the two new keys,
+  `resaveHelp` and `gatewayFallback`.
+- `yarn lint`: exit 0. `npx turbo test test:app --concurrency=1`: `8 successful, 8 total`. App: 189 files, 3,741 tests
+  passed, none skipped (Redis was up, so the Redis-gated session suites ran too; against the baseline's 3,623 passed
+  and 93 skipped, the new app tests are the route's 9, the template's 4 and the script's 12). `@hmcts/deed-poll`
+  1,906 (80 files; +68, the content check). The other libraries are unchanged.
 
 ## Not in this plan
 

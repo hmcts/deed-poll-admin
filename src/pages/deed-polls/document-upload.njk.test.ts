@@ -5,11 +5,20 @@
  */
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { findDeedPoll, findDocumentTypes, NotFoundError, uploadDocument } from "@hmcts/deed-poll";
+import {
+  findDeedPoll,
+  findDocumentTypes,
+  InvalidInputError,
+  NotFoundError,
+  UPLOAD_CONTENT_ACTIVE_PDF,
+  UPLOAD_CONTENT_UNSAFE_WORD,
+  uploadDocument
+} from "@hmcts/deed-poll";
 import type { Request, Response } from "express";
 import nunjucks from "nunjucks";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { pageRequest, pageResponse } from "../../express-doubles.js";
+import { content as appContent } from "../../locales/en.js";
 import { addPathFilters } from "../../path-filters.js";
 import { GET, POST } from "./[id]/documents/upload.js";
 
@@ -41,7 +50,9 @@ const aFile = { buffer: Buffer.from("%PDF-1.4"), originalname: "birth.pdf", mime
 /** POST is exported as [parser, handler]; the parser needs a real multipart request, so this drives the handler. */
 const handler = (POST as ((req: Request, res: Response) => Promise<void>)[])[1];
 
-const html = (model: Record<string, unknown>): string => environment.render("deed-polls/document-upload.njk", { ...(model.en as object), ...model });
+// The app's own locale content reaches every template through `res.locals`, so it goes first, as in 429.njk.test.ts.
+const html = (model: Record<string, unknown>): string =>
+  environment.render("deed-polls/document-upload.njk", { ...appContent, ...(model.en as object), ...model });
 
 async function refusedWith(apiMessage: string): Promise<string> {
   vi.mocked(uploadDocument).mockRejectedValue(new NotFoundError(apiMessage));
@@ -99,4 +110,56 @@ describe("document upload template", () => {
     expect(page).toContain('href="#documentTypeId">Select a document type from the list</a>');
     expect(page).toMatch(/id="documentTypeId-error"[^>]*>\s*<span class="govuk-visually-hidden">Error:<\/span> Select a document type from the list/);
   });
+
+  describe("the browser pre-check's hooks (plan 20261119-upload-precheck-and-gateway-fallback)", () => {
+    it("should mark the form for the script and carry its copy in data attributes, with the help hidden", async () => {
+      // Arrange
+      const res = pageResponse();
+
+      // Act
+      await GET(pageRequest({ params: { id: "case-1" }, accessToken: "session-token" }) as unknown as Request, res as unknown as Response);
+      const page = html(res.render.mock.calls[0][1]);
+
+      // Assert
+      expect(page).toMatch(/<form [^>]*data-module="app-upload-precheck"/);
+      expect(page).toContain('data-error-summary-title="There is a problem"');
+      expect(page).toContain(
+        'data-gateway-fallback="The file could not be uploaded. Try again. If it is a PDF or Word document, it may contain scripts, macros or attached files"'
+      );
+      expect(page).toContain('data-service-problem="The file could not be uploaded because of a problem with the service. Try again later."');
+      expect(page).toContain('data-too-many-requests="You have made too many requests"');
+      expect(page).toContain('data-try-again-in-minutes="Try again in {minutes} minutes."');
+      expect(page).toMatch(/<p class="govuk-body" id="file-resave-help" data-upload-resave-help hidden>Ask the applicant for a copy without them if you can\./);
+    });
+
+    it.each([UPLOAD_CONTENT_ACTIVE_PDF, UPLOAD_CONTENT_UNSAFE_WORD])("should show the help under the file field when api refuses with %s", async (message) => {
+      // Arrange
+      const page = await fileRefusedWith(message);
+
+      // Act
+      const help = /<p class="govuk-body" id="file-resave-help" data-upload-resave-help( hidden)?>/.exec(page);
+
+      // Assert
+      expect(help?.[1]).toBeUndefined();
+      expect(page.indexOf('id="file-resave-help"')).toBeGreaterThan(page.indexOf('id="file"'));
+    });
+
+    it("should keep the help hidden for a size refusal", async () => {
+      // Arrange
+      const page = await fileRefusedWith("The file must be smaller than 25MB");
+
+      // Assert
+      expect(page).toContain('id="file-resave-help" data-upload-resave-help hidden>');
+    });
+  });
 });
+
+async function fileRefusedWith(message: string): Promise<string> {
+  vi.mocked(uploadDocument).mockRejectedValue(new InvalidInputError(message, [{ field: "file", message }]));
+  const req = Object.assign(pageRequest({ params: { id: "case-1" }, body: { documentTypeId: TYPE_ID }, accessToken: "session-token" }), {
+    file: aFile
+  });
+  const res = pageResponse();
+  await handler(req as unknown as Request, res as unknown as Response);
+  return html(res.render.mock.calls[0][1]);
+}

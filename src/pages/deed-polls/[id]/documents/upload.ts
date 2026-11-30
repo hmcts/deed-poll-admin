@@ -15,6 +15,12 @@
  *
  * Document types come from the reference table, so an empty table shows a message rather than an
  * unusable form with no options.
+ *
+ * **The browser's background submission asks for JSON** (plan 20261119-upload-precheck-and-gateway-fallback,
+ * Decision 4): `src/assets/js/upload-precheck.ts` sends the form with `Accept: application/json`, and this route
+ * answers that request alone with `{location}` or `{field, message, help?}` instead of a redirect or a re-render.
+ * It is this one form's content negotiation on its own route, not an API: no other route answers JSON, and an
+ * ordinary form post (no script) gets exactly what it always did.
  */
 import {
   findDeedPoll,
@@ -22,6 +28,8 @@ import {
   InvalidInputError,
   MAX_UPLOAD_BYTES,
   NotFoundError,
+  UPLOAD_CONTENT_ACTIVE_PDF,
+  UPLOAD_CONTENT_UNSAFE_WORD,
   uploadDocument,
   uploadFormSchema,
   zodErrorToFieldErrors
@@ -56,7 +64,14 @@ const en = {
   uploadRefused: "The file could not be uploaded. Check the file is not too large and try again.",
   // What an unknown document type says. api's 404 text, or the adapter's "deed-poll-api answered 404", is logged
   // rather than rendered, for the same reason as `uploadRefused` (review finding R13).
-  unknownDocumentType: "Select a document type from the list"
+  unknownDocumentType: "Select a document type from the list",
+  // Shown for the refusals a caseworker can act on (scripts, macros, attached files), and with the gateway fallback.
+  resaveHelp:
+    "Ask the applicant for a copy without them if you can. If you save a new copy yourself (for example, Print then Save as PDF), check every page is complete and readable before you upload it, and keep the original.",
+  // What the browser shows when the upload got no answer from this service: a 5xx in front of it, or no connection.
+  gatewayFallback: "The file could not be uploaded. Try again. If it is a PDF or Word document, it may contain scripts, macros or attached files",
+  // What the browser shows when admin itself failed (api unreachable, say): an outage, not a hint about the file.
+  serviceProblem: "The file could not be uploaded because of a problem with the service. Try again later."
 };
 
 // English content in the cy shape — see the note in ../../index.ts.
@@ -125,14 +140,32 @@ const handler = async (req: Request, res: Response) => {
     throw error;
   }
 
-  res.redirect(`${caseHref}#documents`);
+  const location = `${caseHref}#documents`;
+  if (wantsJson(req)) {
+    return res.status(200).json({ location });
+  }
+  res.redirect(location);
 };
 
 export const POST = [uploadSingleFile(), handler];
 
 async function rerender(req: Request, res: Response, field: string, message: string) {
   res.status(400);
+  if (wantsJson(req)) {
+    // The page the script is on already has the case and the types, so nothing is read for this answer.
+    return res.json({ field, message, ...(needsResaveHelp(field, message) ? { help: "resave" } : {}) });
+  }
   await render(req, res, { field, message });
+}
+
+/** Only the script's background submission asks for JSON first; a browser's own form post asks for HTML. */
+function wantsJson(req: Request): boolean {
+  return req.accepts(["html", "json"]) === "json";
+}
+
+/** api's two refusals a caseworker can act on, recognised by api's own words (copied in Task 0). */
+function needsResaveHelp(field: string | undefined, message: string | undefined): boolean {
+  return field === "file" && (message === UPLOAD_CONTENT_ACTIVE_PDF || message === UPLOAD_CONTENT_UNSAFE_WORD);
 }
 
 async function render(req: Request, res: Response, error: { field?: string; message?: string }) {
@@ -150,6 +183,7 @@ async function render(req: Request, res: Response, error: { field?: string; mess
     directionOptions,
     errorField: error.field ?? null,
     errorMessage: error.message ?? null,
+    showResaveHelp: needsResaveHelp(error.field, error.message),
     en,
     cy
   });

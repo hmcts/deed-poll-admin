@@ -138,7 +138,9 @@ test("one tester works as a caseworker, a judge, a Team leader and a Delivery Ma
 
   await expect(page).toHaveURL(CASE_LIST_PATH);
   await expect(currentPersona(page)).toHaveText("Team leader (current)");
-  await expect(page.getByRole("link", { name: "View Gazette applications" })).toHaveCount(0);
+  // Team leaders hold the Gazette since 2026-11-25 (admin#421); the service settings stay the Delivery Manager's.
+  await expect(page.getByRole("link", { name: "View Gazette applications" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Service settings" })).toHaveCount(0);
 
   // The same note page as before the switches, and the control `caseworker-deedpoll-team-leader` unlocks is now on
   // it. Nothing about the URL changed, so the only thing that can have is api's `GET /me` answer for the token
@@ -159,6 +161,7 @@ test("one tester works as a caseworker, a judge, a Team leader and a Delivery Ma
   await expect(page).toHaveURL(CASE_LIST_PATH);
   await expect(currentPersona(page)).toHaveText("Delivery Manager (current)");
   await expect(page.getByRole("link", { name: "View Gazette applications" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Service settings" })).toBeVisible();
   await page.goto(seeded.noteEditUrl);
   await expect(deleteNote(page)).toBeVisible();
   await expectNoAccessibilityViolations(page);

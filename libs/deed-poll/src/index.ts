@@ -53,6 +53,7 @@ export * from "./documents/document-types.js";
 export * from "./documents/documents-view.js";
 export * from "./documents/schemas.js";
 export * from "./documents/service.js";
+export * from "./documents/upload-content-check.js";
 export * from "./documents/upload-policy.js";
 export * from "./emails/emails-view.js";
 export * from "./emails/service.js";

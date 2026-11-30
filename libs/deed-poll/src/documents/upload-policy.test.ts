@@ -5,6 +5,11 @@ import {
   ALLOWED_UPLOAD_MIME_TYPES,
   isAllowedUploadType,
   MAX_UPLOAD_BYTES,
+  UPLOAD_CONTENT_ACTIVE_PDF,
+  UPLOAD_CONTENT_ENCRYPTED,
+  UPLOAD_CONTENT_MISMATCH,
+  UPLOAD_CONTENT_UNSAFE_WORD,
+  UPLOAD_CONTENT_WORD_FORMAT,
   UPLOAD_FILE_FIELD,
   uploadLimitRejection,
   uploadTypeRejection
@@ -114,5 +119,28 @@ describe("documents/upload-policy", () => {
 
   it("exposes the accepted set for anything that needs to list it", () => {
     expect(ALLOWED_UPLOAD_MIME_TYPES.size).toBe(5);
+  });
+
+  it("should copy api's five content refusals word for word, as deed-poll-api#176 wrote them", () => {
+    // Arrange: UploadContentPolicy's MISMATCH, ENCRYPTED, WORD_FORMAT, ACTIVE_PDF and UNSAFE_WORD on api master.
+    const api = {
+      mismatch: "The selected file's contents do not match its type. Upload a PDF, JPG, PNG, TIFF or DOCX file",
+      encrypted: "The selected file is password-protected, so it cannot be uploaded",
+      wordFormat: "The selected Word document is password-protected or in the old .doc format. Remove the password or save it as .docx, then upload it again",
+      activePdf: "The selected PDF contains scripts or attached files, so it cannot be uploaded",
+      unsafeWord: "The selected Word document contains macros, embedded objects or links to templates, so it cannot be uploaded"
+    };
+
+    // Act
+    const copied = {
+      mismatch: UPLOAD_CONTENT_MISMATCH,
+      encrypted: UPLOAD_CONTENT_ENCRYPTED,
+      wordFormat: UPLOAD_CONTENT_WORD_FORMAT,
+      activePdf: UPLOAD_CONTENT_ACTIVE_PDF,
+      unsafeWord: UPLOAD_CONTENT_UNSAFE_WORD
+    };
+
+    // Assert
+    expect(copied).toEqual(api);
   });
 });

@@ -19,6 +19,7 @@ import cookieParser from "cookie-parser";
 import type { Express } from "express";
 import express from "express";
 import { createClient } from "redis";
+import { markAdminResponses } from "./admin-response-marker.js";
 import { GuardedSessionStore } from "./auth/guarded-session-store.js";
 import { noStore } from "./auth/no-store.js";
 import { personaSwitcherLocals } from "./auth/persona-switcher.js";
@@ -86,6 +87,8 @@ export async function createApp(): Promise<Express> {
   app.set("trust proxy", 1);
   // First, so the Gazette send's deadline counts every layer below. See ./request-arrival.ts.
   app.use(recordArrival());
+  // Second, so every answer this app gives, an error page included, says it came from admin. See ./admin-response-marker.ts.
+  app.use(markAdminResponses());
   // Up to 100 reviewed IDs and the signed confirmation must fit even at the API field-length limits.
   app.use("/deed-polls/gazette/batch", express.urlencoded({ extended: true, limit: "512kb" }));
   app.use(express.urlencoded({ extended: true }));
