@@ -1079,12 +1079,13 @@ api's). **Deploy order:** api #165/#166 on every replica first. Facts that span 
 
 ## Case creation
 
-`caseCreation.enabled` (`CASE_CREATION_ENABLED`) is `true` in every environment, including prod, following
-Steve's request to re-enable creation on 2026-11-18. This supersedes the temporary production restriction
-introduced on 2026-11-05. `caseCreationEnabled()` controls the New case button and `/deed-polls/new` GET/POST.
+`caseCreation.enabled` (`CASE_CREATION_ENABLED`) is `true` everywhere except prod, where the chart sets it `false`
+until api's references have a range of their own (Steve, 2026-11-30): the Power App still allocates KBDP serials from
+00001 each year, so a reference api allocated in prod would duplicate a Power App case not yet migrated.
+`caseCreationEnabled()` controls the New case button and `/deed-polls/new` GET/POST.
 The switch remains available for disabling creation; API enforces its matching switch with a 409, which
 Admin renders using its own sentence. Enable the API setting before Admin so the offered form can save.
-`src/deployment-chart.test.ts` pins the enabled chart value, mapping and default.
+`src/deployment-chart.test.ts` pins the chart value, mapping and default.
 
 ## Redirect paths
 
