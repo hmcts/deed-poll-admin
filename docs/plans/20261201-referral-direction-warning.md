@@ -2,7 +2,7 @@
 
 ## Overview
 
-Status: not started.
+Status: in progress (execution baseline 2e642e4).
 
 A Master's direction appears today only on the case's referral pages (`referral-detail.njk`, `referral-close.njk`).
 It is made up of:
@@ -134,7 +134,7 @@ may be another session's. Run only the changed specs, and stop any containers st
 
 ### Task 1: The rule
 
-- [ ] Write `direction-notice.ts`: the case's referrals plus the case, giving nothing, or the direction to show
+- [x] Write `direction-notice.ts`: the case's referrals plus the case, giving nothing, or the direction to show
   (source live or previous system, decision, text, decided by and on, publication answer, count of other
   directions, link). Unit-test every state, both sources, null versus false, an empty text, two directions, and a
   migrated case with only previous-system fields.
