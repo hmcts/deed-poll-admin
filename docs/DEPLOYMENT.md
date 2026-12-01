@@ -247,14 +247,15 @@ per environment, through two conditions that must both hold.
 `client_credentials` grant types — and until it lands every persona refuses with a reason naming that PR
 rather than reaching the 500 page. See [`PIPELINES.md`](PIPELINES.md).
 
-### The XUI staff administration link
+### The IDAM user dashboard link
 
-The service settings page links to XUI's staff administration through `XUI_STAFF_ADMIN_URL`
-(`externalLinks.xuiStaffAdmin`). It is a link, never a permission: XUI checks `staff-admin` itself.
+The service settings page's "Staff and access" section links to the IDAM user dashboard through
+`IDAM_USER_DASHBOARD_URL` (`externalLinks.idamUserDashboard`; it linked to XUI's staff administration until
+2026-12-01). It is a link, never a permission: IDAM checks its own access.
 
 | Variable | Where it is set | Notes |
 |---|---|---|
-| `XUI_STAFF_ADMIN_URL` | `charts/deed-poll-admin/values.yaml`: `https://manage-case.platform.hmcts.net/staff` when `global.environment` is `prod`, otherwise `https://manage-case.{env}.platform.hmcts.net/staff`. `values.preview.template.yaml` pins AAT's. `config/default.json` holds AAT's for local runs | A non-production environment must never name production XUI. `src/deployment-chart.test.ts` renders every environment through `helm template` to prove it, but **those render tests skip without `helm`**, and nobody has confirmed the Jenkins agents have it |
+| `IDAM_USER_DASHBOARD_URL` | `charts/deed-poll-admin/values.yaml`: `https://idam-user-dashboard.platform.hmcts.net` when `global.environment` is `prod`, otherwise `https://idam-user-dashboard.{env}.platform.hmcts.net`. `values.preview.template.yaml` pins AAT's. `config/default.json` holds AAT's for local runs | A non-production environment must never name the production dashboard. `src/deployment-chart.test.ts` renders every environment through `helm template` to prove it, but **those render tests skip without `helm`**, and nobody has confirmed the Jenkins agents have it |
 
 ## deed-poll-api
 

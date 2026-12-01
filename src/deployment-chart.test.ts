@@ -22,8 +22,8 @@ const VAULT = "deed-poll";
 const TEMPLATES = ["values.aat.template.yaml", "values.preview.template.yaml"];
 const PERSONA_SWITCHER_FLAG = "PERSONA_SWITCHER_ENABLED";
 const HAS_HELM = spawnSync("helm", ["version"]).status === 0;
-const PROD_XUI_STAFF_ADMIN = "https://manage-case.platform.hmcts.net/staff";
-const AAT_XUI_STAFF_ADMIN = "https://manage-case.aat.platform.hmcts.net/staff";
+const PROD_IDAM_USER_DASHBOARD = "https://idam-user-dashboard.platform.hmcts.net";
+const AAT_IDAM_USER_DASHBOARD = "https://idam-user-dashboard.aat.platform.hmcts.net";
 
 describe("charts/deed-poll-admin", () => {
   it("should live at the path helmInstall requires, since it throws before it does anything else", () => {
@@ -363,7 +363,7 @@ describe("charts/deed-poll-admin", () => {
   it("should carry the chart version that turns case creation off in prod", () => {
     const chart = yamlLoad(readFileSync(path.join(CHART_DIR, "Chart.yaml"), "utf8")) as { version: string };
 
-    expect(chart.version).toBe("0.0.8");
+    expect(chart.version).toBe("0.0.9");
   });
 
   it("should turn case creation off in prod only and map it to caseCreation.enabled defaulting on", () => {
@@ -376,41 +376,41 @@ describe("charts/deed-poll-admin", () => {
     expect(defaults.enabled).toBe(true);
   });
 
-  it("should map XUI_STAFF_ADMIN_URL to the staff link, defaulting locally to AAT's XUI and never production's", () => {
-    const defaults = (JSON.parse(readFileSync(path.join(APP_DIR, "../config/default.json"), "utf8")) as { externalLinks: { xuiStaffAdmin: string } })
+  it("should map IDAM_USER_DASHBOARD_URL to the staff link, defaulting locally to AAT's dashboard and never production's", () => {
+    const defaults = (JSON.parse(readFileSync(path.join(APP_DIR, "../config/default.json"), "utf8")) as { externalLinks: { idamUserDashboard: string } })
       .externalLinks;
 
-    expect(readMapping().externalLinks?.xuiStaffAdmin).toBe("XUI_STAFF_ADMIN_URL");
-    expect(defaults.xuiStaffAdmin).toBe(AAT_XUI_STAFF_ADMIN);
+    expect(readMapping().externalLinks?.idamUserDashboard).toBe("IDAM_USER_DASHBOARD_URL");
+    expect(defaults.idamUserDashboard).toBe(AAT_IDAM_USER_DASHBOARD);
   });
 
-  it("should pin preview to AAT's XUI, as it pins AAT's api", () => {
-    expect(readValues("values.preview.template.yaml").nodejs.environment?.XUI_STAFF_ADMIN_URL).toBe(AAT_XUI_STAFF_ADMIN);
+  it("should pin preview to AAT's IDAM user dashboard, as it pins AAT's api", () => {
+    expect(readValues("values.preview.template.yaml").nodejs.environment?.IDAM_USER_DASHBOARD_URL).toBe(AAT_IDAM_USER_DASHBOARD);
   });
 
   // `tpl` is what the nodejs base chart applies to each environment value, so a scratch chart applying it to the
   // real values files renders exactly what a pod gets, without pulling the base chart.
-  describe.skipIf(!HAS_HELM)("the XUI staff administration address, rendered by helm", () => {
+  describe.skipIf(!HAS_HELM)("the IDAM user dashboard address, rendered by helm", () => {
     it.each([
-      ["aat", "https://manage-case.aat.platform.hmcts.net/staff"],
-      ["demo", "https://manage-case.demo.platform.hmcts.net/staff"],
-      ["ithc", "https://manage-case.ithc.platform.hmcts.net/staff"],
-      ["perftest", "https://manage-case.perftest.platform.hmcts.net/staff"],
-      ["prod", PROD_XUI_STAFF_ADMIN]
+      ["aat", "https://idam-user-dashboard.aat.platform.hmcts.net"],
+      ["demo", "https://idam-user-dashboard.demo.platform.hmcts.net"],
+      ["ithc", "https://idam-user-dashboard.ithc.platform.hmcts.net"],
+      ["perftest", "https://idam-user-dashboard.perftest.platform.hmcts.net"],
+      ["prod", PROD_IDAM_USER_DASHBOARD]
     ])("should give %s %s", (environment, expected) => {
-      expect(renderEnvironment(environment).XUI_STAFF_ADMIN_URL).toBe(expected);
+      expect(renderEnvironment(environment).IDAM_USER_DASHBOARD_URL).toBe(expected);
     });
 
     it.each(["aat", "preview"])("should give preview AAT's address whatever global.environment is (%s)", (environment) => {
-      expect(renderEnvironment(environment, "values.preview.template.yaml").XUI_STAFF_ADMIN_URL).toBe(AAT_XUI_STAFF_ADMIN);
+      expect(renderEnvironment(environment, "values.preview.template.yaml").IDAM_USER_DASHBOARD_URL).toBe(AAT_IDAM_USER_DASHBOARD);
     });
 
-    it("should name production XUI from no non-production render", () => {
+    it("should name the production dashboard from no non-production render", () => {
       const renders = ["aat", "demo", "ithc", "perftest"]
         .map((environment) => renderEnvironment(environment))
         .concat(["aat", "preview"].map((environment) => renderEnvironment(environment, "values.preview.template.yaml")));
 
-      for (const rendered of renders) expect(rendered.XUI_STAFF_ADMIN_URL).not.toContain("manage-case.platform.hmcts.net");
+      for (const rendered of renders) expect(rendered.IDAM_USER_DASHBOARD_URL).not.toContain("idam-user-dashboard.platform.hmcts.net");
     });
   });
 
@@ -499,6 +499,6 @@ interface EnvironmentMapping {
   redis?: { plaintextPermitted?: unknown };
   session?: { idleTimeoutSeconds?: unknown; absoluteTimeoutSeconds?: unknown; timeoutLogoutPathRegistered?: unknown };
   rateLimit?: { mode?: unknown; buckets?: Record<string, unknown>; uploadInFlight?: unknown };
-  externalLinks?: { xuiStaffAdmin?: unknown };
+  externalLinks?: { idamUserDashboard?: unknown };
   caseCreation?: { enabled?: unknown };
 }

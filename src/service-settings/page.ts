@@ -337,8 +337,8 @@ async function render(
     bankHolidays,
     holidayAdd,
     savedSection: saved === SAVED.gazette.key && !holdsGazette ? undefined : saved,
-    // XUI checks staff-admin itself, so this is a link and never a permission. Per environment from the chart.
-    xuiStaffAdminUrl: config.get<string>("externalLinks.xuiStaffAdmin"),
+    // IDAM checks its own access, so this is a link and never a permission. Per environment from the chart.
+    idamUserDashboardUrl: config.get<string>("externalLinks.idamUserDashboard"),
     errorList: errorList(process, deletion, gazette, masterAdd, holidayAdd)
   });
 }
