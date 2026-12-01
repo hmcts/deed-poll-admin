@@ -97,6 +97,10 @@ describe("documents/upload-content-check", () => {
       expect((await check(encoder.encode("%PDF-1.7\n/Type/JS"), PDF))?.message).toBe(UPLOAD_CONTENT_ACTIVE_PDF);
     });
 
+    it("should accept a PDF name containing non-ASCII bytes", async () => {
+      expect(await check(pdf("/Caf\u00e9"), PDF)).toBeUndefined();
+    });
+
     it("should not decompress streams, so a name inside one is not seen", async () => {
       expect(await check(pdf("/Filter /FlateDecode stream x\u009cËÊ endstream"), PDF)).toBeUndefined();
     });
