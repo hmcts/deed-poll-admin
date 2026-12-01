@@ -251,13 +251,22 @@ function validate(rawKey: string | string[] | undefined, fields: Record<string, 
   if (key === null) errors.push({ field: KEY_FIELD, message: "Send a UUID Idempotency-Key with a deletion request" });
   const reason = DELETION_REASON.find((member) => member === fields.reason);
   if (reason === undefined) errors.push({ field: "reason", message: "Choose why this application is being deleted" });
-  const note = typeof fields.note === "string" ? fields.note.replace(/^ +| +$/g, "") : null;
+  const note = typeof fields.note === "string" ? trimOrdinarySpaces(fields.note) : null;
   const noteError = noteRefusal(note);
   if (noteError) errors.push({ field: "note", message: noteError });
   const expectedLastChangedOnMs = typeof fields.expectedLastChangedOn === "string" ? localDateTimeMs(fields.expectedLastChangedOn) : null;
   if (expectedLastChangedOnMs === null) errors.push({ field: "expectedLastChangedOn", message: "Send the case's lastChangedOn, as you reviewed it" });
   if (errors.length > 0 || key === null || reason === undefined || note === null || expectedLastChangedOnMs === null) return { errors };
   return { key, reason, expectedLastChangedOnMs, fingerprint: `v1\n${reason}\n${expectedLastChangedOnMs}\n${note}` };
+}
+
+// Mirror api's ASCII-space trimming before validating the note or comparing its idempotency fingerprint.
+function trimOrdinarySpaces(note: string): string {
+  let start = 0;
+  let end = note.length;
+  while (note[start] === " ") start++;
+  while (end > start && note[end - 1] === " ") end--;
+  return note.slice(start, end);
 }
 
 function noteRefusal(note: string | null): string | null {
@@ -270,11 +279,11 @@ function noteRefusal(note: string | null): string | null {
   return null;
 }
 
-// Java's `Character.isISOControl`: C0, DEL and C1. A code-unit check rather than a regex of control characters.
+// Java's `Character.isISOControl`: C0, DEL and C1.
 function hasControlCharacter(text: string): boolean {
   return [...text].some((character) => {
-    const unit = character.charCodeAt(0);
-    return unit <= 0x1f || (unit >= 0x7f && unit <= 0x9f);
+    const codePoint = character.codePointAt(0);
+    return codePoint !== undefined && (codePoint <= 0x1f || (codePoint >= 0x7f && codePoint <= 0x9f));
   });
 }
 

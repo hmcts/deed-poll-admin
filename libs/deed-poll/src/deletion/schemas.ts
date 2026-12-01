@@ -1,11 +1,10 @@
-import { DELETION_NOTE_LIMITS, DELETION_REASON, DELETION_REFUSAL_CODE, type DeletionReason } from "@hmcts/deed-poll-api-client";
+import { DELETION_NOTE_LIMITS, DELETION_REASON, type DeletionReason } from "@hmcts/deed-poll-api-client";
 import { z } from "zod";
 
 // The page draws a radio per reason and bounds its textarea by api's limits, and reaches api's vocabulary only here.
-export { DELETION_NOTE_LIMITS, DELETION_REASON, DELETION_REFUSAL_CODE };
+export { DELETION_REFUSAL_CODE } from "@hmcts/deed-poll-api-client";
+export { DELETION_NOTE_LIMITS, DELETION_REASON };
 
-// api trims ordinary spaces only (`CreateDeletionRequest.note`), so a tab or a line break is not trimmed away.
-const EDGE_SPACES = /^ +| +$/g;
 const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
 
 /**
@@ -21,12 +20,21 @@ export function deletionFormSchema(messages: DeletionFormMessages) {
     reason: z.enum(DELETION_REASON, { error: messages.reason }),
     note: z
       .string({ error: messages.noteRequired })
-      .transform((note) => note.replace(EDGE_SPACES, ""))
+      .transform(trimOrdinarySpaces)
       .superRefine((note, context) => {
         const message = noteRefusal(note, messages);
         if (message) context.addIssue({ code: "custom", message });
       })
   });
+}
+
+// api trims ordinary spaces only (`CreateDeletionRequest.note`), leaving tabs and line breaks for validation.
+function trimOrdinarySpaces(note: string): string {
+  let start = 0;
+  let end = note.length;
+  while (note[start] === " ") start++;
+  while (end > start && note[end - 1] === " ") end--;
+  return note.slice(start, end);
 }
 
 function noteRefusal(note: string, messages: DeletionFormMessages): string | null {
@@ -41,8 +49,8 @@ function noteRefusal(note: string, messages: DeletionFormMessages): string | nul
 // Java's `Character.isISOControl`, which api applies: C0, DEL and C1.
 function hasControlCharacter(text: string): boolean {
   return [...text].some((character) => {
-    const unit = character.charCodeAt(0);
-    return unit <= 0x1f || (unit >= 0x7f && unit <= 0x9f);
+    const codePoint = character.codePointAt(0);
+    return codePoint !== undefined && (codePoint <= 0x1f || (codePoint >= 0x7f && codePoint <= 0x9f));
   });
 }
 

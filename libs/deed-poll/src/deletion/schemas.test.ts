@@ -22,11 +22,12 @@ describe("deletionFormSchema", () => {
   it("should accept either published reason with a note, trimming only ordinary spaces", () => {
     // Arrange / Act
     const created = schema.parse({ reason: "CREATED_IN_ERROR", note: `   ${NOTE}  ` });
-    const duplicate = schema.parse({ reason: "DUPLICATE", note: NOTE });
+    const noteWithNonBreakingSpaces = "\u00a0Created twice  by mistake\u00a0";
+    const duplicate = schema.parse({ reason: "DUPLICATE", note: ` ${noteWithNonBreakingSpaces} ` });
 
     // Assert
     expect(created).toEqual({ reason: "CREATED_IN_ERROR", note: NOTE });
-    expect(duplicate).toEqual({ reason: "DUPLICATE", note: NOTE });
+    expect(duplicate).toEqual({ reason: "DUPLICATE", note: noteWithNonBreakingSpaces });
   });
 
   it("should refuse a missing, unknown, differently cased, repeated or object-shaped reason without stringifying it", () => {

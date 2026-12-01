@@ -278,7 +278,7 @@ describe("requestApplicationDeletion against the mock", () => {
     await control({ requestId, status: "Completed" });
 
     // Act
-    const replayed = await requestApplicationDeletion(id, confirmed, KEY, config);
+    const replayed = await requestApplicationDeletion(id, { ...confirmed, note: `   ${confirmed.note}  ` }, KEY, config);
 
     // Assert
     expect(replayed).toEqual({ ok: true, data: { requestId, status: "Completed", restorableUntil: first.ok ? first.data.restorableUntil : null } });
