@@ -1078,6 +1078,35 @@ api's). **Deploy order:** api #165/#166 on every replica first. Facts that span 
   read-only, so `e2e-tests/tests/management-information.spec.ts` stays in `yarn test:e2e`.
 - **Welsh is pending**: `src/management-information` is on the extractor's `INCLUDE`, and its `cy` mirrors `en`.
 
+## Direction notice
+
+api records a Master's direction and changes nothing else on the case: it sends no email and makes no Gazette change.
+The Gazette ready list reads only `publishToLondonGazette`. So the Enrolment edit tab and the Gazette batch review
+both show the direction (plan `docs/plans/20261201-referral-direction-warning.md`). Facts that span several files:
+
+- **The rule is pure and the domain's.** `buildDirectionNotice` (`libs/deed-poll/src/referrals/direction-notice.ts`)
+  shows the latest `Decided` or `Closed` live referral by `decisionDate`, and only counts the others. `Withdrawn` and a
+  direction the Master withdrew drop out by state. With no live direction, it falls back to a migrated case's
+  previous-system `masterDecision`/`masterDirections`. `publishToLondonGazette` alone brings in nothing.
+  `changesToStandardPublication` stays a boolean: null is unanswered and never reads as "No". The previous system's
+  answer is always null.
+- **Only `true` draws the `govukWarningText`** (Steve, 2026-12-01). It adds the "still set to be published in full"
+  sentence when the case is `publishToLondonGazette: true`. It informs and gates nothing: it adds no checklist item,
+  and nothing sets or clears `publishToLondonGazette`.
+- **One loader, one partial.** `loadDirectionNotice` (`src/direction-notice/notice.ts`) reads the referrals alongside
+  the page's own case read. It degrades a failed read to a visible "could not be loaded" line with a link to the
+  Referrals tab, and never to silence, since silence reads as "no direction". It never fails the page.
+  `deed-polls/direction-notice.njk` draws it. On the batch review its links open in a new tab, because leaving that
+  page would lose the visit.
+- **No extra calls anywhere else.** The edit handler reads referrals for the `enrolment` slug only. The batch page reads
+  them only when it draws one case's review (the review, a refused save, a "changed" redraw). The selection list, its
+  pages and the confirmation read none. **Do not add a read per row of the selection list**: an indicator there needs
+  an api read model.
+- **`yarn test:direction-notice`** runs both journeys on a mock of their own (3223, app 3323, Redis database 9), out of
+  `yarn test:e2e`, because sending a referral to a Master moves the mock's clock into a window and may raise its cap.
+  `DIRECTION_NOTICE_REDIS_URL` points the app at a Redis other than 6379.
+- **Welsh is pending**: `src/direction-notice` is on the extractor's `INCLUDE`, and its `cy` mirrors `en`.
+
 ## Case creation
 
 `caseCreation.enabled` (`CASE_CREATION_ENABLED`) is `true` everywhere except prod, where the chart sets it `false`

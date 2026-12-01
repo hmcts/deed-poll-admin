@@ -287,6 +287,11 @@ whole mock's. Its two journeys are a caseworker deleting one of two documents (C
 note) and a judge, who sees no Delete control and is refused the staff page and a forged POST. The in-use refusal, a 202
 and an unknown outcome are covered at handler level. Like the application suite, they prove nothing about api's purge.
 
+For the direction notice journeys (`yarn test:direction-notice`), prepare the same way. The suite starts its own app on
+3323 and a fresh mock on 3223 and uses Redis database 9 (on 6379 unless `DIRECTION_NOTICE_REDIS_URL` names another),
+because sending a referral to a Master moves the mock's referral clock. Its two journeys show the Master's publication
+warning on the Enrolment tab (caseworker) and in the Gazette batch review (Team leader), with axe over each.
+
 There are no database commands: this repo has no database.
 
 ### The document viewer

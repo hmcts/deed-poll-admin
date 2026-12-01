@@ -9,7 +9,8 @@ export default defineConfig({
   // (yarn test:document-viewer), a mock whose referral clock and window cap the queue's journeys may move
   // (yarn test:referrals), and a mock whose deletion outcomes the deletion journeys switch (yarn
   // test:application-deletion and yarn test:document-deletion), and the upload pre-check (yarn test:upload).
-  testIgnore: /(gazette|service-settings|session-timeout|document-viewer|referral-queue|application-deletion|document-deletion|upload-precheck)\.spec\.ts/,
+  testIgnore:
+    /(gazette|service-settings|session-timeout|document-viewer|referral-queue|application-deletion|document-deletion|upload-precheck|direction-notice)\.spec\.ts/,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
   workers: process.env.CI ? 4 : undefined,

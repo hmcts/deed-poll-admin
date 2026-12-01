@@ -165,11 +165,11 @@ may be another session's. Run only the changed specs, and stop any containers st
 
 ### Task 4: E2E and documentation
 
-- [ ] Add e2e happy paths: an enrolment tab and a batch review of a case whose referral directs publication changes,
+- [x] Add e2e happy paths: an enrolment tab and a batch review of a case whose referral directs publication changes,
   showing the warning.
-- [ ] Update `CLAUDE.md`: a short section on the direction notice, its sources, and the no-extra-calls rule for the
+- [x] Update `CLAUDE.md`: a short section on the direction notice, its sources, and the no-extra-calls rule for the
   selection list.
-- [ ] Write a PR body noting the list-level indicator as a possible api follow-up.
+- [x] Write a PR body noting the list-level indicator as a possible api follow-up.
 
 ## Success criteria
 
@@ -180,3 +180,31 @@ may be another session's. Run only the changed specs, and stop any containers st
   breaks the page.
 - No api or contract change. The other tabs and the batch selection list make no extra calls.
 - All the validation commands are green.
+
+## Pull request body
+
+### Show the Master's direction on the Enrolment tab and in the Gazette batch review
+
+api records a Master's direction and changes nothing else on the case, and the Gazette ready list reads only
+`publishToLondonGazette`. So a caseworker could enrol a case, and a Team leader send it to the Gazette, without seeing
+a direction such as "publish the last name only".
+
+- **Rule** (`libs/deed-poll/src/referrals/direction-notice.ts`): the latest `Decided`/`Closed` referral's direction,
+  with a count of any others. If there is none, a migrated case's previous-system decision and directions. Pure and
+  unit-tested over every state, both sources, null versus false and empty text.
+- **Enrolment edit tab**: the notice above the form, on GET and on a refused save. Referrals are read for this tab
+  only.
+- **Gazette batch review**: the same notice above one case's checklist. The selection list, its pages and the
+  confirmation make no referrals call.
+- A direction with changes to the standard publication is a GOV.UK warning text. It also says when the case is still
+  set to publish in full. An unanswered (null) answer draws no warning and never reads as "No".
+- A failed referrals read never breaks either page. It shows a line saying the directions could not be loaded, with a
+  link to the Referrals tab.
+- No api, contract, capability or mock-behaviour change. Nothing sets or clears `publishToLondonGazette`, and the
+  checklist gains no gate.
+- E2E: `yarn test:direction-notice` (mock 3223, app 3323, Redis database 9). Welsh is pending (`cy` mirrors `en`).
+
+**Possible follow-up (api):** an indicator on the Gazette selection list itself, such as a "Master's direction" tag per
+row. This needs api to publish the fact on the ready list's read model. Reading referrals per row here is ruled out.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
