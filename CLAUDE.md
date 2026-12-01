@@ -918,11 +918,12 @@ files:
 - **The Gazette section needs `ACCESS_GAZETTE` as well.** The area gate admits every Delivery Manager, so the section
   is drawn and read only for holders, and its POST refuses anyone else with a `role` `ForbiddenError` before any read
   or write, because api checks the same capability.
-- **The XUI link is per environment, from the chart, and is a link, never a permission.**
-  `externalLinks.xuiStaffAdmin` (`XUI_STAFF_ADMIN_URL`) is AAT's address in `config/default.json`; `values.yaml` drops
-  the environment segment only for `prod`, and preview pins AAT's. A non-production environment must never name
-  production XUI; `src/deployment-chart.test.ts` renders every environment through `helm template` to prove it, and
-  **those render tests skip without `helm`**. XUI checks `staff-admin` itself, which the copy says.
+- **The staff link is the IDAM user dashboard, per environment from the chart, and is a link, never a permission**
+  (Steve, 2026-12-01; it was XUI's staff administration before). `externalLinks.idamUserDashboard`
+  (`IDAM_USER_DASHBOARD_URL`) is AAT's address in `config/default.json`; `values.yaml` drops the environment segment
+  only for `prod`, and preview pins AAT's. A non-production environment must never name the production dashboard;
+  `src/deployment-chart.test.ts` renders every environment through `helm template` to prove it, and **those render
+  tests skip without `helm`**. IDAM checks its own access, which the copy says.
 - **The mock starts the referral process at api's seed** (10,080 minutes, 48 hours, 10, 07:00–10:30 and 14:00–14:30),
   revision 0, with no attribution, no Masters, and api's V42 bank holidays (24 dates, 2026–2028), and resets all of it
   with its other fixtures. That is the state in which the section says the process has never been changed. The mock

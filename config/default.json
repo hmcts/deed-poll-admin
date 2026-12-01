@@ -46,6 +46,6 @@
     "scope": "openid profile roles offline_access"
   },
   "externalLinks": {
-    "xuiStaffAdmin": "https://manage-case.aat.platform.hmcts.net/staff"
+    "idamUserDashboard": "https://idam-user-dashboard.aat.platform.hmcts.net"
   }
 }

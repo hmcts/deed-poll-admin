@@ -279,14 +279,14 @@ describe("service settings page", () => {
     expect(markup).toContain("Save referral process");
   });
 
-  it("should link to XUI staff administration in a new tab, saying staff-admin access is needed", async () => {
+  it("should link to the IDAM user dashboard in a new tab, saying access to it is needed", async () => {
     const { markup } = await render(GET);
 
     const section = markup.slice(markup.indexOf('id="staff-and-access"'));
     expect(section).toContain("Staff and access");
-    expect(section).toContain("You need staff-admin access in Manage Case to do this.");
+    expect(section).toContain("You need access to the IDAM user dashboard to do this.");
     expect(section).toMatch(
-      /<a class="govuk-link" href="https:\/\/manage-case\.aat\.platform\.hmcts\.net\/staff" target="_blank" rel="noopener noreferrer">Manage staff in Manage Case \(opens in new tab\)<\/a>/
+      /<a class="govuk-link" href="https:\/\/idam-user-dashboard\.aat\.platform\.hmcts\.net" target="_blank" rel="noopener noreferrer">Manage staff in the IDAM user dashboard \(opens in new tab\)<\/a>/
     );
   });
 
@@ -295,13 +295,13 @@ describe("service settings page", () => {
 
     const { markup } = await render(GET, { access: PROCESS_ONLY });
 
-    expect(markup).toContain('href="https://manage-case.aat.platform.hmcts.net/staff"');
+    expect(markup).toContain('href="https://idam-user-dashboard.aat.platform.hmcts.net"');
   });
 
   it("should keep the staff link on a refused save", async () => {
     const { markup } = await render(postProcess, { body: { ...BODY, processingDays: "" } });
 
-    expect(markup).toContain('href="https://manage-case.aat.platform.hmcts.net/staff"');
+    expect(markup).toContain('href="https://idam-user-dashboard.aat.platform.hmcts.net"');
   });
 
   it.each([

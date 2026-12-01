@@ -26,9 +26,9 @@ test("Delivery Manager opens the settings from the case list and changes the ref
   await expect(page.locator("#afternoonWindowStart")).toHaveValue("14:00");
   await expect(page.locator("#process-settings .govuk-warning-text")).toContainText("Changes take effect immediately for every referral.");
   await page.getByRole("tab", { name: "Staff and access", exact: true }).click();
-  const staffLink = page.getByRole("link", { name: "Manage staff in Manage Case (opens in new tab)", exact: true });
+  const staffLink = page.getByRole("link", { name: "Manage staff in the IDAM user dashboard (opens in new tab)", exact: true });
   await expect(staffLink).toBeVisible();
-  await expect(staffLink).toHaveAttribute("href", "https://manage-case.aat.platform.hmcts.net/staff");
+  await expect(staffLink).toHaveAttribute("href", "https://idam-user-dashboard.aat.platform.hmcts.net");
   await expect(staffLink).toHaveAttribute("target", "_blank");
   await expect(staffLink).toHaveAttribute("rel", "noopener noreferrer");
   await accessible(page);

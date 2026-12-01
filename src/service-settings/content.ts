@@ -141,8 +141,8 @@ export const en = {
   removeBankHolidayWarning: "Referral windows will run on this day once it is removed.",
   removeBankHolidaySave: "Remove bank holiday",
   staffHeading: "Staff and access",
-  staffIntro: "Add staff and change their access in Manage Case. You need staff-admin access in Manage Case to do this.",
-  staffLink: "Manage staff in Manage Case (opens in new tab)"
+  staffIntro: "Add staff and change their access in the IDAM user dashboard. You need access to the IDAM user dashboard to do this.",
+  staffLink: "Manage staff in the IDAM user dashboard (opens in new tab)"
 };
 
 export const cy = {

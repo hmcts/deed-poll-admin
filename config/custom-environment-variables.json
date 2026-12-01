@@ -71,6 +71,6 @@
     "scope": "IDAM_SCOPE"
   },
   "externalLinks": {
-    "xuiStaffAdmin": "XUI_STAFF_ADMIN_URL"
+    "idamUserDashboard": "IDAM_USER_DASHBOARD_URL"
   }
 }
