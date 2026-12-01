@@ -457,35 +457,20 @@ function errorList(
   masterAdd: AddForm<MasterAddValues, "name" | "email">,
   holidayAdd: AddForm<HolidayAddValues, "date" | "name">
 ) {
-  return [
+  const links: (readonly [text: string | undefined, href: string])[] = [
     ...(process.isAvailable
-      ? [
-          ...PROCESS_CONTROLS.flatMap((name) => {
-            const text = process.errors[name];
-            return text ? [{ text, href: `#${name}` }] : [];
-          }),
-          ...(process.reloadText ? [{ text: process.reloadText, href: "#reload-process-settings" }] : [])
-        ]
+      ? [...PROCESS_CONTROLS.map((name) => [process.errors[name], `#${name}`] as const), [process.reloadText, "#reload-process-settings"] as const]
       : []),
-    ...(deletion.isAvailable
-      ? [
-          ...(deletion.error ? [{ text: deletion.error, href: "#deletionGraceDays" }] : []),
-          ...(deletion.reloadText ? [{ text: deletion.reloadText, href: "#reload-deletion" }] : [])
-        ]
-      : []),
-    ...(gazette?.isAvailable
-      ? [
-          ...(gazette.emailError ? [{ text: gazette.emailError, href: "#recipientEmail" }] : []),
-          ...(gazette.reloadText ? [{ text: gazette.reloadText, href: "#reload-gazette-recipient" }] : [])
-        ]
-      : []),
-    ...(masterAdd.errors.name ? [{ text: masterAdd.errors.name, href: "#master-name" }] : []),
-    ...(masterAdd.errors.email ? [{ text: masterAdd.errors.email, href: "#master-email" }] : []),
-    ...(masterAdd.refusedText ? [{ text: masterAdd.refusedText, href: "#master-name" }] : []),
-    ...(holidayAdd.errors.date ? [{ text: holidayAdd.errors.date, href: "#bank-holiday-date-day" }] : []),
-    ...(holidayAdd.errors.name ? [{ text: holidayAdd.errors.name, href: "#bank-holiday-name" }] : []),
-    ...(holidayAdd.refusedText ? [{ text: holidayAdd.refusedText, href: "#bank-holiday-date-day" }] : [])
+    ...(deletion.isAvailable ? [[deletion.error, "#deletionGraceDays"] as const, [deletion.reloadText, "#reload-deletion"] as const] : []),
+    ...(gazette?.isAvailable ? [[gazette.emailError, "#recipientEmail"] as const, [gazette.reloadText, "#reload-gazette-recipient"] as const] : []),
+    [masterAdd.errors.name, "#master-name"],
+    [masterAdd.errors.email, "#master-email"],
+    [masterAdd.refusedText, "#master-name"],
+    [holidayAdd.errors.date, "#bank-holiday-date-day"],
+    [holidayAdd.errors.name, "#bank-holiday-name"],
+    [holidayAdd.refusedText, "#bank-holiday-date-day"]
   ];
+  return links.flatMap(([text, href]) => (text ? [{ text, href }] : []));
 }
 
 type ProcessControl = (typeof PROCESS_CONTROLS)[number];
