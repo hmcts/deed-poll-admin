@@ -96,14 +96,8 @@ export function createDocumentDeletions<C extends DocumentHolder>(store: Documen
 
     /** `POST /caseworker/cases/{id}/documents/{documentId}/deletion-requests`, after the staff role is checked. */
     admit(input: AdmissionInput): Reply {
-      if (input.rawBody.length > MAX_BODY_BYTES) return failure(413, "The document deletion request is too large");
-      if (!isJson(input.contentType)) return failure(415, "A document deletion request must be application/json");
-      const fields = bodyFields(input.rawBody);
-      if (fields === null) return failure(400, INVALID);
-      if (Object.keys(fields).some((key) => !FIELDS.has(key))) return failure(400, UNKNOWN_FIELDS);
-      if (input.documentId.trim() === "" || input.documentId.includes("\n")) return failure(404, noSuchDocument(input.documentId));
-      const body = validate(input.key, input.documentId, fields);
-      if ("errors" in body) return { status: 400, body: { error: INVALID, errors: body.errors } };
+      const body = readAdmission(input);
+      if ("status" in body) return body;
 
       const record = store.cases.get(input.caseId);
       if (!record) return failure(404, NO_SUCH_CASE);
@@ -207,6 +201,17 @@ export function createDocumentDeletions<C extends DocumentHolder>(store: Documen
 }
 
 // api's `validate`: every field's refusal together, a value of the wrong JSON type read as missing, nothing coerced.
+function readAdmission(input: AdmissionInput): ValidBody | Reply {
+  if (input.rawBody.length > MAX_BODY_BYTES) return failure(413, "The document deletion request is too large");
+  if (!isJson(input.contentType)) return failure(415, "A document deletion request must be application/json");
+  const fields = bodyFields(input.rawBody);
+  if (fields === null) return failure(400, INVALID);
+  if (Object.keys(fields).some((key) => !FIELDS.has(key))) return failure(400, UNKNOWN_FIELDS);
+  if (input.documentId.trim() === "" || input.documentId.includes("\n")) return failure(404, noSuchDocument(input.documentId));
+  const body = validate(input.key, input.documentId, fields);
+  return "errors" in body ? { status: 400, body: { error: INVALID, errors: body.errors } } : body;
+}
+
 function validate(rawKey: string | string[] | undefined, documentId: string, fields: Record<string, JsonValue>): ValidBody | { errors: FieldError[] } {
   const errors: FieldError[] = [];
   const key = typeof rawKey === "string" && CANONICAL_UUID.test(rawKey) ? rawKey.toLowerCase() : null;

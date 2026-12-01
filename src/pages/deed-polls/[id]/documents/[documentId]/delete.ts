@@ -173,17 +173,19 @@ async function submit(req: Request, res: Response, journey: ConfirmedDocumentDel
       if (next.next === "redraw") return redrawForm(req, res, 400, next.journey, next.reason, apiFieldErrors(res, error));
     }
     if (error instanceof ConflictError) {
-      const code: RefusalKey = REFUSAL_CODES.find((each) => each === error.code) ?? "refused";
-      const next = afterDefiniteRefusal(journey, code === "refused" ? null : code);
-      if (next.next === "review") {
-        return code === "KEY_REUSED"
-          ? renderStop(req, res, 409, "keyReusedHeading", "KEY_REUSED")
-          : renderStop(req, res, 409, "staleHeading", "DOCUMENT_CHANGED");
-      }
-      return redrawForm(req, res, 409, next.journey, next.reason, { form: contentFor(res)[code as FormRefusalKey] });
+      return renderConflict(req, res, journey, error);
     }
     throw error;
   }
+}
+
+function renderConflict(req: Request, res: Response, journey: ConfirmedDocumentDeletionJourney, error: ConflictError) {
+  const code: RefusalKey = REFUSAL_CODES.find((each) => each === error.code) ?? "refused";
+  const next = afterDefiniteRefusal(journey, code === "refused" ? null : code);
+  if (next.next === "review") {
+    return code === "KEY_REUSED" ? renderStop(req, res, 409, "keyReusedHeading", "KEY_REUSED") : renderStop(req, res, 409, "staleHeading", "DOCUMENT_CHANGED");
+  }
+  return redrawForm(req, res, 409, next.journey, next.reason, { form: contentFor(res)[code as FormRefusalKey] });
 }
 
 /**
