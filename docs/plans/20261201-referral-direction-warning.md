@@ -141,10 +141,10 @@ may be another session's. Run only the changed specs, and stop any containers st
 
 ### Task 2: Enrolment tab
 
-- [ ] Read referrals for the enrolment tab only, non-fatally. Render the notice and the `govukWarningText` on GET
+- [x] Read referrals for the enrolment tab only, non-fatally. Render the notice and the `govukWarningText` on GET
   and on a refused POST.
-- [ ] Add content (en, cy mirror) and run `yarn welsh:extract`.
-- [ ] Template tests:
+- [x] Add content (en, cy mirror) and run `yarn welsh:extract`.
+- [x] Template tests:
   - present or absent;
   - the warning only when the answer is true;
   - the "still set to publish" line only when `publishToLondonGazette` is true;

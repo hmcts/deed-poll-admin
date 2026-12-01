@@ -8,6 +8,7 @@
 {% from "govuk/components/button/macro.njk" import govukButton %}
 {% from "govuk/components/error-summary/macro.njk" import govukErrorSummary %}
 {% from "govuk/components/notification-banner/macro.njk" import govukNotificationBanner %}
+{% from "deed-polls/direction-notice.njk" import directionNotice as drawDirectionNotice %}
 
 {#
   Error lookup. `errors` is a flat list of {field, message} from the handler; resolving it here
@@ -155,6 +156,13 @@
 
     <span class="govuk-caption-l">{{ caption }}</span>
     <h1 class="govuk-heading-xl">{{ titlePrefix }} — {{ tab.label }}</h1>
+
+    {#
+      The Master's direction, before the form so it is read before anything is typed (plan
+      docs/plans/20261201-referral-direction-warning.md). Null except on the Enrolment tab with a direction, or a
+      failed referrals read, which says so rather than drawing nothing.
+    #}
+    {{ drawDirectionNotice(directionNotice) }}
 
     {% if tab.subgrid %}
       <p class="govuk-body">

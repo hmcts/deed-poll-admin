@@ -1,4 +1,4 @@
-import { enumOptions, type FieldDef, FORM_TABS, findDeedPoll, InvalidInputError, NotFoundError, updateDeedPoll } from "@hmcts/deed-poll";
+import { enumOptions, type FieldDef, FORM_TABS, findDeedPoll, findReferrals, InvalidInputError, NotFoundError, updateDeedPoll } from "@hmcts/deed-poll";
 import type { Request } from "express";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { pageRequest, pageResponse } from "../../../../express-doubles.js";
@@ -10,6 +10,7 @@ import { GET, POST } from "./[tab].js";
 vi.mock("@hmcts/deed-poll", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@hmcts/deed-poll")>()),
   findDeedPoll: vi.fn(),
+  findReferrals: vi.fn(),
   updateDeedPoll: vi.fn()
 }));
 
@@ -67,6 +68,7 @@ describe("case edit tab page", () => {
     process.env.NODE_ENV = "test";
     vi.mocked(findDeedPoll).mockResolvedValue(found as never);
     vi.mocked(updateDeedPoll).mockResolvedValue(found as never);
+    vi.mocked(findReferrals).mockResolvedValue([] as never);
   });
 
   it.each(["Adult", "Minor"])("should hide the online reference on a %s form and leave its stored value untouched on save", async (type) => {
