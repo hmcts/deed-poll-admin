@@ -171,6 +171,18 @@ describe("case edit tab page", () => {
 
       await expect(GET(request(APPLICATION), response())).rejects.toThrow(NotFoundError);
     });
+
+    it("lets a NotFoundError propagate on the Enrolment tab and logs nothing about the referrals", async () => {
+      vi.mocked(findDeedPoll).mockRejectedValue(new NotFoundError("DeedPoll nope not found"));
+      vi.mocked(findReferrals).mockRejectedValue(new NotFoundError("DeedPoll nope not found"));
+      const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+
+      await expect(GET(request("enrolment"), response())).rejects.toThrow(NotFoundError);
+
+      expect(findReferrals).toHaveBeenCalled();
+      expect(consoleError).not.toHaveBeenCalled();
+      consoleError.mockRestore();
+    });
   });
 
   describe("POST", () => {

@@ -615,6 +615,20 @@ describe("the Master's direction on the review (plan docs/plans/20261201-referra
     expect(review.markup).toContain('name="checks"');
   });
 
+  it("should redraw the notice from the fresh record when the case changed during review", async () => {
+    vi.mocked(findReferrals).mockResolvedValue([DIRECTED] as never);
+    const list = await render();
+    const review = await render({ journey: list.journey, action: `review:${ID}` });
+    vi.mocked(findDeedPoll).mockResolvedValue({ ...RECORD, newSurname: "Changed", publishToLondonGazette: true } as never);
+
+    const changed = await render({ journey: review.journey, action: "save", checks: [...GAZETTE_CHECKS] });
+
+    expect(changed.markup).toContain("has changed since it was reviewed");
+    expect(changed.markup).toContain('data-direction-notice="shown"');
+    expect(changed.markup).toContain("govuk-warning-text");
+    expect(changed.markup).toContain("still set to be published in full");
+  });
+
   it("should keep the review version and checklist behaviour, and redraw the notice on a refused save", async () => {
     vi.mocked(findReferrals).mockResolvedValue([DIRECTED] as never);
     const list = await render();

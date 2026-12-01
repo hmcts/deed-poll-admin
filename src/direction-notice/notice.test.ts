@@ -106,6 +106,16 @@ describe("direction-notice/notice", () => {
     });
   });
 
+  it("should say the plural sentence when there is more than one other direction", async () => {
+    const older = { ...DECIDED, id: "ref-0", state: "Closed", decisionDate: new Date("2026-04-01T10:00:00Z") };
+    const oldest = { ...DECIDED, id: "ref-00", state: "Closed", decisionDate: new Date("2026-03-01T10:00:00Z") };
+    vi.mocked(findReferrals).mockResolvedValue([oldest, older, DECIDED] as never);
+
+    const notice = await loadDirectionNotice("case-1", Promise.resolve({}), CALLER, "en");
+
+    expect(notice).toMatchObject({ others: { text: "There are 2 other directions from the Master on this case." } });
+  });
+
   it("should show a previous-system direction with no publication row, linked to the Referrals tab", async () => {
     vi.mocked(findReferrals).mockResolvedValue([] as never);
 

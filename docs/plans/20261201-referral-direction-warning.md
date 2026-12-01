@@ -2,7 +2,7 @@
 
 ## Overview
 
-Status: in progress (execution baseline 2e642e4).
+Status: implemented, awaiting PR (execution baseline 2e642e4; tasks in bd1d69b, f819424, 1cab1b5, 2e0b998).
 
 A Master's direction appears today only on the case's referral pages (`referral-detail.njk`, `referral-close.njk`).
 It is made up of:

@@ -191,6 +191,10 @@ above 100 references. Missing legacy facts stay unknown; failed reads are visibl
 No status page offers a resend control. **Review and select applications** opens the
 mandatory five-item checklist: complete it for each application, select the reviewed
 cases, check the API-confirmed recipient and adult/minor groups, then explicitly send.
+Reviewing one application shows the latest Master's direction above the checklist (or a migrated
+case's previous-system decision and directions), with a warning when the Master directed changes to
+the standard publication; the Enrolment edit tab shows the same notice. Neither adds a check or
+changes `publishToLondonGazette`, and the selection list shows no direction.
 One email contains spreadsheet download links. Changed data invalidates review;
 a lost response offers a status check using the original request identity. A send waits at most 20 s
 for the API, so a slower one shows as an unknown outcome that the status check recovers. If the request

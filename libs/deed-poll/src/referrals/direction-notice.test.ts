@@ -92,6 +92,26 @@ describe("referrals/direction-notice", () => {
       expect(notice?.otherDirections).toBe(2);
     });
 
+    it("should sort a direction with an unreadable decision date below a dated one", () => {
+      const older: Referral = { ...DECIDED, id: "ref-older", decisionDate: new Date("2026-04-01T10:00:00Z") };
+      const unreadable = { ...DECIDED, id: "ref-unreadable", decisionDate: "not a date" } as unknown as Referral;
+
+      const notice = buildDirectionNotice([unreadable, older], {});
+
+      expect(notice?.referralId).toBe("ref-older");
+      expect(notice?.otherDirections).toBe(1);
+    });
+
+    it("should still show a direction when no directed referral has a decision date", () => {
+      const first: Referral = { ...DECIDED, id: "ref-a", decisionDate: null };
+      const second: Referral = { ...DECIDED, id: "ref-b", decisionDate: null };
+
+      const notice = buildDirectionNotice([first, second], {});
+
+      expect(notice?.source).toBe("live");
+      expect(notice?.otherDirections).toBe(1);
+    });
+
     it("should keep an unanswered publication question null, never false", () => {
       const notice = buildDirectionNotice([{ ...DECIDED, changesToStandardPublication: null }], {});
 

@@ -22,11 +22,12 @@ import { formatTimestamp, NOT_RECORDED } from "../deed-poll/case-header.js";
 import { formatValue } from "../deed-poll/detail-view.js";
 import { MASTER_DECISION_LABEL } from "../deed-poll/enums/dynamics-values.js";
 import { type FieldDef, LEGACY_REFERRAL_TAB } from "../deed-poll/form-fields.js";
-import { buildLegacyReferralView } from "./legacy-referral-view.js";
 
 const DIRECTED_STATES: ReadonlySet<ReferralState> = new Set(["Decided", "Closed"]);
 
-const LEGACY_FIELDS = new Map<string, FieldDef>(LEGACY_REFERRAL_TAB.sections.flatMap((section) => section.fields).map((field) => [field.name, field]));
+const LEGACY_FIELDS: readonly FieldDef[] = LEGACY_REFERRAL_TAB.sections.flatMap((section) => section.fields);
+const MASTER_DECISION_FIELD = legacyField("masterDecision");
+const MASTER_DATE_OF_DECISION_FIELD = legacyField("masterDateOfDecision");
 
 /**
  * The direction to show for this case, or null when it has none.
@@ -81,8 +82,6 @@ function textOrNull(raw: unknown): string | null {
  * referral date is history for the Referrals tab, not a direction to act on.
  */
 function previousSystemNotice(record: Record<string, unknown>, stillSetToPublish: boolean): DirectionNotice | null {
-  if (buildLegacyReferralView(record) === null) return null;
-
   const directionsText = textOrNull(record.masterDirections);
   const hasDecision = textOrNull(record.masterDecision) !== null;
   if (!hasDecision && directionsText === null) return null;
@@ -90,28 +89,34 @@ function previousSystemNotice(record: Record<string, unknown>, stillSetToPublish
   return {
     source: "previousSystem",
     referralId: null,
-    decision: hasDecision ? legacyValue("masterDecision", record) : NOT_RECORDED,
+    decision: hasDecision ? formatValue(MASTER_DECISION_FIELD, record.masterDecision) : NOT_RECORDED,
     directionsText,
     decidedBy: textOrNull(record.masterName) ?? NOT_RECORDED,
-    decidedOn: record.masterDateOfDecision ? legacyValue("masterDateOfDecision", record) : NOT_RECORDED,
+    decidedOn: record.masterDateOfDecision ? formatValue(MASTER_DATE_OF_DECISION_FIELD, record.masterDateOfDecision) : NOT_RECORDED,
     changesToStandardPublication: null,
     stillSetToPublish,
     otherDirections: 0
   };
 }
 
-function legacyValue(name: string, record: Record<string, unknown>): string {
-  const field = LEGACY_FIELDS.get(name);
+/** Throws at module load, not at render, if a field this notice names leaves the previous-system tab. */
+function legacyField(name: string): FieldDef {
+  const field = LEGACY_FIELDS.find((candidate) => candidate.name === name);
+  if (!field) throw new Error(`direction notice: no previous-system field ${name}`);
 
-  return field ? formatValue(field, record[name]) : NOT_RECORDED;
+  return field;
 }
 
 /** The direction as the Enrolment tab and the Gazette batch review render it. The words are the pages'. */
-export interface DirectionNotice {
-  /** A live referral's direction, or the previous system's record on a migrated case. */
-  source: "live" | "previousSystem";
-  /** The referral to link to; null for the previous system, whose record is on the case's Referrals tab. */
-  referralId: string | null;
+export type DirectionNotice = DirectionNoticeSource & DirectionNoticeFields;
+
+/**
+ * A live referral's direction, with the referral to link to, or the previous system's record on a migrated case,
+ * whose record is on the case's Referrals tab.
+ */
+type DirectionNoticeSource = { source: "live"; referralId: string } | { source: "previousSystem"; referralId: null };
+
+interface DirectionNoticeFields {
   /** The decision in the referral page's words (`MASTER_DECISION_LABEL`), or "Not recorded". */
   decision: string;
   /** The Master's directions, or null when they gave none. The page chooses the placeholder. */

@@ -67,7 +67,7 @@ function shownModel(notice: DirectionNotice, caseId: string, referralsHref: stri
     heading: isLive ? content.heading : content.previousSystemHeading,
     rows,
     link:
-      isLive && notice.referralId
+      notice.source === "live"
         ? { href: `${casePath(caseId)}/referrals/${pathSegment(notice.referralId, "referral id")}`, text: content.viewReferral }
         : { href: referralsHref, text: content.viewPreviousSystemReferral },
     others:

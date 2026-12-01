@@ -1094,7 +1094,8 @@ both show the direction (plan `docs/plans/20261201-referral-direction-warning.md
   sentence when the case is `publishToLondonGazette: true`. It informs and gates nothing: it adds no checklist item,
   and nothing sets or clears `publishToLondonGazette`.
 - **One loader, one partial.** `loadDirectionNotice` (`src/direction-notice/notice.ts`) reads the referrals alongside
-  the page's own case read. It degrades a failed read to a visible "could not be loaded" line with a link to the
+  the Enrolment tab's own case read; the batch review passes the case it already holds, so its referrals read
+  follows that read. It degrades a failed read to a visible "could not be loaded" line with a link to the
   Referrals tab, and never to silence, since silence reads as "no direction". It never fails the page.
   `deed-polls/direction-notice.njk` draws it. On the batch review its links open in a new tab, because leaving that
   page would lose the visit.
