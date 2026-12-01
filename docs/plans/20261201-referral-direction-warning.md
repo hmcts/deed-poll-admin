@@ -155,9 +155,9 @@ may be another session's. Run only the changed specs, and stop any containers st
 
 ### Task 3: Gazette batch review
 
-- [ ] Read referrals for the reviewed case in the `review` phase, non-fatally, and render the same notice and warning
+- [x] Read referrals for the reviewed case in the `review` phase, non-fatally, and render the same notice and warning
   above the checklist.
-- [ ] Tests:
+- [x] Tests:
   - the review shows it;
   - the selection list makes no extra calls;
   - a failed read still lets the review render with the failed-read line;
