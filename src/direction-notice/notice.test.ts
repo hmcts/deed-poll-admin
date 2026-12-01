@@ -32,6 +32,23 @@ describe("direction-notice/notice", () => {
     vi.clearAllMocks();
   });
 
+  it("should reject with the case read's own error, observing it, when the case id is unusable", async () => {
+    vi.mocked(findReferrals).mockRejectedValue(new Error("refused"));
+    const caseError = new Error("case not found");
+    const caseRead = Promise.reject(caseError);
+    const unhandled = vi.fn();
+    process.on("unhandledRejection", unhandled);
+
+    try {
+      await expect(loadDirectionNotice("..", caseRead, CALLER, "en")).rejects.toBe(caseError);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      expect(unhandled).not.toHaveBeenCalled();
+    } finally {
+      process.off("unhandledRejection", unhandled);
+    }
+  });
+
   it("should give nothing when the case has no direction", async () => {
     vi.mocked(findReferrals).mockResolvedValue([{ ...DECIDED, state: "Open", decision: null }] as never);
 

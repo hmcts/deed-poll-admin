@@ -30,7 +30,6 @@ export async function loadDirectionNotice(
   locale: string | undefined
 ): Promise<DirectionNoticeModel | null> {
   const content = locale === "cy" ? cy : en;
-  const referralsHref = `${casePath(caseId)}#referrals`;
   const referralsRead = findReferrals(caseId, caller).then(
     (referrals) => ({ ok: true as const, referrals }),
     (error: unknown) => ({ ok: false as const, error })
@@ -38,6 +37,9 @@ export async function loadDirectionNotice(
 
   // A property bag, as `buildDirectionNotice` takes it: the previous system's fields are named by the field defs.
   const record = (await caseRead) as Record<string, unknown>;
+  // Built only once the case read has settled: `casePath` refuses an unusable id (`..`) by throwing, and throwing
+  // before the case read is awaited would leave that read's own rejection unobserved, an unhandled rejection.
+  const referralsHref = `${casePath(caseId)}#referrals`;
   const result = await referralsRead;
   if (!result.ok) {
     console.error(`direction notice: referrals unavailable: ${forLog(result.error instanceof Error ? result.error.message : String(result.error))}`);
