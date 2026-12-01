@@ -58,7 +58,7 @@ export async function openDeletionJourney(req: Request, caseId: string, now = Da
   if (!payload || !mac || extra !== undefined || !/^[a-f0-9]{64}$/.test(mac)) return INVALID;
   if (!timingSafeEqual(Buffer.from(mac), Buffer.from(await signature(req, payload)))) return INVALID;
   const journey = parsed(payload);
-  if (journey === null || journey.caseId !== caseId) return INVALID;
+  if (journey?.caseId !== caseId) return INVALID;
   if (now - journey.issuedAt > DELETION_JOURNEY_TTL_MS || journey.issuedAt > now) return { state: "expired" };
   return { state: "open", journey };
 }

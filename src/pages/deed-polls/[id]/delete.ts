@@ -56,7 +56,7 @@ const en = {
   stateLabel: "Status",
   dateReceivedLabel: "Date received",
   disappears: "The application will disappear from the service straight away.",
-  restoreFor: (days: number) => `A Delivery Manager can restore it for ${days === 1 ? "1 day" : `${days} days`} after you delete it.`,
+  restoreFor: (days: number) => `A Delivery Manager can restore it for ${days} ${days === 1 ? "day" : "days"} after you delete it.`,
   restoreForAWhile: "A Delivery Manager can restore it for a set number of days after you delete it.",
   permanent: "After that, it will be permanently removed with its records and documents and cannot be recovered.",
   audit: "A record of who deleted it and why will be kept.",
