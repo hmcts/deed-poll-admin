@@ -127,12 +127,12 @@ function tooManyRequests(form: HTMLFormElement, retryAfter: string | null): stri
   const seconds = retryAfter !== null && /^\d+$/.test(retryAfter.trim()) ? Number(retryAfter.trim()) : null;
   // Rounded up and never below one, as errors.ts does, because "try again in 0 minutes" reads as "now".
   const minutes = seconds === null ? null : Math.max(1, Math.ceil(seconds / 60));
-  const wait =
-    minutes === null
-      ? form.dataset.tryAgainLater
-      : minutes === 1
-        ? form.dataset.tryAgainInOneMinute
-        : form.dataset.tryAgainInMinutes?.replace("{minutes}", String(minutes));
+  let wait = form.dataset.tryAgainLater;
+  if (minutes === 1) {
+    wait = form.dataset.tryAgainInOneMinute;
+  } else if (minutes !== null) {
+    wait = form.dataset.tryAgainInMinutes?.replace("{minutes}", String(minutes));
+  }
   return [form.dataset.tooManyRequests, wait].filter(Boolean).join(". ");
 }
 

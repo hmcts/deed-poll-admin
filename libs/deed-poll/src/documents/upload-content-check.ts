@@ -24,7 +24,7 @@ import {
 const DOCX_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 const ACTIVE_PDF_NAMES = new Set(["JavaScript", "JS", "Launch", "EmbeddedFile", "RichMedia", "XFA"]);
 const PDF_NAME_LIMIT = 32;
-const PDF_DELIMITERS = new Set([0, 9, 10, 12, 13, 32, ..."()<>[]{}/%".split("").map((c) => c.charCodeAt(0))]);
+const PDF_DELIMITERS = new Set([0, 9, 10, 12, 13, 32, ...new TextEncoder().encode("()<>[]{}/%")]);
 const SLASH = 0x2f;
 const HASH = 0x23;
 /** The most one `[Content_Types].xml` or `.rels` part may expand to before it is skipped. */
@@ -34,6 +34,9 @@ const MAX_INFLATED_BYTES = 2 * 1024 * 1024;
 const EXTERNAL_RELATIONSHIP_TYPES = ["/attachedTemplate", "/oleObject", "/frame"];
 const CONTENT_TYPES_NAMESPACE = "http://schemas.openxmlformats.org/package/2006/content-types";
 const RELATIONSHIPS_NAMESPACE = "http://schemas.openxmlformats.org/package/2006/relationships";
+const XML_ATTRIBUTE = String.raw`\s+([\w.:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')`;
+const XML_TAG_END = String.raw`((?:${XML_ATTRIBUTE})*)\s*/?>`;
+const XML_ROOT_TAG = new RegExp(String.raw`<[\w.-]+${XML_TAG_END}`);
 /**
  * One segment of a part name POI 5.4.1 keeps, as Birch measured it one character at a time: OPC's unreserved and
  * sub-delimiter characters, `:`, `@` and any non-ASCII character (which POI percent-encodes and keeps), never ending in
@@ -77,43 +80,53 @@ function startsWith(bytes: Uint8Array, prefix: readonly number[]): boolean {
 }
 
 /**
- * `UploadContentPolicy.verifyPdf`, line for line: every `/Name` with its `#xx` escapes decoded, at most 32 bytes,
+ * `UploadContentPolicy.verifyPdf`: every `/Name` with its `#xx` escapes decoded, at most 32 bytes,
  * compared as ASCII, the first match deciding. A tripwire only: streams are not decompressed, as api does not.
  */
 function scanPdfNames(bytes: Uint8Array): UploadContentRefusal | undefined {
   const name = new Uint8Array(PDF_NAME_LIMIT);
-  for (let index = 0; index < bytes.length; index++) {
+  let index = 0;
+  while (index < bytes.length) {
     if (bytes[index] !== SLASH) {
+      index++;
       continue;
     }
-    let length = 0;
-    while (++index < bytes.length && !PDF_DELIMITERS.has(bytes[index])) {
-      let value = bytes[index];
-      if (value === HASH && index + 2 < bytes.length) {
-        const high = hexDigit(bytes[index + 1]);
-        const low = hexDigit(bytes[index + 2]);
-        if (high >= 0 && low >= 0) {
-          value = high * 16 + low;
-          index += 2;
-        }
-      }
-      if (length < PDF_NAME_LIMIT) {
-        name[length] = value;
-      }
-      length++;
+    const { end, length } = readPdfName(bytes, index + 1, name);
+    index = end;
+    if (length > PDF_NAME_LIMIT) {
+      continue;
     }
-    index--;
-    if (length <= PDF_NAME_LIMIT) {
-      const token = ascii(name.subarray(0, length));
-      if (token === "Encrypt") {
-        return refusal(UPLOAD_CONTENT_ENCRYPTED);
-      }
-      if (ACTIVE_PDF_NAMES.has(token)) {
-        return refusal(UPLOAD_CONTENT_ACTIVE_PDF);
-      }
+    const token = ascii(name.subarray(0, length));
+    if (token === "Encrypt") {
+      return refusal(UPLOAD_CONTENT_ENCRYPTED);
+    }
+    if (ACTIVE_PDF_NAMES.has(token)) {
+      return refusal(UPLOAD_CONTENT_ACTIVE_PDF);
     }
   }
   return undefined;
+}
+
+function readPdfName(bytes: Uint8Array, start: number, name: Uint8Array) {
+  let end = start;
+  let length = 0;
+  while (end < bytes.length && !PDF_DELIMITERS.has(bytes[end])) {
+    let value = bytes[end];
+    if (value === HASH && end + 2 < bytes.length) {
+      const high = hexDigit(bytes[end + 1]);
+      const low = hexDigit(bytes[end + 2]);
+      if (high >= 0 && low >= 0) {
+        value = high * 16 + low;
+        end += 2;
+      }
+    }
+    if (length < name.length) {
+      name[length] = value;
+    }
+    length++;
+    end++;
+  }
+  return { end, length };
 }
 
 /** Java's `Character.digit(c, 16)` for a byte, which only ever matches ASCII 0-9, A-F and a-f there. */
@@ -128,7 +141,7 @@ function hexDigit(value: number): number {
 function ascii(bytes: Uint8Array): string {
   let text = "";
   for (const value of bytes) {
-    text += value < 0x80 ? String.fromCharCode(value) : "�";
+    text += value < 0x80 ? String.fromCodePoint(value) : "\uFFFD";
   }
   return text;
 }
@@ -191,14 +204,15 @@ function partContentTypes(xml: string, parts: ZipEntry[]): string[] {
       defaults.set(attributes.Extension.toLowerCase(), attributes.ContentType);
     }
   }
-  for (const attributes of elements(xml, "Override")) {
-    if (attributes.PartName !== undefined && attributes.ContentType !== undefined) {
-      if (attributes.PartName.includes("%")) {
-        // POI matches an override to its part as a URI, decoding it; rather than repeat that, check no types at all.
-        return [];
-      }
-      overrides.set(attributes.PartName.toLowerCase(), attributes.ContentType);
+  for (const { PartName, ContentType } of elements(xml, "Override")) {
+    if (PartName === undefined || ContentType === undefined) {
+      continue;
     }
+    if (PartName.includes("%")) {
+      // POI matches an override to its part as a URI, decoding it; rather than repeat that, check no types at all.
+      return [];
+    }
+    overrides.set(PartName.toLowerCase(), ContentType);
   }
   const types: string[] = [];
   for (const part of parts) {
@@ -258,8 +272,8 @@ function plainOpcXml(xml: string | undefined, namespace: string): string | undef
     // An unterminated section, a DOCTYPE or a prefixed element: not something this port reads as POI would.
     return undefined;
   }
-  const root = /<([\w.-]+)((?:\s+[\w.:-]+\s*=\s*(?:"[^"]*"|'[^']*'))*)\s*\/?>/.exec(text);
-  const rootNamespace = root ? /\sxmlns\s*=\s*(?:"([^"]*)"|'([^']*)')/.exec(root[2]) : null;
+  const root = XML_ROOT_TAG.exec(text);
+  const rootNamespace = root ? /\sxmlns\s*=\s*(?:"([^"]*)"|'([^']*)')/.exec(root[1]) : null;
   return rootNamespace && (rootNamespace[1] ?? rootNamespace[2]) === namespace ? text : undefined;
 }
 
@@ -269,9 +283,13 @@ function plainOpcXml(xml: string | undefined, namespace: string): string | undef
  */
 function elements(text: string, name: string): Record<string, string>[] {
   const found: Record<string, string>[] = [];
-  for (const tag of text.matchAll(new RegExp(`<${name}((?:\\s+[\\w.:-]+\\s*=\\s*(?:"[^"]*"|'[^']*'))*)\\s*/?>`, "g"))) {
+  // Read each attribute only from the end of the previous one in the matched tag.
+  const attributePattern = new RegExp(XML_ATTRIBUTE, "y");
+  for (const tag of text.matchAll(new RegExp(`<${name}${XML_TAG_END}`, "g"))) {
     const attributes: Record<string, string> = {};
-    for (const attribute of (tag[1] ?? "").matchAll(/([\w.:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) {
+    const attributeText = tag[1];
+    attributePattern.lastIndex = 0;
+    for (let attribute = attributePattern.exec(attributeText); attribute !== null; attribute = attributePattern.exec(attributeText)) {
       attributes[attribute[1]] = decodeEntities(attribute[2] ?? attribute[3] ?? "");
     }
     found.push(attributes);
