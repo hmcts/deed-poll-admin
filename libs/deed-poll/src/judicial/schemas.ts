@@ -30,7 +30,7 @@
 import { MASTER_DECISION } from "@hmcts/deed-poll-api-client";
 import { z } from "zod";
 
-const REJECTED = "Rejected";
+const APPROVED = "Approved";
 
 /** api's `JudicialDirectionRequest.directionsText` maxLength. */
 export const MAX_DIRECTIONS_TEXT = 4000;
@@ -50,21 +50,21 @@ export const directionSchema = z
       .optional()
       .transform((value) => (value === undefined || value === "" ? undefined : value))
   })
-  // Run even when the decision is missing, so a form with nothing answered says the Gazette question is missing
-  // too, as api does.
-  .refine((direction) => direction.decision === REJECTED || typeof direction.changesToStandardPublication === "boolean", {
+  // Asked only of an approval. With no decision chosen the radios sit in the closed Approved reveal, so an error
+  // on them would be one the error summary's link cannot reach; the missing decision is the one thing to fix.
+  .refine((direction) => direction.decision !== APPROVED || typeof direction.changesToStandardPublication === "boolean", {
     path: ["changesToStandardPublication"],
     error: "Select whether there are any changes to the standard publications in the Gazette",
     when: () => true
   })
-  .refine((direction) => !(direction.decision !== REJECTED && direction.changesToStandardPublication === true && direction.directionsText === undefined), {
+  .refine((direction) => !(direction.decision === APPROVED && direction.changesToStandardPublication === true && direction.directionsText === undefined), {
     path: ["directionsText"],
     error: "Enter the directions or reasons, saying what changes about the Gazette publication"
   })
   // Any answer posted with a rejection is dropped, so the value that reaches api is always null there.
   .transform((direction) => ({
     ...direction,
-    changesToStandardPublication: direction.decision === REJECTED ? null : (direction.changesToStandardPublication as boolean)
+    changesToStandardPublication: direction.decision === APPROVED ? (direction.changesToStandardPublication as boolean) : null
   }));
 
 /**

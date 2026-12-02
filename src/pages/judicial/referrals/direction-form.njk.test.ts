@@ -194,6 +194,18 @@ describe("direction form template", () => {
     expect(html).toContain("There is a problem");
     expect(html).toContain('href="#decision"');
     expect(html).toContain("Select whether the application is approved or rejected");
+  });
+
+  it("should not report the hidden Gazette question when no decision was chosen", async () => {
+    const html = await renderSubmitted({ directionsText: "Grant." });
+
+    expect(html).not.toContain("Select whether there are any changes to the standard publications in the Gazette");
+  });
+
+  it("should report the Gazette question once Approved is chosen, where its radios are revealed", async () => {
+    const html = await renderSubmitted({ decision: "Approved", directionsText: "Grant." });
+
+    expect(html).toContain('href="#changesToStandardPublication"');
     expect(html).toContain("Select whether there are any changes to the standard publications in the Gazette");
   });
 

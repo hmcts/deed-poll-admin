@@ -72,10 +72,10 @@ describe("judicial/schemas", () => {
       expect(result.success).toBe(false);
     });
 
-    it("should report a missing Gazette answer as well as a missing decision, as api does", async () => {
+    it("should report only the missing decision, because the Gazette radios are hidden until Approved is chosen", async () => {
       const result = directionSchema.safeParse({});
 
-      expect(result.error?.issues.map((issue) => issue.path.join("."))).toEqual(["decision", "changesToStandardPublication"]);
+      expect(result.error?.issues.map((issue) => issue.path.join("."))).toEqual(["decision"]);
     });
 
     it("should reject a missing decision, addressed to the radios that were not answered", async () => {

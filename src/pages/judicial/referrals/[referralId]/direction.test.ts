@@ -244,10 +244,9 @@ describe("recording a judicial direction", () => {
     it("should list the errors in the order the controls appear", async () => {
       const res = pageResponse();
 
-      await POST(request({ directionsText: "x".repeat(4001) }), res);
+      await POST(request(posted({ changesToStandardPublication: undefined, directionsText: "x".repeat(4001) })), res);
 
       expect(res.render.mock.calls[0][1].errorList).toEqual([
-        { text: "Select whether the application is approved or rejected", href: "#decision" },
         { text: "Select whether there are any changes to the standard publications in the Gazette", href: "#changesToStandardPublication" },
         { text: "Directions or reasons must be 4000 characters or fewer", href: "#directionsText" }
       ]);
