@@ -61,9 +61,17 @@ function isDirected(state: ReferralState | null | undefined): boolean {
   return state !== null && state !== undefined && DIRECTED_STATES.has(state);
 }
 
-/** Newest first; a direction with no date sorts last, since nothing says it is the latest. */
+/**
+ * Newest first; a direction with no date sorts last, since nothing says it is the latest. A tie goes to the greater
+ * id, compared as lowercase text (Postgres's unsigned uuid order), because api's `publicationChangesDirected` (api#291,
+ * `PublicationDirection`) breaks it that way and the Gazette tag must name the same referral as this notice.
+ */
 function byDecisionDateDescending(a: Referral, b: Referral): number {
-  return timeOf(b.decisionDate) - timeOf(a.decisionDate);
+  const [at, bt] = [timeOf(a.decisionDate), timeOf(b.decisionDate)];
+  if (at !== bt) return at < bt ? 1 : -1;
+  const [aId, bId] = [String(a.id ?? "").toLowerCase(), String(b.id ?? "").toLowerCase()];
+
+  return aId === bId ? 0 : aId < bId ? 1 : -1;
 }
 
 function timeOf(raw: Date | string | null | undefined): number {
