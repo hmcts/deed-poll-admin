@@ -2,7 +2,7 @@
 
 ## Overview
 
-Status: not started.
+Status: implemented, in review.
 
 This is the admin half of deed-poll-api#290. Steve found the bug on 2026-12-01 and decided the fix on 2026-12-02.
 When a Master rejects an application, the direction form still demands the answer to "Are there any changes to the

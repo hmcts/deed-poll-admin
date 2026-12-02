@@ -290,6 +290,7 @@ describe("recording a judicial direction", () => {
         directionsText: "Grant the application.",
         changesToStandardPublication: null
       });
+      expect(res.render.mock.calls[0][1].values.changesToStandardPublication).toBeUndefined();
     });
 
     // The answers travel to the confirm as the fields a browser posts, which is why `"false"` is carried as a

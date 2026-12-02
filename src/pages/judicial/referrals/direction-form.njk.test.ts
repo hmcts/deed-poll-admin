@@ -271,5 +271,22 @@ describe("direction form template", () => {
       expect(html).toMatch(/value="Rejected" checked/);
       expect(html).not.toMatch(/name="changesToStandardPublication"[^>]*checked/);
     });
+
+    it("should redraw a rejection with no Gazette answer chosen when changing a rejected direction, even one stored with an answer", async () => {
+      vi.mocked(getReferral).mockResolvedValue({
+        ...detail(),
+        state: "Decided",
+        decision: "Rejected",
+        directionsText: "No.",
+        changesToStandardPublication: true
+      } as never);
+      const res = pageResponse();
+      await GET(pageRequest({ params: { referralId: "ref-1" }, query: { change: "1" }, judicial: true, accessToken: "judge-token" }), res);
+
+      const html = render(res.render.mock.calls[0][1]);
+
+      expect(html).toMatch(/value="Rejected" checked/);
+      expect(html).not.toMatch(/name="changesToStandardPublication"[^>]*checked/);
+    });
   });
 });
