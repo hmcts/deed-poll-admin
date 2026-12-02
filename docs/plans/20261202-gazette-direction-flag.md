@@ -97,8 +97,8 @@ as the signal and stops the run.
 
 ### Task 1: Contract, wire types and mock
 
-- [ ] Copy in the spec, add the provenance entry and the wire types, and keep `contract.test.ts` green.
-- [ ] Have the mock compute the field by api's rule, with tests.
+- [x] Copy in the spec, add the provenance entry and the wire types, and keep `contract.test.ts` green.
+- [x] Have the mock compute the field by api's rule, with tests.
 
 ### Task 2: Both lists
 

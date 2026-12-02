@@ -2763,8 +2763,30 @@ function toSummary(record: MockCase): unknown {
     // Computed at read time from the case's column, as api computes it — so `0` on the day the email was sent
     // and never 1, and `null` for a case waiting for nothing, which is nearly every row. On EVERY row rather than
     // only the waiting tab's: which table shows it is the app's choice about space, not api's about availability.
-    daysAwaitingConfirmation: daysBetween(record.awaitingConfirmationSince, new Date())
+    daysAwaitingConfirmation: daysBetween(record.awaitingConfirmationSince, new Date()),
+    publicationChangesDirected: publicationChangesDirected(record)
   };
+}
+
+/**
+ * api's `publicationChangesDirected`, computed from the case's own referrals so a seeded or journey-made direction
+ * shows on every case response. The rule is `buildDirectionNotice`'s: take the latest `Decided` or `Closed` referral
+ * by `decisionDate` (a null date is oldest, a tie goes to the greater id), and it is true only when that one's
+ * answer is `true`. A withdrawn referral, or a direction the Master withdrew (back to `Claimed`), is not in the
+ * running; a rejection stores no answer, so it is false. Informs, gates nothing.
+ */
+function publicationChangesDirected(record: MockCase): boolean {
+  const latest = record.referrals
+    .filter((referral) => referral.state === "Decided" || referral.state === "Closed")
+    .reduce<MockReferral | null>((best, referral) => {
+      if (best === null) return referral;
+      const [at, bestAt] = [referral.decisionDate?.getTime() ?? Number.MIN_SAFE_INTEGER, best.decisionDate?.getTime() ?? Number.MIN_SAFE_INTEGER];
+      const later = at !== bestAt ? at > bestAt : rank(referral.id, best.id) > 0;
+
+      return later ? referral : best;
+    }, null);
+
+  return latest?.changesToStandardPublication === true;
 }
 
 function prefixFor(type: string | null | undefined): string {
@@ -2923,7 +2945,8 @@ function toSaved(record: MockCase): unknown {
   return {
     ...isoDates(fields),
     daysReceivedToEnroled: daysBetween(record.dateReceived, record.dateEnroled),
-    daysReceivedToReturned: daysBetween(record.dateReceived, record.dateReturned)
+    daysReceivedToReturned: daysBetween(record.dateReceived, record.dateReturned),
+    publicationChangesDirected: publicationChangesDirected(record)
   };
 }
 
