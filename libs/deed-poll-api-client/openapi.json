@@ -3308,7 +3308,7 @@
         "tags": ["judicial-referral-controller"]
       },
       "put": {
-        "description": "Requires the judicial role. Permitted while the referral is Decided and this judge directed it, which is until the office closes it; a visible referral that is not their direction (their own undirected one) is 409, and a closed one is 404. Takes the direction POST's body and refuses it in the same words (400). Replaces the decision, directionsText and changesToStandardPublication, moves decisionDate to now, keeps decidedBy as first signed, and sets directionChangedAt. The original direction stays on the audit trail; the caseworker is told by a case note and directionChangedAt.",
+        "description": "Requires the judicial role. Permitted while the referral is Decided and this judge directed it, which is until the office closes it; a visible referral that is not their direction (their own undirected one) is 409, and a closed one is 404. Takes the direction POST's body and refuses it in the same words (400). Replaces the decision, directionsText and changesToStandardPublication, moves decisionDate to now, keeps decidedBy as first signed, and sets directionChangedAt. Revising to Rejected clears the Gazette answer; revising a Rejected direction to Approved requires it. The original direction stays on the audit trail; the caseworker is told by a case note and directionChangedAt.",
         "operationId": "reviseDirection",
         "parameters": [
           {
@@ -5406,8 +5406,8 @@
         "description": "A judge's direction on a referral, always complete -- there is no draft and no patch, because the check-your-answers page and the attestation are the admin's. POST records it on a referral this caller currently holds, so a referral withdrawn under them or taken back by the inactivity sweep is a 409 rather than a late direction on a referral that moved on. PUT replaces the whole of a direction this caller gave, while the referral is Decided and not yet closed, and is validated identically. The referral comes from the path and the case is resolved from it -- a judicial URL carries no case id -- and the state, decidedBy and decisionDate come from the transition, the token and the clock, so all of them are ignored rather than refused, as any unknown key is.",
         "properties": {
           "changesToStandardPublication": {
-            "type": "boolean",
-            "description": "The Master's answer to \"Are there any changes to the standard publications in the Gazette?\": true for do not publish, or publish only as directionsText says; false for publish as standard. The judge's decision, never derived from a caseworker's referral reasons. A JSON boolean -- the string \"false\" is refused rather than coerced, because publication cannot be taken back."
+            "type": ["boolean", "null"],
+            "description": "The Master's answer to \"Are there any changes to the standard publications in the Gazette?\": true for do not publish, or publish only as directionsText says; false for publish as standard. The judge's decision, never derived from a caseworker's referral reasons. A JSON boolean -- the string \"false\" is refused rather than coerced, because publication cannot be taken back. Required when decision is Approved. When decision is Rejected it is ignored and stored as null, because the applicant is asked whether to proceed and a publication answer means nothing; it is not a required property of the schema, and null is accepted, for that reason."
           },
           "decision": {
             "type": "string",
@@ -5416,11 +5416,11 @@
           },
           "directionsText": {
             "type": "string",
-            "description": "What the judge directed. Optional on a standard publication: an approval that needs no comment is a real answer. Required when changesToStandardPublication is true, to say whether to publish nothing or what to publish. Trimmed, and a whitespace-only value counts as none.",
+            "description": "What the judge directed. Optional on a standard publication: an approval that needs no comment is a real answer, and a rejection's reasons are optional too. Required when changesToStandardPublication is true, to say whether to publish nothing or what to publish. Trimmed, and a whitespace-only value counts as none.",
             "maxLength": 4000
           }
         },
-        "required": ["changesToStandardPublication", "decision"]
+        "required": ["decision"]
       },
       "JudicialDocument": {
         "type": "object",
@@ -5519,7 +5519,7 @@
           },
           "changesToStandardPublication": {
             "type": ["boolean", "null"],
-            "description": "The Master's answer to \"Are there any changes to the standard publications in the Gazette?\": true for do not publish, or publish only as directionsText says; false for publish as standard; null until a direction exists."
+            "description": "The Master's answer to \"Are there any changes to the standard publications in the Gazette?\": true for do not publish, or publish only as directionsText says; false for publish as standard; null until a direction exists, and on a Rejected direction, which takes no Gazette answer. Null is unanswered, never \"No\"."
           },
           "claimedAt": {
             "type": "string",
@@ -6488,7 +6488,7 @@
           },
           "changesToStandardPublication": {
             "type": ["boolean", "null"],
-            "description": "The Master's answer to \"Are there any changes to the standard publications in the Gazette?\": true for do not publish, or publish only as directionsText says; false for publish as standard; null until a direction exists."
+            "description": "The Master's answer to \"Are there any changes to the standard publications in the Gazette?\": true for do not publish, or publish only as directionsText says; false for publish as standard; null until a direction exists, and on a Rejected direction, which takes no Gazette answer. Null is unanswered, never \"No\"."
           },
           "claimedAt": {
             "type": "string",

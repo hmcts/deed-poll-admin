@@ -841,9 +841,11 @@ const judicialMyReferralsSchema = z.object({
 /**
  * The holding judge's direction on a referral, recorded once and complete — api has no draft and no patch.
  *
- * `changesToStandardPublication` is a required JSON boolean and not a coerced string, which is api's own emphasis:
+ * `changesToStandardPublication` is a JSON boolean and not a coerced string, which is api's own emphasis:
  * `"false"` is truthy in JavaScript, and publication cannot be taken back. Never derived from a
- * `NonPublication` referral reason — the caseworker's reason for referring is not the judge's decision.
+ * `NonPublication` referral reason — the caseworker's reason for referring is not the judge's decision. It is
+ * required when the decision is `Approved` and meaningless on `Rejected`, where api (#290) ignores any answer and
+ * stores null; so it is optional and nullable on the wire, and the rule that an approval needs it is api's.
  *
  * `directionsText` is optional on a standard publication, because an approval that needs no comment is a real
  * answer, and **required when there are changes** — api answers 400 on it otherwise. The state, the
@@ -851,7 +853,7 @@ const judicialMyReferralsSchema = z.object({
  */
 const judicialDirectionSchema = z.object({
   decision: z.enum(MASTER_DECISION),
-  changesToStandardPublication: z.boolean(),
+  changesToStandardPublication: z.boolean().nullish(),
   directionsText: z.string().max(4000).optional()
 });
 

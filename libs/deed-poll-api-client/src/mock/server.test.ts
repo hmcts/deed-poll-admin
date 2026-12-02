@@ -1603,7 +1603,8 @@ describe("the judicial referral routes", () => {
     expect(await response.json()).toMatchObject({
       state: "Decided",
       decision: "Rejected",
-      changesToStandardPublication: true,
+      // Sent as true above and discarded: a rejection takes no Gazette answer.
+      changesToStandardPublication: null,
       directionsText: "Not satisfied",
       // From the token and the clock, never from the payload — which is why the body above could not claim it.
       decidedBy: "judge@example.com",
@@ -1789,6 +1790,52 @@ describe("changing and withdrawing a direction", () => {
     }
   });
 
+  it("should refuse an approval with no Gazette answer, on that field, and a null answer likewise", async () => {
+    const { referralId } = await claimedReferral(JUDGE);
+
+    for (const body of [{ decision: "Approved" }, { decision: "Approved", changesToStandardPublication: null }]) {
+      const response = await post(`/judicial/referrals/${referralId}/direction`, body, as(JUDGE));
+
+      expect(response.status).toBe(400);
+      expect((await response.json()).errors[0].field).toBe("changesToStandardPublication");
+    }
+  });
+
+  it("should accept a rejection with no Gazette answer and no directions, storing null and writing a note without the Gazette sentence", async () => {
+    const { caseId, referralId } = await claimedReferral(JUDGE);
+
+    const response = await post(`/judicial/referrals/${referralId}/direction`, { decision: "Rejected" }, as(JUDGE));
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ state: "Decided", decision: "Rejected", changesToStandardPublication: null, directionsText: null });
+    const [note] = await notesOn(caseId);
+    expect(note.note).toContain("Decision: Rejected.");
+    expect(note.note).not.toContain("Gazette");
+    expect(note.note).toContain(" See the referral for the full direction.");
+    expect(note.note).not.toContain("  ");
+  });
+
+  it("should discard a Gazette answer sent with a rejection and not apply the directions rule to it", async () => {
+    const { referralId } = await claimedReferral(JUDGE);
+
+    const response = await post(`/judicial/referrals/${referralId}/direction`, { decision: "Rejected", changesToStandardPublication: true }, as(JUDGE));
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ decision: "Rejected", changesToStandardPublication: null });
+  });
+
+  it("should clear the answer when an approval is revised to a rejection, and require it again going back", async () => {
+    const { referralId } = await decidedReferral(JUDGE);
+
+    const rejected = await change("PUT", `/judicial/referrals/${referralId}/direction`, JUDGE, { decision: "Rejected" });
+    const back = await change("PUT", `/judicial/referrals/${referralId}/direction`, JUDGE, { decision: "Approved" });
+
+    expect(rejected.status).toBe(200);
+    expect(await rejected.json()).toMatchObject({ decision: "Rejected", changesToStandardPublication: null });
+    expect(back.status).toBe(400);
+    expect((await back.json()).errors[0].field).toBe("changesToStandardPublication");
+  });
+
   it("should replace the direction, keep the first signer and set directionChangedAt on both surfaces", async () => {
     const { caseId, referralId } = await decidedReferral(JUDGE);
 
@@ -1803,15 +1850,13 @@ describe("changing and withdrawing a direction", () => {
     expect(detail).toMatchObject({
       state: "Decided",
       decision: "Rejected",
-      changesToStandardPublication: true,
+      changesToStandardPublication: null,
       directionsText: "On reflection, no",
       decidedBy: JUDGE
     });
     expect(detail.directionChangedAt).toEqual(expect.any(String));
     expect((await get(`/caseworker/cases/${caseId}/referrals/${referralId}`)).directionChangedAt).toBe(detail.directionChangedAt);
-    expect((await notesOn(caseId))[0].note).toMatch(
-      /^Master’s direction revised for referral .*\. Decision: Rejected\. Changes to standard publication in the Gazette: Yes\./
-    );
+    expect((await notesOn(caseId))[0].note).toMatch(/^Master’s direction revised for referral .*\. Decision: Rejected\. See the referral/);
   });
 
   it("should refuse a change the wire schema rejects, as the first direction is refused", async () => {
@@ -2271,12 +2316,12 @@ describe("the case notes a referral writes as it moves", () => {
 
     await post(
       `/judicial/referrals/${referralId}/direction`,
-      { decision: "Rejected", changesToStandardPublication: true, directionsText: directions },
+      { decision: "Approved", changesToStandardPublication: true, directionsText: directions },
       as(JUDGE)
     );
 
     const [directed] = await notesOn(caseId);
-    expect(directed.note).toContain("Decision: Rejected.");
+    expect(directed.note).toContain("Decision: Approved.");
     // Spelled out, never abbreviated to the presence of a word: publication names the applicant in a public
     // notice, so "not published" and "nothing recorded" must not read alike.
     expect(directed.note).toContain("Changes to standard publication in the Gazette: Yes.");

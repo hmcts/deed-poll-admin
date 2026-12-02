@@ -1676,7 +1676,7 @@ export function createMockApi(options: MockApiOptions = {}): MockApi {
     if (method === "POST" && action === "direction") {
       const parsed = WIRE_SCHEMAS.JudicialDirectionRequest.safeParse(await readJsonBody(req));
       if (!parsed.success) return send(res, 400, fieldErrorsFrom(parsed.error.issues));
-      const missing = directionsMissing(parsed.data);
+      const missing = directionRefusal(parsed.data);
       if (missing) return send(res, 400, missing);
 
       // Both halves, as api asks both: the state says a claim exists and the subject says whose. This is what
@@ -1691,7 +1691,7 @@ export function createMockApi(options: MockApiOptions = {}): MockApi {
         state: "Decided",
         decision: parsed.data.decision,
         directionsText: parsed.data.directionsText?.trim() || null,
-        changesToStandardPublication: parsed.data.changesToStandardPublication,
+        changesToStandardPublication: storedGazetteAnswer(parsed.data),
         // From the clock and the token, never from the payload — api's rule, and the reason the direction body
         // carries neither.
         decisionDate: now,
@@ -1709,7 +1709,7 @@ export function createMockApi(options: MockApiOptions = {}): MockApi {
     if ((method === "PUT" && action === "direction") || (method === "POST" && action === "direction/withdraw")) {
       const parsed = method === "PUT" ? WIRE_SCHEMAS.JudicialDirectionRequest.safeParse(await readJsonBody(req)) : null;
       if (parsed && !parsed.success) return send(res, 400, fieldErrorsFrom(parsed.error.issues));
-      const missing = parsed ? directionsMissing(parsed.data) : null;
+      const missing = parsed ? directionRefusal(parsed.data) : null;
       if (missing) return send(res, 400, missing);
 
       // Visibility already admits a `Decided` referral only to the judge who directed it, so the state is the
@@ -1725,7 +1725,7 @@ export function createMockApi(options: MockApiOptions = {}): MockApi {
           state: "Decided",
           decision: parsed.data.decision,
           directionsText: parsed.data.directionsText?.trim() || null,
-          changesToStandardPublication: parsed.data.changesToStandardPublication,
+          changesToStandardPublication: storedGazetteAnswer(parsed.data),
           decisionDate: now,
           directionChangedAt: now,
           modifiedOn: now
@@ -3285,7 +3285,7 @@ function referralDirectedNote(referral: MockReferral): string {
   return (
     `Master’s direction recorded for referral ${identifiesReferral(referral)}.` +
     ` Decision: ${referral.decision ?? "not recorded"}.` +
-    ` Changes to standard publication in the Gazette: ${gazetteAnswer(referral.changesToStandardPublication)}.` +
+    gazetteSentence(referral) +
     " See the referral for the full direction."
   );
 }
@@ -3298,7 +3298,7 @@ function referralDirectionRevisedNote(referral: MockReferral): string {
   return (
     `Master’s direction revised for referral ${identifiesReferral(referral)}.` +
     ` Decision: ${referral.decision ?? "not recorded"}.` +
-    ` Changes to standard publication in the Gazette: ${gazetteAnswer(referral.changesToStandardPublication)}.` +
+    gazetteSentence(referral) +
     " See the referral for the full direction."
   );
 }
@@ -3308,7 +3308,7 @@ function referralDirectionWithdrawnNote(referral: MockReferral): string {
   return (
     `Master’s direction withdrawn for referral ${identifiesReferral(referral)}.` +
     ` The withdrawn decision was: ${referral.decision ?? "not recorded"}.` +
-    ` Changes to standard publication in the Gazette: ${gazetteAnswer(referral.changesToStandardPublication)}.` +
+    gazetteSentence(referral) +
     " The referral is back with the Master to direct again."
   );
 }
@@ -3480,11 +3480,21 @@ function gazetteAnswer(changes: boolean | null | undefined): string {
 }
 
 /**
- * api's directions rule (`ReferralSchemas.parseDirection`): changes to the standard publication need the text that
- * says what they are. In api's words and on api's field, so a page's handling of the 400 is exercised as it will be
- * against api. The mock takes only the new name, as api will once its one-release alias is removed.
+ * api's direction rules (`ReferralSchemas.parseDirection`, as api#290 changed it). An approval needs the Gazette
+ * answer, and changes to the standard publication need the text that says what they are. A rejection takes no
+ * Gazette answer, so neither rule applies to it: any answer sent is discarded (`storedGazetteAnswer`). In api's words
+ * and on api's field, so a page's handling of the 400 is exercised as it will be against api.
  */
-function directionsMissing(direction: { changesToStandardPublication: boolean; directionsText?: string }): unknown {
+function directionRefusal(direction: { decision: string; changesToStandardPublication?: boolean | null; directionsText?: string }): unknown {
+  if (direction.decision === "Rejected") return null;
+
+  if (typeof direction.changesToStandardPublication !== "boolean") {
+    return {
+      error: "Direction is not valid",
+      errors: [{ field: "changesToStandardPublication", message: "changesToStandardPublication is required when the decision is Approved" }]
+    };
+  }
+
   if (!direction.changesToStandardPublication || direction.directionsText?.trim()) return null;
 
   return {
@@ -3497,6 +3507,18 @@ function directionsMissing(direction: { changesToStandardPublication: boolean; d
       }
     ]
   };
+}
+
+/** What api stores: the answer on an approval, and null on a rejection whatever was sent. */
+function storedGazetteAnswer(direction: { decision: string; changesToStandardPublication?: boolean | null }): boolean | null {
+  return direction.decision === "Rejected" ? null : (direction.changesToStandardPublication ?? null);
+}
+
+/** The note's Gazette sentence with its leading space, which a rejection omits because it has no answer to give. */
+function gazetteSentence(referral: MockReferral): string {
+  if (referral.decision === "Rejected") return "";
+
+  return ` Changes to standard publication in the Gazette: ${gazetteAnswer(referral.changesToStandardPublication)}.`;
 }
 
 /**

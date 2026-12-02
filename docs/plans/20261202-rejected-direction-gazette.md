@@ -104,8 +104,8 @@ containers started.
 
 ### Task 1: Contract, wire types and mock
 
-- [ ] Copy in the spec, add the provenance entry, update the wire types and keep `contract.test.ts` green.
-- [ ] Make the mock follow api#290's rule for POST and PUT, with no Gazette sentence in a rejection's note, and test
+- [x] Copy in the spec, add the provenance entry, update the wire types and keep `contract.test.ts` green.
+- [x] Make the mock follow api#290's rule for POST and PUT, with no Gazette sentence in a rejection's note, and test
   it.
 
 ### Task 2: Schema, form and check page
