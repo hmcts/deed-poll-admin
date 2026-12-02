@@ -1112,8 +1112,8 @@ both show the direction (plan `docs/plans/20261201-referral-direction-warning.md
   referrals. The review keeps the full warning above.
 - **No extra calls anywhere else.** The edit handler reads referrals for the `enrolment` slug only. The batch page reads
   them only when it draws one case's review (the review, a refused save, a "changed" redraw). The selection list, its
-  pages and the confirmation read none. **Do not add a read per row of the selection list**: an indicator there needs
-  an api read model.
+  pages and the confirmation read none. **Do not add a read per row of the selection list**: its indicator is the tag
+  from `publicationChangesDirected` on the summary (above), an api read model.
 - **`yarn test:direction-notice`** runs both journeys on a mock of their own (3223, app 3323, Redis database 9), out of
   `yarn test:e2e`, because sending a referral to a Master moves the mock's clock into a window and may raise its cap.
   `DIRECTION_NOTICE_REDIS_URL` points the app at a Redis other than 6379.
