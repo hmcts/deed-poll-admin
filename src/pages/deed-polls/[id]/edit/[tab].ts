@@ -41,7 +41,10 @@ import {
 import type { Request, Response } from "express";
 import { callerFromRequest, userFromRequest } from "../../../../auth/current-user.js";
 import { casePath } from "../../../../case-path.js";
+import { type DirectionNoticeModel, loadDirectionNotice } from "../../../../direction-notice/notice.js";
 import { forLog } from "../../../../for-log.js";
+
+const ENROLMENT_TAB = "enrolment";
 
 const en = {
   titlePrefix: "Edit",
@@ -77,12 +80,13 @@ export const GET = async (req: Request, res: Response) => {
     return res.redirect(`${casePath(req.params.id)}#referrals`);
   }
 
-  const found = await findDeedPoll(req.params.id, callerFromRequest(req));
-  const { isAdmin } = userFromRequest(req);
-
   // Lenient on read: the tab id comes from a URL that may have been edited or bookmarked against an
   // older version, and showing the first tab is a harmless answer.
-  render(res, tabFor(req.params.tab), found, { isAdmin });
+  const tab = tabFor(req.params.tab);
+  const { found, directionNotice } = await readCase(req, res, tab);
+  const { isAdmin } = userFromRequest(req);
+
+  render(res, tab, found, { isAdmin }, directionNotice);
 };
 
 export const POST = async (req: Request, res: Response) => {
@@ -145,11 +149,29 @@ export const POST = async (req: Request, res: Response) => {
  * over the record for exactly that reason.
  */
 async function rerenderWithErrors(req: Request, res: Response, tab: TabDef, errors: FormError[]) {
-  const found = await findDeedPoll(req.params.id, callerFromRequest(req));
+  const { found, directionNotice } = await readCase(req, res, tab);
   const { isAdmin } = userFromRequest(req);
 
   res.status(400);
-  render(res, tab, found, { isAdmin }, req.body as Record<string, unknown>, errors);
+  render(res, tab, found, { isAdmin }, directionNotice, req.body as Record<string, unknown>, errors);
+}
+
+/**
+ * The case, and on the Enrolment tab alone the Master's direction (plan
+ * `docs/plans/20261201-referral-direction-warning.md`): enrolling is where a direction such as "publish the last name
+ * only" must be seen, and every other tab costs no referrals call. The referrals read runs beside the case read and
+ * never fails the page; see `direction-notice/notice.ts`.
+ */
+async function readCase(req: Request, res: Response, tab: TabDef) {
+  const caller = callerFromRequest(req);
+  const caseRead = findDeedPoll(req.params.id, caller);
+  const noticeRead =
+    tab.id === ENROLMENT_TAB ? loadDirectionNotice(req.params.id, caseRead, caller, res.locals.locale as string | undefined) : Promise.resolve(null);
+  // The notice first: it awaits the case read itself, so a failed case read rejects it with the case's own error and
+  // nothing is left unobserved.
+  const directionNotice = await noticeRead;
+
+  return { found: await caseRead, directionNotice };
 }
 
 function render(
@@ -157,6 +179,7 @@ function render(
   tab: TabDef,
   found: Awaited<ReturnType<typeof findDeedPoll>>,
   ctx: { isAdmin: boolean },
+  directionNotice: DirectionNoticeModel | null,
   submitted?: Record<string, unknown>,
   errors?: FormError[]
 ) {
@@ -175,6 +198,9 @@ function render(
       found.witnesses.length,
       (errors ?? []).map((error) => error.field)
     ),
+    // Beside the witness warning and deliberately not merged with it: one is about the case's witnesses, the other
+    // about what a Master directed. Null on every tab but Enrolment, and when there is no direction to show.
+    directionNotice,
     // The limit `readFieldInput` enforces, so the advertised and enforced numbers cannot drift (review finding R15).
     textareaMaxLength: TEXTAREA_MAX_LENGTH,
     errors: errors ?? [],

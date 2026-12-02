@@ -12,7 +12,7 @@
  */
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { findDeedPoll, InvalidInputError, NotFoundError, TEXTAREA_MAX_LENGTH, updateDeedPoll } from "@hmcts/deed-poll";
+import { findDeedPoll, findReferrals, InvalidInputError, NotFoundError, TEXTAREA_MAX_LENGTH, updateDeedPoll } from "@hmcts/deed-poll";
 import express, { type NextFunction, type Request, type Response } from "express";
 import nunjucks from "nunjucks";
 import supertest from "supertest";
@@ -23,6 +23,8 @@ import { addPathFilters } from "./path-filters.js";
 vi.mock("@hmcts/deed-poll", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@hmcts/deed-poll")>()),
   findDeedPoll: vi.fn(),
+  // The Enrolment tab reads referrals for the direction notice; none here.
+  findReferrals: vi.fn(),
   updateDeedPoll: vi.fn()
 }));
 
@@ -98,6 +100,7 @@ describe("case edit saves leave untouched fields alone", () => {
     sessionUser = undefined;
     vi.mocked(findDeedPoll).mockResolvedValue(STORED as never);
     vi.mocked(updateDeedPoll).mockResolvedValue(STORED as never);
+    vi.mocked(findReferrals).mockResolvedValue([] as never);
   });
 
   describe("a refused save redraws what was submitted (R01)", () => {

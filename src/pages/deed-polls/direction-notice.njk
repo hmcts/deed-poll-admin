@@ -1,0 +1,42 @@
+{#
+  The Master's direction on a case, drawn by the Enrolment edit tab and the Gazette batch review from the model
+  `src/direction-notice/notice.ts` builds, words included. A partial rather than a page: it has no `.ts` beside it,
+  so `simple-router` ignores it. Import it directory-qualified.
+
+  The publication warning is `govukWarningText` (Steve, 2026-12-01). It is built from a block set, so the Master's
+  directions are escaped like any other `{{ }}`; never `| safe` them.
+#}
+{% from "govuk/components/summary-list/macro.njk" import govukSummaryList %}
+{% from "govuk/components/warning-text/macro.njk" import govukWarningText %}
+{% from "govuk/components/inset-text/macro.njk" import govukInsetText %}
+
+{#
+  `opensInNewTab` is for a page whose state lives in a posted form (the Gazette batch review), where following a link
+  in the same tab would lose the visit.
+#}
+{% macro directionNotice(notice, opensInNewTab = false) %}
+  {% if notice and notice.state == "unavailable" %}
+    {% set unavailableHtml %}
+      {{ notice.text }}
+      <a class="govuk-link" href="{{ notice.link.href }}"{% if opensInNewTab %} target="_blank" rel="noopener"{% endif %}>{{ notice.link.text }}</a>
+    {% endset %}
+    {{ govukInsetText({ html: unavailableHtml, attributes: { "data-direction-notice": "unavailable" } }) }}
+  {% elif notice and notice.state == "shown" %}
+    <div class="govuk-!-margin-bottom-6" data-direction-notice="shown">
+      {% if notice.warning %}
+        {% set warningHtml %}
+          {{ notice.warning.text }}
+          {% if notice.warning.directionsText %}<span class="govuk-!-display-block govuk-!-margin-top-2">{{ notice.warning.directionsText }}</span>{% endif %}
+          {% if notice.warning.stillSetToPublish %}<span class="govuk-!-display-block govuk-!-margin-top-2">{{ notice.warning.stillSetToPublish }}</span>{% endif %}
+        {% endset %}
+        {{ govukWarningText({ html: warningHtml, iconFallbackText: notice.warning.iconFallbackText }) }}
+      {% endif %}
+      <h2 class="govuk-heading-m">{{ notice.heading }}</h2>
+      {{ govukSummaryList({ rows: notice.rows }) }}
+      <p class="govuk-body"><a class="govuk-link" href="{{ notice.link.href }}"{% if opensInNewTab %} target="_blank" rel="noopener"{% endif %}>{{ notice.link.text }}</a></p>
+      {% if notice.others %}
+        <p class="govuk-body">{{ notice.others.text }} <a class="govuk-link" href="{{ notice.others.href }}"{% if opensInNewTab %} target="_blank" rel="noopener"{% endif %}>{{ notice.others.linkText }}</a></p>
+      {% endif %}
+    </div>
+  {% endif %}
+{% endmacro %}

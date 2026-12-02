@@ -191,6 +191,10 @@ above 100 references. Missing legacy facts stay unknown; failed reads are visibl
 No status page offers a resend control. **Review and select applications** opens the
 mandatory five-item checklist: complete it for each application, select the reviewed
 cases, check the API-confirmed recipient and adult/minor groups, then explicitly send.
+Reviewing one application shows the latest Master's direction above the checklist (or a migrated
+case's previous-system decision and directions), with a warning when the Master directed changes to
+the standard publication; the Enrolment edit tab shows the same notice. Neither adds a check or
+changes `publishToLondonGazette`, and the selection list shows no direction.
 One email contains spreadsheet download links. Changed data invalidates review;
 a lost response offers a status check using the original request identity. A send waits at most 20 s
 for the API, so a slower one shows as an unknown outcome that the status check recovers. If the request
@@ -286,6 +290,11 @@ on 3322 and a fresh mock on 3222 and uses Redis database 8, because the mock's d
 whole mock's. Its two journeys are a caseworker deleting one of two documents (Cancel, validation, Welsh, axe, the case
 note) and a judge, who sees no Delete control and is refused the staff page and a forged POST. The in-use refusal, a 202
 and an unknown outcome are covered at handler level. Like the application suite, they prove nothing about api's purge.
+
+For the direction notice journeys (`yarn test:direction-notice`), prepare the same way. The suite starts its own app on
+3323 and a fresh mock on 3223 and uses Redis database 9 (on 6379 unless `DIRECTION_NOTICE_REDIS_URL` names another),
+because sending a referral to a Master moves the mock's referral clock. Its two journeys show the Master's publication
+warning on the Enrolment tab (caseworker) and in the Gazette batch review (Team leader), with axe over each.
 
 There are no database commands: this repo has no database.
 

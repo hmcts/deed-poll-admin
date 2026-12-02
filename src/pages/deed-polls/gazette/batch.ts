@@ -19,6 +19,7 @@ import {
 } from "@hmcts/deed-poll";
 import type { Request, Response } from "express";
 import { callerFromRequest, userFromRequest } from "../../../auth/current-user.js";
+import { loadDirectionNotice } from "../../../direction-notice/notice.js";
 import {
   type GazetteJourney,
   gazetteRequestKey,
@@ -315,6 +316,13 @@ async function render(req: Request, res: Response, journey: GazetteJourney | nul
     ? buildCaseList(page.cases).map((c) => ({ ...c, isReviewed: journey?.reviews.some((r) => r.id === c.id), isSelected: journey?.selected.includes(c.id) }))
     : [];
   const phase = journey?.phase;
+  // The Master's direction for the one case under review, never per row of the selection list: an indicator there
+  // would be a referrals read per case, which needs an api read model (plan
+  // `docs/plans/20261201-referral-direction-warning.md`). A failed read says so and never loses the review.
+  const directionNotice =
+    phase === "review" && record
+      ? await loadDirectionNotice(record.id, Promise.resolve(record), callerFromRequest(req), res.locals.locale as string | undefined)
+      : null;
   const { errorId, heading, status } = pagePresentation(phase, content, error);
   res.status(status).render("deed-polls/gazette/batch", {
     en,
@@ -326,6 +334,7 @@ async function render(req: Request, res: Response, journey: GazetteJourney | nul
     cases,
     page,
     record,
+    directionNotice,
     // A Team leader sends batches but the recipient is the Delivery Manager's setting, behind MANAGE_PROCESS_CONFIG.
     showRecipientSettings: can(userFromRequest(req), MANAGE_PROCESS_CONFIG),
     selectedCount: content.countFor(journey?.selected.length ?? 0),

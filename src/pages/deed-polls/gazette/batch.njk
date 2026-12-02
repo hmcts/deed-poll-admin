@@ -4,6 +4,7 @@
 {% from "govuk/components/table/macro.njk" import govukTable %}
 {% from "govuk/components/summary-list/macro.njk" import govukSummaryList %}
 {% from "govuk/components/error-summary/macro.njk" import govukErrorSummary %}
+{% from "deed-polls/direction-notice.njk" import directionNotice as drawDirectionNotice %}
 {% block content %}
   {% if errorList.length %}{{ govukErrorSummary({ titleText: errorTitle, errorList: errorList }) }}{% endif %}
   <h1 class="govuk-heading-xl">{{ heading }}</h1>
@@ -37,6 +38,9 @@
           { key: { text: newName }, value: { text: (record.newForename or "") + " " + (record.newMiddleName or "") + " " + (record.newSurname or "") } }
         ] }) }}
         <p class="govuk-body"><a class="govuk-link" href="{{ record.id | casePath }}" target="_blank" rel="noopener">{{ application }}</a></p>
+        {# Above the checklist so the direction is read before the checks are ticked. Its links open a new tab, as the
+           application link does, because leaving this page loses the visit's posted state. #}
+        {{ drawDirectionNotice(directionNotice, true) }}
         {{ govukCheckboxes({ name: "checks", idPrefix: "checks", fieldset: { legend: { text: checklist } }, items: checks, errorMessage: { text: errorText } if errorText }) }}
         {{ govukButton({ text: saveReview, name: "action", value: "save" }) }}
         {{ govukButton({ text: back, name: "action", value: "back", classes: "govuk-button--secondary" }) }}

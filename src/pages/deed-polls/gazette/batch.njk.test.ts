@@ -5,6 +5,7 @@ import {
   ForbiddenError,
   findDeedPoll,
   findGazetteReadyCases,
+  findReferrals,
   GAZETTE_CHECKS,
   GazetteOutcomeUnknownError,
   GazetteRefusalError,
@@ -23,6 +24,7 @@ vi.mock("@hmcts/deed-poll", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@hmcts/deed-poll")>()),
   findDeedPoll: vi.fn(),
   findGazetteReadyCases: vi.fn(),
+  findReferrals: vi.fn(),
   gazetteReviewsCurrent: vi.fn(),
   previewGazetteSelection: vi.fn(),
   sendGazetteSelection: vi.fn()
@@ -72,6 +74,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(findGazetteReadyCases).mockResolvedValue({ cases: [RECORD], page: 1, size: 25, total: 26, totalPages: 2 } as never);
   vi.mocked(findDeedPoll).mockResolvedValue(RECORD as never);
+  vi.mocked(findReferrals).mockResolvedValue([] as never);
   vi.mocked(gazetteReviewsCurrent).mockResolvedValue(true);
   vi.mocked(previewGazetteSelection).mockResolvedValue(PREVIEW);
   vi.mocked(sendGazetteSelection).mockResolvedValue({ batchId: BATCH_ID, state: "Sent", caseCount: 1 });
@@ -552,3 +555,92 @@ async function actionBody(action: "review" | "save" | "preview" | "send"): Promi
   const check = await confirmation();
   return { journey: check.journey, action, confirmed: "yes" };
 }
+
+describe("the Master's direction on the review (plan docs/plans/20261201-referral-direction-warning.md)", () => {
+  const DIRECTED = {
+    id: "ref-1",
+    state: "Decided",
+    decision: "Approved",
+    directionsText: "Publish the last name only.",
+    changesToStandardPublication: true,
+    decisionDate: new Date("2026-05-15T10:30:00Z"),
+    decidedBy: "Master Wren"
+  };
+
+  it("should show the direction and the publication warning above the checklist, its links in a new tab", async () => {
+    vi.mocked(findDeedPoll).mockResolvedValue({ ...RECORD, publishToLondonGazette: true } as never);
+    vi.mocked(findReferrals).mockResolvedValue([DIRECTED] as never);
+    const list = await render();
+
+    const review = await render({ journey: list.journey, action: `review:${ID}` });
+
+    expect(findReferrals).toHaveBeenCalledWith(ID, { accessToken: "token" });
+    const notice = review.markup.indexOf('data-direction-notice="shown"');
+    expect(notice).toBeGreaterThan(-1);
+    expect(notice).toBeLessThan(review.markup.indexOf('name="checks"'));
+    expect(review.markup).toContain("govuk-warning-text");
+    expect(review.markup).toContain("Publish the last name only.");
+    expect(review.markup).toContain("still set to be published in full");
+    expect(review.markup).toMatch(/href="\/deed-polls\/case-1\/referrals\/ref-1" target="_blank" rel="noopener"/);
+  });
+
+  it("should draw nothing when the case has no direction", async () => {
+    const list = await render();
+
+    const review = await render({ journey: list.journey, action: `review:${ID}` });
+
+    expect(review.markup).not.toContain("data-direction-notice");
+    expect(review.markup).not.toContain("govuk-warning-text");
+  });
+
+  it("should make no referrals call on the selection list, its pages or the confirmation", async () => {
+    const list = await render();
+    const next = await render({ journey: list.journey, action: "page:2" });
+    await confirmation();
+
+    expect(next.model?.phase).toBe("select");
+    // Only the review inside `confirmation()` reads referrals, once, for the one case it reviews.
+    expect(findReferrals).toHaveBeenCalledTimes(1);
+  });
+
+  it("should still render the review with the failed-read line when the referrals read fails", async () => {
+    vi.mocked(findReferrals).mockRejectedValue(new Error("deed-poll-api call failed (unavailable)"));
+    const list = await render();
+
+    const review = await render({ journey: list.journey, action: `review:${ID}` });
+
+    expect(review.res.status).toHaveBeenCalledWith(200);
+    expect(review.model?.phase).toBe("review");
+    expect(review.markup).toContain("Referral directions could not be loaded");
+    expect(review.markup).toContain('name="checks"');
+  });
+
+  it("should redraw the notice from the fresh record when the case changed during review", async () => {
+    vi.mocked(findReferrals).mockResolvedValue([DIRECTED] as never);
+    const list = await render();
+    const review = await render({ journey: list.journey, action: `review:${ID}` });
+    vi.mocked(findDeedPoll).mockResolvedValue({ ...RECORD, newSurname: "Changed", publishToLondonGazette: true } as never);
+
+    const changed = await render({ journey: review.journey, action: "save", checks: [...GAZETTE_CHECKS] });
+
+    expect(changed.markup).toContain("has changed since it was reviewed");
+    expect(changed.markup).toContain('data-direction-notice="shown"');
+    expect(changed.markup).toContain("govuk-warning-text");
+    expect(changed.markup).toContain("still set to be published in full");
+  });
+
+  it("should keep the review version and checklist behaviour, and redraw the notice on a refused save", async () => {
+    vi.mocked(findReferrals).mockResolvedValue([DIRECTED] as never);
+    const list = await render();
+    const review = await render({ journey: list.journey, action: `review:${ID}` });
+
+    const partial = await render({ journey: review.journey, action: "save", checks: "enrolled" });
+    const complete = await render({ journey: partial.journey, action: "save", checks: [...GAZETTE_CHECKS] });
+
+    expect(partial.markup).toContain("Complete all five checks");
+    expect(partial.markup).toContain('data-direction-notice="shown"');
+    expect(complete.model?.phase).toBe("select");
+    expect(complete.markup).not.toMatch(/type="checkbox"[^>]*disabled/s);
+    expect(complete.markup).not.toContain("data-direction-notice");
+  });
+});

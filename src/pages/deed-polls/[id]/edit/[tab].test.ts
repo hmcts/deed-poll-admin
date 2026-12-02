@@ -1,4 +1,4 @@
-import { enumOptions, type FieldDef, FORM_TABS, findDeedPoll, InvalidInputError, NotFoundError, updateDeedPoll } from "@hmcts/deed-poll";
+import { enumOptions, type FieldDef, FORM_TABS, findDeedPoll, findReferrals, InvalidInputError, NotFoundError, updateDeedPoll } from "@hmcts/deed-poll";
 import type { Request } from "express";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { pageRequest, pageResponse } from "../../../../express-doubles.js";
@@ -10,6 +10,7 @@ import { GET, POST } from "./[tab].js";
 vi.mock("@hmcts/deed-poll", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@hmcts/deed-poll")>()),
   findDeedPoll: vi.fn(),
+  findReferrals: vi.fn(),
   updateDeedPoll: vi.fn()
 }));
 
@@ -67,6 +68,7 @@ describe("case edit tab page", () => {
     process.env.NODE_ENV = "test";
     vi.mocked(findDeedPoll).mockResolvedValue(found as never);
     vi.mocked(updateDeedPoll).mockResolvedValue(found as never);
+    vi.mocked(findReferrals).mockResolvedValue([] as never);
   });
 
   it.each(["Adult", "Minor"])("should hide the online reference on a %s form and leave its stored value untouched on save", async (type) => {
@@ -168,6 +170,18 @@ describe("case edit tab page", () => {
       vi.mocked(findDeedPoll).mockRejectedValue(new NotFoundError("DeedPoll nope not found"));
 
       await expect(GET(request(APPLICATION), response())).rejects.toThrow(NotFoundError);
+    });
+
+    it("lets a NotFoundError propagate on the Enrolment tab and logs nothing about the referrals", async () => {
+      vi.mocked(findDeedPoll).mockRejectedValue(new NotFoundError("DeedPoll nope not found"));
+      vi.mocked(findReferrals).mockRejectedValue(new NotFoundError("DeedPoll nope not found"));
+      const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+
+      await expect(GET(request("enrolment"), response())).rejects.toThrow(NotFoundError);
+
+      expect(findReferrals).toHaveBeenCalled();
+      expect(consoleError).not.toHaveBeenCalled();
+      consoleError.mockRestore();
     });
   });
 
