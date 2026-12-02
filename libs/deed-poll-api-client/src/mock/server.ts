@@ -1674,7 +1674,7 @@ export function createMockApi(options: MockApiOptions = {}): MockApi {
     }
 
     if (method === "POST" && action === "direction") {
-      const parsed = WIRE_SCHEMAS.JudicialDirectionRequest.safeParse(await readJsonBody(req));
+      const parsed = WIRE_SCHEMAS.JudicialDirectionRequest.safeParse(withoutRejectedGazetteAnswer(await readJsonBody(req)));
       if (!parsed.success) return send(res, 400, fieldErrorsFrom(parsed.error.issues));
       const missing = directionRefusal(parsed.data);
       if (missing) return send(res, 400, missing);
@@ -1707,7 +1707,7 @@ export function createMockApi(options: MockApiOptions = {}): MockApi {
     }
 
     if ((method === "PUT" && action === "direction") || (method === "POST" && action === "direction/withdraw")) {
-      const parsed = method === "PUT" ? WIRE_SCHEMAS.JudicialDirectionRequest.safeParse(await readJsonBody(req)) : null;
+      const parsed = method === "PUT" ? WIRE_SCHEMAS.JudicialDirectionRequest.safeParse(withoutRejectedGazetteAnswer(await readJsonBody(req))) : null;
       if (parsed && !parsed.success) return send(res, 400, fieldErrorsFrom(parsed.error.issues));
       const missing = parsed ? directionRefusal(parsed.data) : null;
       if (missing) return send(res, 400, missing);
@@ -3510,6 +3510,19 @@ function directionRefusal(direction: { decision: string; changesToStandardPublic
 }
 
 /** What api stores: the answer on an approval, and null on a rejection whatever was sent. */
+/**
+ * api#290 reads the decision first and, on `Rejected`, never looks at the Gazette answer, so even an invalid one
+ * (`"maybe"`) is discarded rather than refused. The wire schema would refuse it, so it is dropped before parsing.
+ */
+function withoutRejectedGazetteAnswer(body: unknown): unknown {
+  if (body === null || typeof body !== "object" || Array.isArray(body)) return body;
+  const fields = body as Record<string, unknown>;
+  if (fields.decision !== "Rejected") return body;
+  const { changesToStandardPublication: _discarded, ...rest } = fields;
+
+  return rest;
+}
+
 function storedGazetteAnswer(direction: { decision: string; changesToStandardPublication?: boolean | null }): boolean | null {
   return direction.decision === "Rejected" ? null : (direction.changesToStandardPublication ?? null);
 }

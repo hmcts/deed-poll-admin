@@ -1824,6 +1824,26 @@ describe("changing and withdrawing a direction", () => {
     expect(await response.json()).toMatchObject({ decision: "Rejected", changesToStandardPublication: null });
   });
 
+  it("should discard even an invalid Gazette answer sent with a rejection, on the direction and its revision", async () => {
+    const { referralId } = await claimedReferral(JUDGE);
+
+    const recorded = await post(`/judicial/referrals/${referralId}/direction`, { decision: "Rejected", changesToStandardPublication: "maybe" }, as(JUDGE));
+    const revised = await change("PUT", `/judicial/referrals/${referralId}/direction`, JUDGE, { decision: "Rejected", changesToStandardPublication: 7 });
+
+    expect(recorded.status).toBe(200);
+    expect(await recorded.json()).toMatchObject({ decision: "Rejected", changesToStandardPublication: null });
+    expect(revised.status).toBe(200);
+    expect(await revised.json()).toMatchObject({ decision: "Rejected", changesToStandardPublication: null });
+  });
+
+  it("should still refuse an invalid Gazette answer sent with an approval", async () => {
+    const { referralId } = await claimedReferral(JUDGE);
+
+    const response = await post(`/judicial/referrals/${referralId}/direction`, { decision: "Approved", changesToStandardPublication: "maybe" }, as(JUDGE));
+
+    expect(response.status).toBe(400);
+  });
+
   it("should clear the answer when an approval is revised to a rejection, and require it again going back", async () => {
     const { referralId } = await decidedReferral(JUDGE);
 
