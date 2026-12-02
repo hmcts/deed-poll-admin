@@ -94,6 +94,15 @@ describe("direction-notice/notice", () => {
     expect(notice?.state === "shown" && notice.rows[2].value.text).toBe(words);
   });
 
+  it("should draw no warning and no No for a Rejected direction, which stores no Gazette answer", async () => {
+    vi.mocked(findReferrals).mockResolvedValue([{ ...DECIDED, decision: "Rejected", changesToStandardPublication: null }] as never);
+
+    const notice = await loadDirectionNotice("case-1", Promise.resolve({ publishToLondonGazette: true }), CALLER, "en");
+
+    expect(notice).toMatchObject({ state: "shown", warning: null });
+    expect(notice?.state === "shown" && notice.rows[2].value.text).not.toBe("No");
+  });
+
   it("should leave out the still-set-to-publish sentence when the case is not set to publish", async () => {
     vi.mocked(findReferrals).mockResolvedValue([DECIDED] as never);
 

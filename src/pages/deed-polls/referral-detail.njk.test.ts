@@ -267,6 +267,13 @@ describe("referral view template", () => {
     expect(rendered).toMatch(/Changes to the standard publications in the Gazette[\s\S]*?Not recorded/);
   });
 
+  it("should not print No for a Rejected direction, which asks no Gazette question and stores no answer", async () => {
+    const rendered = await page({ ...REFERRAL, ...DIRECTED, decision: "Rejected", changesToStandardPublication: null });
+
+    expect(rendered).toMatch(/Changes to the standard publications in the Gazette[\s\S]*?Not recorded/);
+    expect(rendered).not.toMatch(/Changes to the standard publications in the Gazette\s*<\/dt>\s*<dd[^>]*>\s*No\s*<\/dd>/);
+  });
+
   it("should say a migrated referral came from the previous system rather than showing an empty reasons cell", async () => {
     const rendered = await page({ ...REFERRAL, migrated: true, reasons: [], notes: null, urgency: null, urgencyReason: null });
 

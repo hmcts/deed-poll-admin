@@ -224,7 +224,8 @@ test("a caseworker raises a referral, it is sent to the judge's Master, who find
   await expect(page.getByRole("heading", { name: "Direction recorded" })).toBeVisible();
   await expect(summaryRow(page, "Decision")).toContainText("Rejected");
   await expect(summaryRow(page, "Directions/Reasons")).toContainText("Approved on the papers. Publish the last name only.");
-  await expect(summaryRow(page, "Changes to the standard publications in the Gazette")).toContainText("Yes");
+  // The Yes given before switching to Rejected is discarded: a rejection stores no Gazette answer.
+  await expect(summaryRow(page, "Changes to the standard publications in the Gazette")).toContainText("Not recorded");
   // A directed referral has no due date and nothing more to record.
   await expect(referralRow(page, "Direction due by")).toHaveCount(0);
   await expect(directButton(page)).toHaveCount(0);
@@ -313,7 +314,7 @@ test("judge changes a direction they gave, then withdraws it and directs again",
   await expect(gazetteAnswer(page, "No")).toBeChecked();
   await expect(page.getByLabel("Directions/Reasons")).toHaveValue("Approved on the papers.");
 
-  await fillDirection(page, { decision: "Rejected", directions: "Further evidence of the change is needed.", gazette: "No" });
+  await fillDirection(page, { decision: "Rejected", directions: "Further evidence of the change is needed." });
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Check your changed direction");
   await expect(page.getByText("Your earlier direction stays on record, and the office is told you changed it.")).toBeVisible();
@@ -349,6 +350,29 @@ test("judge changes a direction they gave, then withdraws it and directs again",
   await expect(page).toHaveURL(`${POOL_PATH}/${seeded.referralId}?direction=recorded`);
   await expect(referralRow(page, "Status")).toContainText("Decided");
   await expect(summaryRow(page, "Directions/Reasons")).toContainText("Approved after reconsideration.");
+});
+
+test("judge rejects an application without being asked the Gazette question", async ({ page, request }) => {
+  const master = await judgePersonaMaster(request);
+  const seeded = await seedReferral(request, { reason: "Minor", master, urgent: false });
+
+  await page.goto(`${POOL_PATH}/${seeded.referralId}`);
+  await directButton(page).click();
+  await page.getByRole("radio", { name: "Rejected" }).check();
+  await expect(gazetteAnswer(page, "Yes")).toBeHidden();
+  await expect(gazetteAnswer(page, "No")).toBeHidden();
+  await page.getByLabel("Directions/Reasons").fill("The applicant should be contacted first.");
+  await page.getByRole("button", { name: "Continue" }).click();
+
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Check your direction");
+  await expect(summaryRow(page, "Decision")).toContainText("Rejected");
+  await expect(summaryRow(page, "Changes to the standard publications in the Gazette")).toHaveCount(0);
+  await expectNoAccessibilityViolations(page);
+  await page.getByRole("button", { name: "Confirm and record the direction" }).click();
+
+  await expect(page).toHaveURL(`${POOL_PATH}/${seeded.referralId}?direction=recorded`);
+  await expect(referralRow(page, "Status")).toContainText("Decided");
+  await expect(summaryRow(page, "Decision")).toContainText("Rejected");
 });
 
 /**
@@ -628,9 +652,10 @@ async function placeOf(row: Locator): Promise<{ section: string | null; day: str
 }
 
 /** The three controls on the direction form, in the order it asks them. The radios are checked by their labels. */
-async function fillDirection(page: Page, direction: { decision: string; directions: string; gazette: string }): Promise<void> {
+async function fillDirection(page: Page, direction: { decision: string; directions: string; gazette?: string }): Promise<void> {
   await page.getByRole("radio", { name: direction.decision }).check();
-  await gazetteAnswer(page, direction.gazette).check();
+  // A rejection asks no Gazette question: the radios sit in Approved's reveal and are hidden under Rejected.
+  if (direction.gazette) await gazetteAnswer(page, direction.gazette).check();
   await page.getByLabel("Directions/Reasons").fill(direction.directions);
 }
 

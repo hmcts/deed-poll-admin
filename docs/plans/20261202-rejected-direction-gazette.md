@@ -124,10 +124,10 @@ containers started.
 
 ### Task 3: Reading back, E2E and documentation
 
-- [ ] Tests that a Rejected direction shows no "No" on the Master's referral page, the caseworker's referral page or
+- [x] Tests that a Rejected direction shows no "No" on the Master's referral page, the caseworker's referral page or
   #434's notice.
-- [ ] The e2e journey for a Rejected direction, as above.
-- [ ] Update the `CLAUDE.md` bullet on the Master's Gazette answer. Write a PR body that states the deploy order (api#290
+- [x] The e2e journey for a Rejected direction, as above.
+- [x] Update the `CLAUDE.md` bullet on the Master's Gazette answer. Write a PR body that states the deploy order (api#290
   first).
 
 ## Success criteria
