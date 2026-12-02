@@ -56,6 +56,11 @@ export interface CaseListRow {
    * awaiting-confirmation tab, but built on every row because the value is on every row. See `waitingFor`.
    */
   waiting: string;
+  /**
+   * api's `publicationChangesDirected` as it sent it: the Master's latest direction asked for changes to the standard
+   * Gazette publication. Informs only, and is never recomputed here (the rule is `buildDirectionNotice`'s and api's).
+   */
+  publicationChangesDirected: boolean;
 }
 
 /**
@@ -100,7 +105,8 @@ export function buildCaseList(cases: CaseSummary[]): CaseListRow[] {
     state: formatValue(FIELD_BY_NAME.state, record.state),
     newForename: formatValue(FIELD_BY_NAME.newForename, record.newForename),
     newSurname: formatValue(FIELD_BY_NAME.newSurname, record.newSurname),
-    waiting: waitingFor(record.daysAwaitingConfirmation)
+    waiting: waitingFor(record.daysAwaitingConfirmation),
+    publicationChangesDirected: record.publicationChangesDirected === true
   }));
 }
 

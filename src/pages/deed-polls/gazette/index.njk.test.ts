@@ -1,6 +1,8 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { findGazetteReadyCases } from "@hmcts/deed-poll";
+import axe from "axe-core";
+import { JSDOM } from "jsdom";
 import nunjucks from "nunjucks";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { pageRequest, pageResponse, withoutSignOutForm } from "../../../express-doubles.js";
@@ -93,6 +95,38 @@ describe("Gazette ready list", () => {
     expect(markup).toContain("Normal");
     expect(markup.match(/href="\/deed-polls\/case-1"/g) ?? []).toHaveLength(2);
     expect((await render({}, "cy")).markup).toContain("Preifatrwydd");
+  });
+
+  it("should tag only the rows api flags, in words as well as colour, and read no referrals", async () => {
+    vi.mocked(findGazetteReadyCases).mockResolvedValue({
+      ...PAGE,
+      cases: [
+        { ...RECORD, publicationChangesDirected: true },
+        { ...RECORD, id: "case-2", displayReference: "SECOND", publicationChangesDirected: false }
+      ]
+    } as never);
+    const { markup } = await render();
+    const rows = markup.split("<tr").filter((row) => row.includes("<td"));
+    expect(rows[0]).toMatch(/<strong class="govuk-tag govuk-tag--orange">\s*Master directed changes\s*<\/strong>/);
+    expect(rows[1]).not.toContain("Master directed changes");
+    expect(findGazetteReadyCases).toHaveBeenCalledOnce();
+  });
+
+  it("should draw no tag when the flag is absent", async () => {
+    const { markup } = await render();
+    expect(markup).not.toContain("Master directed changes");
+  });
+
+  it("should have no axe violations with a tagged row", { timeout: 30_000 }, async () => {
+    vi.mocked(findGazetteReadyCases).mockResolvedValue({ ...PAGE, cases: [{ ...RECORD, publicationChangesDirected: true }] } as never);
+    const { markup } = await render();
+    const dom = new JSDOM(markup, { runScripts: "outside-only" });
+    dom.window.eval(axe.source);
+    const main = dom.window.document.getElementById("main-content");
+    if (!main) throw new Error("no main-content");
+    const results = await (dom.window as unknown as { axe: typeof axe }).axe.run(main, { rules: { "color-contrast": { enabled: false } } });
+    dom.window.close();
+    expect(results.violations.map((each) => each.id)).toEqual([]);
   });
 
   it("should use API paging metadata and totals instead of the number of rows", async () => {

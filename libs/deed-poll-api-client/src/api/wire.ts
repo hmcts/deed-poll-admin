@@ -265,6 +265,11 @@ const savedCaseSchema = z.object({
   // derived here from a referral or from correspondence history.
   awaitingConfirmationSince: wireDateTime.nullish(),
 
+  // True when the case's latest directed live referral (Decided or Closed) asked for changes to the standard
+  // Gazette publication: api's read model of the rule `buildDirectionNotice` applies, so a list can say it without
+  // a read per row. Nullish because api publishes no `required` entry; absent reads as false. Informs, gates nothing.
+  publicationChangesDirected: z.boolean().nullish(),
+
   returnReason: z.string().nullish(),
   refundAmount: z.number().nullish(),
   dateOfRefund: wireDateTime.nullish(),
@@ -430,7 +435,9 @@ const caseSummarySchema = z.object({
   // nearly all of them; `0` on the day the email was sent, never 1. The `awaitingConfirmation` tab is the only
   // one that shows it, which is a choice about which table needs a workflow column and not about where the
   // value exists.
-  daysAwaitingConfirmation: z.int().nullish()
+  daysAwaitingConfirmation: z.int().nullish(),
+  // The same value and rule as `savedCaseSchema`'s.
+  publicationChangesDirected: z.boolean().nullish()
 });
 
 /**

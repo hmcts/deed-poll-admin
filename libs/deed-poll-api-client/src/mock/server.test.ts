@@ -1243,6 +1243,88 @@ describe("the case's currentReferralState", () => {
   });
 });
 
+describe("the case's publicationChangesDirected", () => {
+  const JUDGE_ONE = "judge@example.com";
+
+  /** Raises a referral on `caseId`, has the Master direct it with `answer`, and returns its id. */
+  async function directedOn(
+    caseId: string,
+    answer: { decision: "Approved" | "Rejected"; changesToStandardPublication?: boolean; directionsText?: string }
+  ): Promise<string> {
+    const created = await (await post(`/caseworker/cases/${caseId}/referrals`, { reasons: ["Minor", "MinorCourtOrder"] })).json();
+    await assignTo(JUDGE_ONE, created.id);
+    await post(`/judicial/referrals/${created.id}/direction`, answer, as(JUDGE_ONE));
+
+    return created.id;
+  }
+
+  async function flagOn(caseId: string): Promise<{ detail: boolean; summary: boolean }> {
+    const list = await get(`/caseworker/cases?size=100`);
+    const row = list.cases.find((summary: { id: string }) => summary.id === caseId);
+
+    return { detail: (await get(`/caseworker/cases/${caseId}`)).publicationChangesDirected, summary: row.publicationChangesDirected };
+  }
+
+  it("should be false on a case that has never been referred", async () => {
+    const seeded = mock.seed(null);
+
+    expect(await flagOn(seeded.id)).toEqual({ detail: false, summary: false });
+  });
+
+  it("should be true on the detail and the summary once a Master directs changes", async () => {
+    const seeded = mock.seed(null);
+    await directedOn(seeded.id, { decision: "Approved", changesToStandardPublication: true, directionsText: "Last name only" });
+
+    expect(await flagOn(seeded.id)).toEqual({ detail: true, summary: true });
+  });
+
+  it("should be false when the Master directed no change", async () => {
+    const seeded = mock.seed(null);
+    await directedOn(seeded.id, { decision: "Approved", changesToStandardPublication: false });
+
+    expect((await flagOn(seeded.id)).detail).toBe(false);
+  });
+
+  it("should be false on a rejection, which stores no Gazette answer", async () => {
+    const seeded = mock.seed(null);
+    await directedOn(seeded.id, { decision: "Rejected", changesToStandardPublication: true, directionsText: "No" });
+
+    expect((await flagOn(seeded.id)).detail).toBe(false);
+  });
+
+  it("should be false once the Master withdraws the direction", async () => {
+    const seeded = mock.seed(null);
+    const referralId = await directedOn(seeded.id, { decision: "Approved", changesToStandardPublication: true, directionsText: "Last name only" });
+    await change("POST", `/judicial/referrals/${referralId}/direction/withdraw`, JUDGE_ONE);
+
+    expect((await flagOn(seeded.id)).detail).toBe(false);
+  });
+
+  it("should be false once the referral is withdrawn by the office before any direction", async () => {
+    const { caseId, referralId } = await referredCase();
+    await post(`/caseworker/cases/${caseId}/referrals/${referralId}/withdrawal`);
+
+    expect((await flagOn(caseId)).detail).toBe(false);
+  });
+
+  it("should stay true when the office closes the directed referral", async () => {
+    const seeded = mock.seed(null);
+    const referralId = await directedOn(seeded.id, { decision: "Approved", changesToStandardPublication: true, directionsText: "Last name only" });
+    await post(`/caseworker/cases/${seeded.id}/referrals/${referralId}/closure`);
+
+    expect((await flagOn(seeded.id)).detail).toBe(true);
+  });
+
+  it("should follow the latest direction, so a later No clears an earlier Yes", async () => {
+    const seeded = mock.seed(null);
+    const first = await directedOn(seeded.id, { decision: "Approved", changesToStandardPublication: true, directionsText: "Last name only" });
+    await post(`/caseworker/cases/${seeded.id}/referrals/${first}/closure`);
+    await directedOn(seeded.id, { decision: "Approved", changesToStandardPublication: false });
+
+    expect((await flagOn(seeded.id)).detail).toBe(false);
+  });
+});
+
 describe("the case's awaitingConfirmationSince, and the worklist it feeds", () => {
   it("should put a case with an unanswered request on the awaiting-confirmation tab and count it", async () => {
     const waiting = awaitingConfirmation(new Date("2026-03-21T09:00:00Z"));

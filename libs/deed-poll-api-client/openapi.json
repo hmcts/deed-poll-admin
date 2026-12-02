@@ -3941,6 +3941,10 @@
             "type": "string",
             "enum": ["Normal", "Private"]
           },
+          "publicationChangesDirected": {
+            "type": "boolean",
+            "description": "True when the case's latest directed live referral (Decided or Closed) asked for changes to the standard Gazette publication. It reflects the referral, not the case's publishToLondonGazette, and informs the reviewer without excluding or reordering any case."
+          },
           "publishToLondonGazette": {
             "type": "boolean"
           },
@@ -4111,6 +4115,10 @@
           "privacy": {
             "type": "string",
             "enum": ["Normal", "Private"]
+          },
+          "publicationChangesDirected": {
+            "type": "boolean",
+            "description": "True when the case's latest directed live referral (Decided or Closed) asked for changes to the standard Gazette publication. It reflects the referral, not the case's publishToLondonGazette, and informs the reviewer without excluding or reordering any case."
           },
           "state": {
             "type": "string",
@@ -6808,6 +6816,10 @@
           "privacy": {
             "type": "string",
             "enum": ["Normal", "Private"]
+          },
+          "publicationChangesDirected": {
+            "type": "boolean",
+            "description": "True when the case's latest directed live referral (Decided or Closed) asked for changes to the standard Gazette publication. It reflects the referral, not the case's publishToLondonGazette, and informs the reviewer without excluding or reordering any case."
           },
           "publishToLondonGazette": {
             "type": "boolean"

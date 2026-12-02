@@ -112,6 +112,24 @@ describe("referrals/direction-notice", () => {
       expect(notice?.otherDirections).toBe(1);
     });
 
+    it("should break a tie on decision date by the greater id, as api's Gazette flag does, in either input order", () => {
+      const at = new Date("2026-05-15T10:30:00Z");
+      const lower: Referral = { ...DECIDED, id: "0a7c1d2e-0000-4000-8000-000000000001", decisionDate: at, changesToStandardPublication: false };
+      const greater: Referral = { ...DECIDED, id: "F3B0C4D5-0000-4000-8000-000000000002", decisionDate: at };
+
+      const notices = [buildDirectionNotice([lower, greater], {}), buildDirectionNotice([greater, lower], {})];
+
+      expect(notices.map((notice) => notice?.referralId)).toEqual([greater.id, greater.id]);
+    });
+
+    it("should break a tie between undated directions by the greater id", () => {
+      const lower: Referral = { ...DECIDED, id: "ref-a", decisionDate: null };
+      const greater: Referral = { ...DECIDED, id: "ref-b", decisionDate: null };
+
+      expect(buildDirectionNotice([greater, lower], {})?.referralId).toBe("ref-b");
+      expect(buildDirectionNotice([lower, greater], {})?.referralId).toBe("ref-b");
+    });
+
     it("should keep an unanswered publication question null, never false", () => {
       const notice = buildDirectionNotice([{ ...DECIDED, changesToStandardPublication: null }], {});
 
