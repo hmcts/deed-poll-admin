@@ -244,7 +244,8 @@ describe("direction form template", () => {
       expect(
         results.violations.map((violation: { id: string; nodes: { html: string }[] }) => [violation.id, violation.nodes.map((node) => node.html)])
       ).toEqual([]);
-    });
+      // axe in jsdom outlasts the default 5 s under coverage instrumentation.
+    }, 30_000);
 
     it("should link the error summary to the revealed radios, which carry their error", async () => {
       const html = await renderSubmitted({ decision: "Approved", directionsText: "x" });
