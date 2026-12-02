@@ -244,10 +244,9 @@ describe("recording a judicial direction", () => {
     it("should list the errors in the order the controls appear", async () => {
       const res = pageResponse();
 
-      await POST(request({ directionsText: "x".repeat(4001) }), res);
+      await POST(request(posted({ changesToStandardPublication: undefined, directionsText: "x".repeat(4001) })), res);
 
       expect(res.render.mock.calls[0][1].errorList).toEqual([
-        { text: "Select whether the application is approved or rejected", href: "#decision" },
         { text: "Select whether there are any changes to the standard publications in the Gazette", href: "#changesToStandardPublication" },
         { text: "Directions or reasons must be 4000 characters or fewer", href: "#directionsText" }
       ]);
@@ -284,11 +283,13 @@ describe("recording a judicial direction", () => {
       await POST(request(posted({ decision: "Rejected", changesToStandardPublication: "true" })), res);
 
       expect(res.render.mock.calls[0][0]).toBe("judicial/referrals/direction-check");
+      // A rejection asks no Gazette question, so the stale answer posted with it is dropped.
       expect(res.render.mock.calls[0][1].answers).toEqual({
         decision: "Rejected",
         directionsText: "Grant the application.",
-        changesToStandardPublication: true
+        changesToStandardPublication: null
       });
+      expect(res.render.mock.calls[0][1].values.changesToStandardPublication).toBeUndefined();
     });
 
     // The answers travel to the confirm as the fields a browser posts, which is why `"false"` is carried as a
@@ -667,7 +668,7 @@ describe("recording a judicial direction", () => {
       expect(changeDirection).toHaveBeenCalledTimes(1);
       expect(changeDirection).toHaveBeenCalledWith(
         "ref-1",
-        { decision: "Rejected", directionsText: "Grant the application.", changesToStandardPublication: false },
+        { decision: "Rejected", directionsText: "Grant the application.", changesToStandardPublication: null },
         CALLER
       );
       expect(recordDirection).not.toHaveBeenCalled();

@@ -91,7 +91,8 @@ const en = {
   // The Masters' own label. Not "(optional)": it is required when there are changes to the standard publication,
   // and the hint says when, rather than leaving a Master to discover it by being refused.
   directionsLabel: "Directions/Reasons",
-  directionsHint: "If there are changes to the standard publication, say whether to publish nothing or what to publish.",
+  directionsHint:
+    "If you approve with changes to the standard publication, say whether to publish nothing or what to publish. Reasons for a rejection are optional.",
   // The Masters' wording. Yes means do not publish, or publish only as the directions say.
   gazetteLegend: "Are there any changes to the standard publications in the Gazette?",
   gazetteHint:
@@ -196,7 +197,8 @@ export const POST = async (req: Request, res: Response) => {
         directionsText: parsed.data.directionsText ?? "",
         changesToStandardPublication: parsed.data.changesToStandardPublication
       },
-      values: values(body),
+      // A rejection asks no Gazette question, so a stale answer is not carried to the confirm.
+      values: parsed.data.decision === "Rejected" ? { ...values(body), changesToStandardPublication: undefined } : values(body),
       directionHref: directionHref(referral.id, isChange),
       referralHref: referralPath(referral.id),
       // The check step's own `title`, because the layout puts `title` in the `<title>` element: one content pair
@@ -310,7 +312,9 @@ function currentValues(detail: Awaited<ReturnType<typeof getReferral>>): Record<
   return {
     decision: detail.decision ?? undefined,
     directionsText: detail.directionsText ?? "",
-    changesToStandardPublication: typeof detail.changesToStandardPublication === "boolean" ? String(detail.changesToStandardPublication) : undefined
+    // A rejection asks no Gazette question, so nothing is selected in the revealed radios whatever api holds.
+    changesToStandardPublication:
+      detail.decision !== "Rejected" && typeof detail.changesToStandardPublication === "boolean" ? String(detail.changesToStandardPublication) : undefined
   };
 }
 

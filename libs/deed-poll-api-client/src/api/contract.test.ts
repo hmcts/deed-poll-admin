@@ -363,6 +363,15 @@ describe("openapi.json and the wire schemas", () => {
     }
   });
 
+  it("should make the direction's Gazette answer optional and nullable, because a Rejected direction takes none", () => {
+    const request = spec.components.schemas.JudicialDirectionRequest;
+
+    expect(request.required).toEqual(["decision"]);
+    expect(request.properties.changesToStandardPublication.type).toEqual(["boolean", "null"]);
+    expect(WIRE_SCHEMAS.JudicialDirectionRequest.safeParse({ decision: "Rejected" }).success).toBe(true);
+    expect(WIRE_SCHEMAS.JudicialDirectionRequest.safeParse({ decision: "Rejected", changesToStandardPublication: null }).success).toBe(true);
+  });
+
   it("should publish the four management-information reads over the same four parameters, aggregates only", () => {
     const reads = {
       volume: "MiVolumeResponse",

@@ -14,7 +14,7 @@ import { getReferral } from "@hmcts/deed-poll";
 import type { JudicialReferralDetail } from "@hmcts/deed-poll-api-client";
 import nunjucks from "nunjucks";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { pageRequest, pageResponse } from "../../../express-doubles.js";
+import { pageRequest, pageResponse, withoutSignOutForm } from "../../../express-doubles.js";
 import { addPathFilters } from "../../../path-filters.js";
 import { GET, POST } from "./[referralId]/direction.js";
 
@@ -111,7 +111,7 @@ describe("direction form template", () => {
     },
     {
       behaviour: "should say when the directions or reasons are needed, rather than leaving a Master to be refused",
-      content: "If there are changes to the standard publication, say whether to publish nothing or what to publish."
+      content: "If you approve with changes to the standard publication, say whether to publish nothing or what to publish."
     },
     {
       behaviour: "should offer cancel as a link back to the referral, so it acts on nothing",
@@ -179,13 +179,13 @@ describe("direction form template", () => {
 
   it("should bring back what was typed and chosen when a submission is rejected", async () => {
     const html = await renderSubmitted({
-      decision: "Rejected",
-      directionsText: "Refuse: the evidence is incomplete.",
+      decision: "Approved",
+      directionsText: "Publish the last name only.",
       changesToStandardPublication: undefined
     });
 
-    expect(html).toContain("Refuse: the evidence is incomplete.");
-    expect(html).toContain('value="Rejected" checked');
+    expect(html).toContain("Publish the last name only.");
+    expect(html).toContain('value="Approved" checked');
   });
 
   it("should show the error summary and the field message together", async () => {
@@ -194,6 +194,18 @@ describe("direction form template", () => {
     expect(html).toContain("There is a problem");
     expect(html).toContain('href="#decision"');
     expect(html).toContain("Select whether the application is approved or rejected");
+  });
+
+  it("should not report the hidden Gazette question when no decision was chosen", async () => {
+    const html = await renderSubmitted({ directionsText: "Grant." });
+
+    expect(html).not.toContain("Select whether there are any changes to the standard publications in the Gazette");
+  });
+
+  it("should report the Gazette question once Approved is chosen, where its radios are revealed", async () => {
+    const html = await renderSubmitted({ decision: "Approved", directionsText: "Grant." });
+
+    expect(html).toContain('href="#changesToStandardPublication"');
     expect(html).toContain("Select whether there are any changes to the standard publications in the Gazette");
   });
 
@@ -202,7 +214,7 @@ describe("direction form template", () => {
       vi.mocked(getReferral).mockResolvedValue({
         ...detail(),
         state: "Decided",
-        decision: "Rejected",
+        decision: "Approved",
         directionsText: "Insufficient evidence.",
         changesToStandardPublication: true
       } as never);
@@ -212,10 +224,81 @@ describe("direction form template", () => {
       const html = render(res.render.mock.calls[0][1]);
 
       expect(html).toMatch(/<h1[^>]*>Change your direction<\/h1>/);
-      expect(html).toMatch(/value="Rejected" checked/);
+      expect(html).toMatch(/value="Approved" checked/);
       expect(html).toMatch(/value="true" checked/);
       expect(html).toContain("Insufficient evidence.");
       expect(html).toContain('action="/judicial/referrals/ref-1/direction?change=1"');
+    });
+  });
+  describe("the Gazette question on a rejection", () => {
+    it("should sit inside Approved's conditional reveal and not Rejected's", async () => {
+      const html = await renderEmpty();
+
+      const approved = html.indexOf('value="Approved"');
+      const reveal = html.indexOf("govuk-radios__conditional");
+      const gazette = html.indexOf('name="changesToStandardPublication"');
+      const rejected = html.indexOf('value="Rejected"');
+      expect(approved).toBeLessThan(reveal);
+      expect(reveal).toBeLessThan(gazette);
+      expect(gazette).toBeLessThan(rejected);
+      expect(html.match(/class="govuk-radios__conditional/g)?.length).toBe(1);
+    });
+
+    it("should pass axe", async () => {
+      const { default: axe } = await import("axe-core");
+      const { JSDOM } = await import("jsdom");
+      const dom = new JSDOM(withoutSignOutForm(await renderEmpty()), { runScripts: "outside-only" });
+      dom.window.eval(axe.source);
+      const results = await dom.window.eval(
+        "axe.run(document.querySelector('main'), { rules: { 'color-contrast': { enabled: false }, region: { enabled: false } } })"
+      );
+
+      expect(
+        results.violations.map((violation: { id: string; nodes: { html: string }[] }) => [violation.id, violation.nodes.map((node) => node.html)])
+      ).toEqual([]);
+      // axe in jsdom outlasts the default 5 s under coverage instrumentation.
+    }, 30_000);
+
+    it("should link the error summary to the revealed radios, which carry their error", async () => {
+      const html = await renderSubmitted({ decision: "Approved", directionsText: "x" });
+
+      expect(html).toContain('href="#changesToStandardPublication"');
+      expect(html).toMatch(/id="changesToStandardPublication"/);
+      expect(html).toContain("Select whether there are any changes to the standard publications in the Gazette");
+    });
+
+    it("should redraw a rejection with no Gazette answer chosen when changing a rejected direction", async () => {
+      vi.mocked(getReferral).mockResolvedValue({
+        ...detail(),
+        state: "Decided",
+        decision: "Rejected",
+        directionsText: "No.",
+        changesToStandardPublication: null
+      } as never);
+      const res = pageResponse();
+      await GET(pageRequest({ params: { referralId: "ref-1" }, query: { change: "1" }, judicial: true, accessToken: "judge-token" }), res);
+
+      const html = render(res.render.mock.calls[0][1]);
+
+      expect(html).toMatch(/value="Rejected" checked/);
+      expect(html).not.toMatch(/name="changesToStandardPublication"[^>]*checked/);
+    });
+
+    it("should redraw a rejection with no Gazette answer chosen when changing a rejected direction, even one stored with an answer", async () => {
+      vi.mocked(getReferral).mockResolvedValue({
+        ...detail(),
+        state: "Decided",
+        decision: "Rejected",
+        directionsText: "No.",
+        changesToStandardPublication: true
+      } as never);
+      const res = pageResponse();
+      await GET(pageRequest({ params: { referralId: "ref-1" }, query: { change: "1" }, judicial: true, accessToken: "judge-token" }), res);
+
+      const html = render(res.render.mock.calls[0][1]);
+
+      expect(html).toMatch(/value="Rejected" checked/);
+      expect(html).not.toMatch(/name="changesToStandardPublication"[^>]*checked/);
     });
   });
 });

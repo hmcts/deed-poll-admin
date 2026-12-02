@@ -193,4 +193,17 @@ describe("direction check-your-answers template", () => {
       expect(html).toContain('action="/judicial/referrals/ref-1/direction?change=1"');
     });
   });
+  it("should leave the Gazette row out for a rejection, ignoring a stale answer", async () => {
+    const html = await renderCheck({ decision: "Rejected", directionsText: "", changesToStandardPublication: "true" });
+
+    expect(html).toContain("Rejected");
+    expect(html).not.toContain("Changes to the standard publications in the Gazette");
+    expect(html).toMatch(/name="changesToStandardPublication"\s+value=""/);
+  });
+
+  it("should keep the Gazette row for an approval", async () => {
+    const html = await renderCheck(DIRECTION);
+
+    expect(html).toContain("Changes to the standard publications in the Gazette");
+  });
 });

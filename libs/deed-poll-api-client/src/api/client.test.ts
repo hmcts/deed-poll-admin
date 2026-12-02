@@ -1896,18 +1896,14 @@ describe("the judicial surface", () => {
   it("should record a direction on a referral this judge holds, stamping the decision date and the decider", async () => {
     const referralId = await referralOn(await caseId(), await toMaster(JUDGE));
 
-    const result = await directJudicialReferral(
-      referralId,
-      { decision: "Rejected", changesToStandardPublication: true, directionsText: "Insufficient evidence" },
-      judge(JUDGE)
-    );
+    const result = await directJudicialReferral(referralId, { decision: "Rejected", directionsText: "Insufficient evidence" }, judge(JUDGE));
 
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.data).toMatchObject({
       state: "Decided",
       decision: "Rejected",
-      changesToStandardPublication: true,
+      changesToStandardPublication: null,
       directionsText: "Insufficient evidence",
       decidedBy: JUDGE
     });
@@ -2018,18 +2014,14 @@ describe("the judicial surface", () => {
   it("should replace the direction this judge gave and say when it changed", async () => {
     const referralId = await decidedBy(JUDGE);
 
-    const result = await reviseDirection(
-      referralId,
-      { decision: "Rejected", changesToStandardPublication: true, directionsText: "On reflection, no" },
-      judge(JUDGE)
-    );
+    const result = await reviseDirection(referralId, { decision: "Rejected", directionsText: "On reflection, no" }, judge(JUDGE));
 
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.data).toMatchObject({
       state: "Decided",
       decision: "Rejected",
-      changesToStandardPublication: true,
+      changesToStandardPublication: null,
       directionsText: "On reflection, no",
       decidedBy: JUDGE
     });

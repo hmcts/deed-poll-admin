@@ -32,13 +32,13 @@
       answers with it, and a summary-list action is a link. The one Change control is the button below, so there
       is one way back rather than three that behave differently.
     #}
-    {{ govukSummaryList({
-      rows: [
-        { key: { text: decisionLabel }, value: { text: answers.decision } },
-        { key: { text: gazetteLabel }, value: { text: yes if answers.changesToStandardPublication else no } },
-        { key: { text: directionsSummaryLabel }, value: { text: answers.directionsText if answers.directionsText else noneGiven } }
-      ]
-    }) }}
+    {# A rejection has no Gazette answer, so its row is left out rather than shown empty. #}
+    {% set rows = [{ key: { text: decisionLabel }, value: { text: answers.decision } }] %}
+    {% if answers.changesToStandardPublication === true or answers.changesToStandardPublication === false %}
+      {% set rows = (rows.push({ key: { text: gazetteLabel }, value: { text: yes if answers.changesToStandardPublication else no } }), rows) %}
+    {% endif %}
+    {% set rows = (rows.push({ key: { text: directionsSummaryLabel }, value: { text: answers.directionsText if answers.directionsText else noneGiven } }), rows) %}
+    {{ govukSummaryList({ rows: rows }) }}
 
     <form method="post" action="{{ directionHref }}" novalidate>
       <input type="hidden" name="decision" value="{{ values.decision }}">

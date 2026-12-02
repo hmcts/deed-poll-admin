@@ -309,6 +309,11 @@ single file:
   pages relabel the row "Changes to the standard publications in the Gazette" but keep "Directions"; only the Master's
   own pages say "Directions/Reasons". The case's `publishToLondonGazette` (field rules, the Gazette ready list) is a
   different fact and is untouched.
+  **A Rejected direction asks no Gazette question (Steve, 2026-12-02; api#290, deploy api first).** The radios sit in a
+  conditional reveal under **Approved**, `directionSchema` requires the answer only for Approved and ignores any posted
+  on Rejected (producing null), directions stay optional on a rejection, and the check page leaves the row out. A
+  rejection's stored answer is null, which every page reads as "Not recorded", never "No", and #434's direction notice
+  draws no warning for it. The mock restates api#290 (discards any answer, no Gazette sentence in the note).
 - **A minor's referral says what kind it is (Master Sullivan's feedback, Steve, 2026-10-27).** api#155 added eight
   `Minor*` reason members; `MINOR_DETAIL_REASONS` in `libs/deed-poll/src/referrals/referrals-view.ts` lists them,
   because api publishes no flag, and its test fails if a `Minor*` member arrives that is not in it. The raise form

@@ -293,6 +293,16 @@ describe("judicial referral template", () => {
     expect(gazetteRow(html)).toBe("Not recorded");
   });
 
+  // A rejection asks no Gazette question (api#290), so its stored answer is null. It must never read as a No.
+  it("should not read a Rejected direction's null Gazette answer as a No", async () => {
+    const html = await render(
+      detail({ state: "Decided", decision: "Rejected", changesToStandardPublication: null, decisionDate: new Date("2026-09-05T16:05:00Z") })
+    );
+
+    expect(gazetteRow(html)).not.toBe("No");
+    expect(gazetteRow(html)).toBe("Not recorded");
+  });
+
   it("should leave the direction panel out entirely while a referral is awaiting one", async () => {
     const html = await render(detail({ state: "Open" }));
 
