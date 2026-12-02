@@ -168,15 +168,23 @@ test("a caseworker raises a referral, it is sent to the judge's Master, who find
   await expect(page.getByRole("radio", { checked: true })).toHaveCount(0);
   await expectNoAccessibilityViolations(page);
 
-  // Nothing answered: two questions, two messages, both linked from the summary to the control they belong to.
+  // Nothing answered: only the decision is asked for. The Gazette question sits in Approved's closed reveal, so an
+  // error on it would be one the summary's link could not reach (api#290: only an approval takes that answer).
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByRole("alert")).toContainText("There is a problem");
   await expect(page.getByRole("link", { name: "Select whether the application is approved or rejected" })).toHaveAttribute("href", "#decision");
+  await expect(page.getByRole("link", { name: "Select whether there are any changes to the standard publications in the Gazette" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Record a direction");
+  await expectNoAccessibilityViolations(page);
+
+  // Approved with no Gazette answer: now it is asked, linked from the summary to the revealed control.
+  await page.getByRole("radio", { name: "Approved" }).check();
+  await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByRole("link", { name: "Select whether there are any changes to the standard publications in the Gazette" })).toHaveAttribute(
     "href",
     "#changesToStandardPublication"
   );
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Record a direction");
+  await expect(page.locator("#changesToStandardPublication")).toBeVisible();
   await expectNoAccessibilityViolations(page);
 
   // Changes to the standard publication with nothing to say what they are: refused beside the textarea, because
@@ -764,12 +772,21 @@ async function expectWelshKeysResolve(browser: Browser, referralId: string): Pro
 
 /**
  * Checked inline at each point of the journey rather than in a test of its own, per `.claude/rules/e2e-testing.md`.
- * **No exclusions, deliberately** — every judicial page passes without them.
+ *
+ * **One waiver, and it is govuk-frontend's rather than this page's.** The direction form's Gazette question is a
+ * conditional reveal under Approved (api#290: a rejection takes no Gazette answer), and `radios.mjs` sets
+ * `aria-expanded` on the radio that controls a reveal. ARIA 1.2 does not support `aria-expanded` on `role="radio"`,
+ * so axe reports `aria-allowed-attr` on Approved (`#decision`, the first item's id). `deed-polls.spec.ts` and
+ * `management-information.spec.ts` waive the same upstream finding. It is waived by rule *and* element, so
+ * `aria-allowed-attr` anywhere else, or any other finding on any judicial page, still fails the journey.
  */
+const UPSTREAM_RADIO_REVEAL = ["aria-allowed-attr: #decision"];
+
 async function expectNoAccessibilityViolations(page: Page): Promise<void> {
   const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  const found = results.violations.map((violation) => `${violation.id}: ${violation.nodes.map((node) => node.target).join(", ")}`);
 
-  expect(results.violations.map((violation) => `${violation.id}: ${violation.nodes.map((node) => node.target).join(", ")}`)).toEqual([]);
+  expect(found.filter((finding) => !UPSTREAM_RADIO_REVEAL.includes(finding))).toEqual([]);
 }
 
 /** What `seedCase` gives the journey: the values to assert on the page, and the case for the office's half. */
