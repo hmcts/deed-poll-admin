@@ -93,8 +93,12 @@ describe("documents/upload-content-check", () => {
       expect((await check(pdf(`/JS${delimiter}x`), PDF))?.message).toBe(UPLOAD_CONTENT_ACTIVE_PDF);
     });
 
-    it("should treat a name ending the file as a whole name", async () => {
-      expect((await check(pdf("/JS"), PDF))?.message).toBe(UPLOAD_CONTENT_ACTIVE_PDF);
+    it("should read adjacent names, including one ending the file", async () => {
+      expect((await check(encoder.encode("%PDF-1.7\n/Type/JS"), PDF))?.message).toBe(UPLOAD_CONTENT_ACTIVE_PDF);
+    });
+
+    it("should accept a PDF name containing non-ASCII bytes", async () => {
+      expect(await check(pdf("/Caf\u00e9"), PDF)).toBeUndefined();
     });
 
     it("should not decompress streams, so a name inside one is not seen", async () => {
@@ -301,7 +305,9 @@ describe("documents/upload-content-check", () => {
 
       it("should still refuse an external template whose quoted Target holds a >", async () => {
         const rels = documentRels(
-          `<Relationship Id="rId9" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/attachedTemplate" Target="a>b" TargetMode="External"/>`
+          `<Relationship Id="rId9"
+             Type = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/attachedTemplate'
+             Target = "a>b" TargetMode = 'External' />`
         );
         expect((await check(await docx({ "word/_rels/document.xml.rels": rels }), DOCX))?.message).toBe(UPLOAD_CONTENT_UNSAFE_WORD);
       });
