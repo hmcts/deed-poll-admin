@@ -14,7 +14,9 @@
  * guard on the body before the wire, because the adapter validates the response it gets back and not the body
  * it sends.
  *
- * **`changesToStandardPublication` is a required boolean with no default** — the Master's answer to "Are there any
+ * **`changesToStandardPublication` is a required boolean with no default on an approval, and not asked on a
+ * rejection** (Steve, 2026-12-02; api#290): a rejected application is not published, so any answer posted with one is
+ * ignored and the output is `null`. The rest of this note is about the approval. It is the Master's answer to "Are there any
  * changes to the standard publications in the Gazette?" (Master Sullivan's feedback, Steve, 2026-10-27), where Yes
  * means do not publish or publish only as the directions say. It is the one field worth being pedantic about: publication cannot be taken back, and the radio's "no" posts the string `"false"`, which is truthy.
  * The page converts the two literals (the `declarant` pattern in `witnesses/new.ts`) so an unanswered pair of
@@ -28,15 +30,17 @@
 import { MASTER_DECISION } from "@hmcts/deed-poll-api-client";
 import { z } from "zod";
 
+const REJECTED = "Rejected";
+
 /** api's `JudicialDirectionRequest.directionsText` maxLength. */
 export const MAX_DIRECTIONS_TEXT = 4000;
 
 export const directionSchema = z
   .object({
     decision: z.enum(MASTER_DECISION, { error: "Select whether the application is approved or rejected" }),
-    // Not `.optional()`: an unanswered radio pair must fail rather than default, and the message is the one the
-    // Master sees beside the control.
-    changesToStandardPublication: z.boolean({ error: "Select whether there are any changes to the standard publications in the Gazette" }),
+    // Read as `unknown` and judged in `superRefine`, because whether it is needed depends on the decision: a
+    // rejection is not published, so its answer is neither asked for nor validated (api#290).
+    changesToStandardPublication: z.unknown().optional(),
     // Blank becomes `undefined` rather than `""`, trimmed before it is measured — the same treatment
     // `../referrals/schemas.ts` gives its optional free text, so whitespace is the absence of a comment.
     directionsText: z
@@ -46,15 +50,22 @@ export const directionSchema = z
       .optional()
       .transform((value) => (value === undefined || value === "" ? undefined : value))
   })
-  .superRefine((direction, context) => {
-    if (direction.changesToStandardPublication && direction.directionsText === undefined) {
-      context.addIssue({
-        code: "custom",
-        path: ["directionsText"],
-        message: "Enter the directions or reasons, saying what changes about the Gazette publication"
-      });
-    }
-  });
+  // Run even when the decision is missing, so a form with nothing answered says the Gazette question is missing
+  // too, as api does.
+  .refine((direction) => direction.decision === REJECTED || typeof direction.changesToStandardPublication === "boolean", {
+    path: ["changesToStandardPublication"],
+    error: "Select whether there are any changes to the standard publications in the Gazette",
+    when: () => true
+  })
+  .refine((direction) => !(direction.decision !== REJECTED && direction.changesToStandardPublication === true && direction.directionsText === undefined), {
+    path: ["directionsText"],
+    error: "Enter the directions or reasons, saying what changes about the Gazette publication"
+  })
+  // Any answer posted with a rejection is dropped, so the value that reaches api is always null there.
+  .transform((direction) => ({
+    ...direction,
+    changesToStandardPublication: direction.decision === REJECTED ? null : (direction.changesToStandardPublication as boolean)
+  }));
 
 /**
  * What a validated direction form holds — the three fields api's body takes and nothing else.

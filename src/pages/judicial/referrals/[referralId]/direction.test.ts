@@ -284,10 +284,11 @@ describe("recording a judicial direction", () => {
       await POST(request(posted({ decision: "Rejected", changesToStandardPublication: "true" })), res);
 
       expect(res.render.mock.calls[0][0]).toBe("judicial/referrals/direction-check");
+      // A rejection asks no Gazette question, so the stale answer posted with it is dropped.
       expect(res.render.mock.calls[0][1].answers).toEqual({
         decision: "Rejected",
         directionsText: "Grant the application.",
-        changesToStandardPublication: true
+        changesToStandardPublication: null
       });
     });
 
@@ -667,7 +668,7 @@ describe("recording a judicial direction", () => {
       expect(changeDirection).toHaveBeenCalledTimes(1);
       expect(changeDirection).toHaveBeenCalledWith(
         "ref-1",
-        { decision: "Rejected", directionsText: "Grant the application.", changesToStandardPublication: false },
+        { decision: "Rejected", directionsText: "Grant the application.", changesToStandardPublication: null },
         CALLER
       );
       expect(recordDirection).not.toHaveBeenCalled();

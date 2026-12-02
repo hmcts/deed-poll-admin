@@ -40,9 +40,42 @@ describe("judicial/schemas", () => {
     });
 
     it("should accept all three fields, trimming the directions text", async () => {
-      const result = directionSchema.safeParse({ decision: "Rejected", changesToStandardPublication: false, directionsText: "  Not satisfied  " });
+      const result = directionSchema.safeParse({ decision: "Rejected", directionsText: "  Not satisfied  " });
 
-      expect(result.data).toEqual({ decision: "Rejected", changesToStandardPublication: false, directionsText: "Not satisfied" });
+      expect(result.data).toEqual({ decision: "Rejected", changesToStandardPublication: null, directionsText: "Not satisfied" });
+    });
+
+    it("should accept a rejection with no Gazette answer and no directions, storing null", async () => {
+      const result = directionSchema.safeParse({ decision: "Rejected" });
+
+      expect(result.success).toBe(true);
+      expect(result.data).toEqual({ decision: "Rejected", changesToStandardPublication: null });
+    });
+
+    it("should ignore any Gazette answer posted with a rejection, and not apply the directions rule", async () => {
+      for (const answer of [true, false, "true", "junk"]) {
+        const result = directionSchema.safeParse({ decision: "Rejected", changesToStandardPublication: answer });
+
+        expect(result.data, String(answer)).toEqual({ decision: "Rejected", changesToStandardPublication: null });
+      }
+    });
+
+    it("should not apply the directions rule to a rejection carrying a stale Yes", async () => {
+      const result = directionSchema.safeParse({ decision: "Rejected", changesToStandardPublication: true });
+
+      expect(result.data).toEqual({ decision: "Rejected", changesToStandardPublication: null });
+    });
+
+    it("should still bound a rejection's directions", async () => {
+      const result = directionSchema.safeParse({ decision: "Rejected", directionsText: "x".repeat(MAX_DIRECTIONS_TEXT + 1) });
+
+      expect(result.success).toBe(false);
+    });
+
+    it("should report a missing Gazette answer as well as a missing decision, as api does", async () => {
+      const result = directionSchema.safeParse({});
+
+      expect(result.error?.issues.map((issue) => issue.path.join("."))).toEqual(["decision", "changesToStandardPublication"]);
     });
 
     it("should reject a missing decision, addressed to the radios that were not answered", async () => {

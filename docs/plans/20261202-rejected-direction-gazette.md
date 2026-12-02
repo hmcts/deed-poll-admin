@@ -110,16 +110,16 @@ containers started.
 
 ### Task 2: Schema, form and check page
 
-- [ ] `directionSchema`, as above, with tests:
+- [x] `directionSchema`, as above, with tests:
   - Rejected with no answer;
   - Rejected with an answer, which is ignored;
   - Rejected with no directions;
   - Approved with no answer, which is refused;
   - Approved with Yes and no directions, which is refused;
   - a missing decision.
-- [ ] The conditional reveal under Approved, the check page without the row on Rejected, change-a-direction prefill,
+- [x] The conditional reveal under Approved, the check page without the row on Rejected, change-a-direction prefill,
   and a refused-save redraw.
-- [ ] Template tests: the radios sit inside Approved's conditional, axe passes, and the error summary reaches a
+- [x] Template tests: the radios sit inside Approved's conditional, axe passes, and the error summary reaches a
   revealed field.
 
 ### Task 3: Reading back, E2E and documentation

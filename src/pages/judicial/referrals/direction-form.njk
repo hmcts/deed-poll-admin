@@ -34,22 +34,39 @@
 
     <form method="post" action="{{ directionHref }}" novalidate>
 
+      {#
+        The Gazette question is a conditional reveal under Approved: a rejected application is not published, so it
+        is neither asked nor validated there (api#290). Without JavaScript GOV.UK shows it anyway and the server
+        ignores any answer given with a rejection.
+      #}
+      {% set gazetteHtml %}
+        {{ govukRadios({
+          idPrefix: "changesToStandardPublication",
+          name: "changesToStandardPublication",
+          fieldset: { legend: { text: gazetteLegend, classes: "govuk-fieldset__legend--s" } },
+          hint: { text: gazetteHint },
+          items: gazetteItems,
+          errorMessage: { text: errors.changesToStandardPublication } if errors.changesToStandardPublication
+        }) }}
+      {% endset %}
+
+      {% set decisionRadios = [] %}
+      {% for item in decisionItems %}
+        {% set decisionRadios = (decisionRadios.push({
+          value: item.value,
+          text: item.text,
+          checked: item.checked,
+          conditional: { html: gazetteHtml } if item.value == "Approved"
+        }), decisionRadios) %}
+      {% endfor %}
+
       {{ govukRadios({
         idPrefix: "decision",
         name: "decision",
         fieldset: { legend: { text: decisionLegend, classes: "govuk-fieldset__legend--m" } },
         hint: { text: decisionHint },
-        items: decisionItems,
+        items: decisionRadios,
         errorMessage: { text: errors.decision } if errors.decision
-      }) }}
-
-      {{ govukRadios({
-        idPrefix: "changesToStandardPublication",
-        name: "changesToStandardPublication",
-        fieldset: { legend: { text: gazetteLegend, classes: "govuk-fieldset__legend--m" } },
-        hint: { text: gazetteHint },
-        items: gazetteItems,
-        errorMessage: { text: errors.changesToStandardPublication } if errors.changesToStandardPublication
       }) }}
 
       {{ govukCharacterCount({
