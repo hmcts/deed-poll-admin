@@ -1,6 +1,7 @@
 import { AxeBuilder } from "@axe-core/playwright";
 import { type APIRequestContext, expect, type Page, test } from "@playwright/test";
-import { signInAsAdmin, signInAsCaseworker, signInAsDeliveryManager, signInAsJudge, signInAsTeamLeader } from "./idam-session.js";
+import { CASEWORKER_EMAIL, signInAsAdmin, signInAsCaseworker, signInAsDeliveryManager, signInAsJudge, signInAsTeamLeader } from "./idam-session.js";
+import { bearer, newMaster, sendToMaster } from "./masters.js";
 
 const MOCK = "http://localhost:3216";
 const READY = "/deed-polls/gazette";
@@ -71,19 +72,21 @@ test("Delivery Manager follows the empty and populated Gazette worklist, applica
 });
 
 for (const [role, signIn] of [
-  ["Team leader", signInAsTeamLeader],
   ["legacy admin", signInAsAdmin],
   ["ordinary caseworker", signInAsCaseworker],
   ["judge", signInAsJudge]
 ] as const) {
   test(`${role} sees no Gazette count or settings links and is refused all Gazette and settings pages`, async ({ page }) => {
     await signIn(page);
-    await page.goto("/deed-polls?filter=readyForPublication");
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Deed poll cases");
-    await expect(page.getByText("All applications", { exact: true })).toHaveAttribute("aria-current", "page");
-    await expect(page.getByRole("link", { name: "View Gazette applications" })).toHaveCount(0);
-    await expect(page.getByText(/Applications ready for the Gazette:/)).toHaveCount(0);
-    await expect(page.getByRole("link", { name: "Service settings" })).toHaveCount(0);
+    // A judge holds no staff access, so the case list is itself refused; the links below are only drawn on it.
+    if (role !== "judge") {
+      await page.goto("/deed-polls?filter=readyForPublication");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Deed poll cases");
+      await expect(page.getByText("All applications", { exact: true })).toHaveAttribute("aria-current", "page");
+      await expect(page.getByRole("link", { name: "View Gazette applications" })).toHaveCount(0);
+      await expect(page.getByText(/Applications ready for the Gazette:/)).toHaveCount(0);
+      await expect(page.getByRole("link", { name: "Service settings" })).toHaveCount(0);
+    }
     for (const path of [
       SETTINGS,
       `${SETTINGS}/gazette-recipient`,
@@ -344,3 +347,64 @@ test("Delivery Manager completes mandatory reviews and confirms Gazette requests
     }
   }
 });
+
+// Last in the file: sending a referral moves the mock's clock into a window, which no earlier journey depends on.
+test("Team leader sees the Master directed changes tag on the ready list and the selection list, and only on the directed case", async ({ page, request }) => {
+  // The Master this adds would break service-settings.spec.ts, which runs next and expects none, so the mock is reset after.
+  test.slow();
+  try {
+    await directedTagJourney(page, request);
+  } finally {
+    await request.post(`${MOCK}/__mock/reset`);
+  }
+});
+
+async function directedTagJourney(page: Page, request: APIRequestContext): Promise<void> {
+  const suffix = Date.now().toString(36);
+  const directedReference = `FLAG-DIRECTED-${suffix}`;
+  const plainReference = `FLAG-PLAIN-${suffix}`;
+  const caseIds: Record<string, string> = {};
+  for (const reference of [directedReference, plainReference]) {
+    const created = await request.post(`${MOCK}/__mock/cases`, {
+      data: {
+        type: "Adult",
+        state: "Enroled",
+        publishToLondonGazette: true,
+        dateNoticeSentToLondonGazette: null,
+        // Oldest first, so both rows sit on the first page whatever else the run has seeded.
+        dateEnroled: "2019-01-01T00:00:00",
+        displayReference: reference,
+        newForename: "Flag",
+        newSurname: "Journey"
+      }
+    });
+    expect(created.status(), await created.text()).toBe(201);
+    caseIds[reference] = (await created.json()).id;
+  }
+  const master = await newMaster(request, "flag", MOCK);
+  const raised = await request.post(`${MOCK}/caseworker/cases/${caseIds[directedReference]}/referrals`, {
+    headers: bearer({ sub: CASEWORKER_EMAIL }),
+    data: { reasons: ["Minor", "MinorCourtOrder"], urgency: "Normal" }
+  });
+  expect(raised.status(), await raised.text()).toBe(201);
+  const referralId: string = (await raised.json()).id;
+  await sendToMaster(request, referralId, master.id, MOCK);
+  const directed = await request.post(`${MOCK}/judicial/referrals/${referralId}/direction`, {
+    headers: bearer({ sub: master.judge }),
+    data: { decision: "Approved", changesToStandardPublication: true, directionsText: "Publish the last name only." }
+  });
+  expect(directed.status(), await directed.text()).toBe(200);
+
+  await signInAsTeamLeader(page);
+  await page.goto(READY);
+  const directedRow = page.locator("tbody tr").filter({ hasText: directedReference });
+  await expect(directedRow.getByText("Master directed changes", { exact: true })).toBeVisible();
+  await expect(page.locator("tbody tr").filter({ hasText: plainReference }).getByText("Master directed changes")).toHaveCount(0);
+  await accessible(page);
+
+  await page.goto(`${READY}/batch`);
+  const selectionRow = page.locator("tbody tr").filter({ hasText: directedReference });
+  await expect(selectionRow.getByText("Master directed changes", { exact: true })).toBeVisible();
+  await expect(page.locator("tbody tr").filter({ hasText: plainReference }).getByText("Master directed changes")).toHaveCount(0);
+  await accessible(page);
+}

@@ -1104,6 +1104,12 @@ both show the direction (plan `docs/plans/20261201-referral-direction-warning.md
   Referrals tab, and never to silence, since silence reads as "no direction". It never fails the page.
   `deed-polls/direction-notice.njk` draws it. On the batch review its links open in a new tab, because leaving that
   page would lose the visit.
+- **The two Gazette lists show a tag from api's read model, with no per-row read** (plan
+  `docs/plans/20261202-gazette-direction-flag.md`; api#291, **deploy api first**). `publicationChangesDirected` on
+  `CaseSummaryResponse` is true exactly when the latest directed live referral asked for changes, `buildDirectionNotice`'s
+  rule restated by api. `CaseListRow` carries it as given, and the ready list and the batch selection list draw an orange
+  "Master directed changes" tag beside the reference. It informs and gates nothing, and the mock computes it from its own
+  referrals. The review keeps the full warning above.
 - **No extra calls anywhere else.** The edit handler reads referrals for the `enrolment` slug only. The batch page reads
   them only when it draws one case's review (the review, a refused save, a "changed" redraw). The selection list, its
   pages and the confirmation read none. **Do not add a read per row of the selection list**: an indicator there needs

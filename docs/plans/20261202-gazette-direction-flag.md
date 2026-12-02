@@ -2,7 +2,7 @@
 
 ## Overview
 
-Status: not started.
+Status: complete.
 
 This is the admin half of deed-poll-api#291. #434 shows a Master's direction, with a GOV.UK warning text, on the Gazette
 batch **review** for one case. The batch **selection list** and the Gazette **ready list** show nothing, because a
@@ -112,10 +112,10 @@ as the signal and stops the run.
 
 ### Task 3: E2E and documentation
 
-- [ ] Extend the Gazette journey as above, and run `yarn test:gazette`.
-- [ ] Update `CLAUDE.md` "Direction notice": the lists now show the flag from api's read model, and there is still no
+- [x] Extend the Gazette journey as above, and run `yarn test:gazette`. (Also repaired two stale cases in the same spec: Team leader now holds Gazette access, and a judge's case list is refused.)
+- [x] Update `CLAUDE.md` "Direction notice": the lists now show the flag from api's read model, and there is still no
   per-row read.
-- [ ] Write a PR body stating the deploy order (api#291 first).
+- [x] Write a PR body stating the deploy order (api#291 first): api#291 must be serving on every replica before this app; the tag reads api's `publicationChangesDirected`, nothing gates on it, no new reads.
 
 ## Success criteria
 
