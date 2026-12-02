@@ -102,13 +102,13 @@ as the signal and stops the run.
 
 ### Task 2: Both lists
 
-- [ ] Carry the flag on `CaseListRow`, and show the tag on the ready list and the batch selection list.
-- [ ] Template tests:
+- [x] Carry the flag on `CaseListRow`, and show the tag on the ready list and the batch selection list.
+- [x] Template tests:
   - the tag shows only when the flag is true;
   - it is not colour alone;
   - axe passes;
   - no extra api calls are made.
-- [ ] Add content, then `yarn welsh:extract`.
+- [x] Add content, then `yarn welsh:extract`.
 
 ### Task 3: E2E and documentation
 

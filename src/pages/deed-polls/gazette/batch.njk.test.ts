@@ -14,6 +14,8 @@ import {
   sendGazetteSelection,
   UnauthorizedError
 } from "@hmcts/deed-poll";
+import axe from "axe-core";
+import { JSDOM } from "jsdom";
 import nunjucks from "nunjucks";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { pageRequest, pageResponse } from "../../../express-doubles.js";
@@ -642,5 +644,49 @@ describe("the Master's direction on the review (plan docs/plans/20261201-referra
     expect(complete.model?.phase).toBe("select");
     expect(complete.markup).not.toMatch(/type="checkbox"[^>]*disabled/s);
     expect(complete.markup).not.toContain("data-direction-notice");
+  });
+});
+
+describe("the selection list's Master-directed tag", () => {
+  it("should tag only the rows api flags, beside the reference and in words, with no referrals read", async () => {
+    vi.mocked(findGazetteReadyCases).mockResolvedValue({
+      cases: [
+        { ...RECORD, publicationChangesDirected: true },
+        { ...RECORD, id: "case-2", displayReference: "SECOND", publicationChangesDirected: false }
+      ],
+      page: 1,
+      size: 25,
+      total: 2,
+      totalPages: 1
+    } as never);
+
+    const list = await render();
+
+    const rows = list.markup.split("<tr").filter((row) => row.includes("<td"));
+    expect(rows[0]).toMatch(/FROZEN-001\s*<strong class="govuk-tag govuk-tag--orange">\s*Master directed changes\s*<\/strong>/);
+    expect(rows[1]).not.toContain("Master directed changes");
+    expect(findReferrals).not.toHaveBeenCalled();
+    expect(findDeedPoll).not.toHaveBeenCalled();
+  });
+
+  it("should draw no tag when the flag is absent and have no axe violations when it is drawn", { timeout: 30_000 }, async () => {
+    expect((await render()).markup).not.toContain("Master directed changes");
+    vi.mocked(findGazetteReadyCases).mockResolvedValue({
+      cases: [{ ...RECORD, publicationChangesDirected: true }],
+      page: 1,
+      size: 25,
+      total: 1,
+      totalPages: 1
+    } as never);
+
+    const { markup } = await render();
+
+    const dom = new JSDOM(markup, { runScripts: "outside-only" });
+    dom.window.eval(axe.source);
+    const main = dom.window.document.getElementById("main-content");
+    if (!main) throw new Error("no main-content");
+    const results = await (dom.window as unknown as { axe: typeof axe }).axe.run(main, { rules: { "color-contrast": { enabled: false } } });
+    dom.window.close();
+    expect(results.violations.map((each) => each.id)).toEqual([]);
   });
 });
