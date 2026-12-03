@@ -6,7 +6,7 @@ one of them rather than licence to invent.
 
 | | |
 |---|---|
-| **api source** | `19726310cb677401ceb14bb5854157b3567c1e69`, the head of **API PR #291** (`publicationChangesDirected` on the case responses). **Unmerged**: regenerate from its merge commit once it merges and record whether it is byte-identical. Deploy api#291 before this admin change. |
+| **api source** | `19726310cb677401ceb14bb5854157b3567c1e69`, the head of **API PR #291** (`publicationChangesDirected` on the case responses), merged 2026-12-02 as `301e57f10348bca72441e0d9fabf62de7ae6371e`. `git diff 1972631 301e57f -- src/main` is empty, so the merge commit publishes this same spec. Deploy api#291 before this admin change. |
 | **Taken on** | 2026-12-02 |
 | **How** | `OPENAPI_OUTPUT_PATH=/tmp/aspen-spec/openapi-1972631.json ./gradlew integration --tests '*OpenAPIPublisherTest' -I <workspace>/.context/scripts/no-checkstyle.gradle --rerun` in a throwaway detached api worktree at that commit. Raw SHA-256 `3ad32d5a86cfb4bab4e5860ee84d826676cbdcb8029a0547d78cf7fcf04b3ce0`. 2-space JSON, then Biome; parsed equal to the raw artefact. |
 | **Delta** | Measured by parsed comparison against the previous copy (`dffe474`): **three schemas changed, nothing added or removed** (no path or schema). `CaseDetailResponse`, `CaseSummaryResponse` and `SavedCaseResponse` each gain `publicationChangesDirected` (`boolean`, not in `required`): true when the case's latest directed live referral (Decided or Closed) asked for changes to the standard Gazette publication. It reflects the referral, not `publishToLondonGazette`, and gates nothing. |
