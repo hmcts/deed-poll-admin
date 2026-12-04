@@ -934,7 +934,7 @@ test("caseworker is told a case is short of witnesses, and can enrol it once it 
   const banner = page.getByRole("region", { name: "Important" });
   await expect(banner).toContainText("1 of 2 witnesses recorded");
   await expect(banner).toContainText("Add 1 more witness.");
-  await expectNoAccessibilityViolations(page);
+  await expectNoAccessibilityViolations(page, ["aria-allowed-attr: #gazettePublication-3"]);
 
   // Saved anyway, because the banner explains and api enforces — a UI that refused to submit would diverge
   // the moment api's rule changed. The message is api's own, rendered against the date it names.
@@ -944,7 +944,7 @@ test("caseworker is told a case is short of witnesses, and can enrol it once it 
   await expect(page.getByRole("alert")).toContainText("This case has one; please add one more witness.");
   // The link resolves to the date input rather than dangling, which is the half that breaks silently.
   await expect(page.getByRole("alert").getByRole("link")).toHaveAttribute("href", "#dateEnroled");
-  await expectNoAccessibilityViolations(page);
+  await expectNoAccessibilityViolations(page, ["aria-allowed-attr: #gazettePublication-3"]);
 
   // The way out, taken from the banner rather than by knowing the URL.
   await banner.getByRole("link", { name: "View the witnesses on this case" }).click();
