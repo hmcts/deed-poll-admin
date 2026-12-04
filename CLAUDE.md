@@ -66,7 +66,7 @@ The Welsh extractor already includes this area recursively through `deed-polls`.
 
 The request list/detail pages at `/deed-polls/gazette/requests` consume the API ledger and
 full frozen membership, linked from history by public batch ID. Every outcome has explicit
-copy; status failures offer refresh and never a resend control. Legacy unknown facts stay
+copy; status failures on Preparing, Sending, NotSent and Uncertain offer refresh and never a resend control. A Sent batch whose spreadsheets are still kept (`filesAvailableUntil`) links to `/deed-polls/gazette/requests/{batchId}/resend`, a confirmation with its own signed journey: the `Idempotency-Key` is minted when it renders, the recipient and revision come from api's `resend-recipient` read (not the Delivery Manager-only settings read), and a lost answer is an unknown outcome that offers only "Check this resend", replaying the same key and body. Legacy unknown facts stay
 unknown. `/deed-polls/gazette/batch` implements the mandatory five-check review,
 selection, preview-backed confirmation and submission. Signed session-bound hidden
 state keeps visits independent. All selected reviews are checked before/after preview
@@ -93,7 +93,7 @@ pre-send phase that alone outlasts 30 s still ends on the gateway's page, having
 a 5 s floor nothing is sent: the confirm step or the recovery page re-renders with the same journey and key, saying
 nothing was sent or checked (`docs/plans/completed/20261021-r03b-gazette-send-deadline.md`).
 
-`yarn test:gazette` runs twelve browser journeys, the settings page's three and the publication choice's one included, against a fresh mock on 3216 and this app on 3316,
+`yarn test:gazette` runs thirteen browser journeys, the settings page's three, the publication choice's one and the resend's one included, against a fresh mock on 3216 and this app on 3316,
 using Redis on 6316/database 1 and local IDAM on 5556. It is separate from `yarn test:e2e` because its
 empty-state check must never reset a shared developer mock. See README for prerequisites.
 The standalone mock resolves missing token roles from local IDAM userinfo (override with

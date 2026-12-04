@@ -1,8 +1,16 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { ForbiddenError, findGazetteMembers, findGazetteRequests, findGazetteStatus, NotFoundError, UnauthorizedError } from "@hmcts/deed-poll";
+import {
+  ForbiddenError,
+  findGazetteMembers,
+  findGazetteRequests,
+  findGazetteResends,
+  findGazetteStatus,
+  NotFoundError,
+  UnauthorizedError
+} from "@hmcts/deed-poll";
 import nunjucks from "nunjucks";
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { pageRequest, pageResponse, withoutSignOutForm } from "../../../../express-doubles.js";
 import { addPathFilters } from "../../../../path-filters.js";
 import { GET as detail } from "./[batchId].js";
@@ -12,7 +20,8 @@ vi.mock("@hmcts/deed-poll", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@hmcts/deed-poll")>()),
   findGazetteRequests: vi.fn(),
   findGazetteStatus: vi.fn(),
-  findGazetteMembers: vi.fn()
+  findGazetteMembers: vi.fn(),
+  findGazetteResends: vi.fn()
 }));
 
 const STARTER_VIEWS = path.join(fileURLToPath(import.meta.url), "../../../../../../libs/express-govuk-starter/src");
@@ -46,6 +55,7 @@ beforeEach(() => {
   vi.mocked(findGazetteRequests).mockResolvedValue({ requests: [STATUS], page: 1, size: 25, total: 26, totalPages: 2 });
   vi.mocked(findGazetteStatus).mockResolvedValue(STATUS);
   vi.mocked(findGazetteMembers).mockResolvedValue(MEMBERS);
+  vi.mocked(findGazetteResends).mockResolvedValue({ resends: [] });
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 async function render(handler: typeof list, query: Record<string, unknown> = {}, locale = "en") {
@@ -152,4 +162,67 @@ it.each(["", ".", ".."])("should 404 request %j without asking api for its statu
   await expect(detail(pageRequest({ params: { batchId }, accessToken: "admin-token", teamLeader: true }), pageResponse())).rejects.toThrow(NotFoundError);
   expect(findGazetteStatus).not.toHaveBeenCalled();
   expect(findGazetteMembers).not.toHaveBeenCalled();
+});
+
+describe("resend offer and history", () => {
+  const FUTURE = new Date(Date.now() + 5 * 24 * 60 * 60 * 1000);
+  const RESEND = {
+    resendId: "00000000-0000-4000-8000-0000000000aa",
+    state: "Sent" as const,
+    submittedAt: new Date("2026-10-02T10:00:00Z"),
+    submittedBy: "Team Leader",
+    recipientEmail: "new@example.com"
+  };
+
+  it("should offer the resend and say when the spreadsheets are kept until for a Sent batch", async () => {
+    vi.mocked(findGazetteStatus).mockResolvedValue({ ...STATUS, filesAvailableUntil: FUTURE, resendCount: 0 });
+    const { markup } = await render(detail);
+    expect(markup).toContain("The spreadsheets are kept until");
+    expect(markup).toContain(`href="/deed-polls/gazette/requests/${ID}/resend">Resend this email`);
+    expect(markup).not.toMatch(/<form/);
+    expect(findGazetteResends).not.toHaveBeenCalled();
+  });
+
+  it("should say the files are gone and offer no link when they are no longer kept", async () => {
+    vi.mocked(findGazetteStatus).mockResolvedValue({ ...STATUS, filesAvailableUntil: new Date("2026-10-02T00:00:00Z") });
+    const { markup } = await render(detail);
+    expect(markup).toContain("The spreadsheets are no longer kept, so this email cannot be resent here.");
+    expect(markup).not.toContain("Resend this email");
+  });
+
+  it.each(["Preparing", "Sending", "NotSent", "Uncertain"] as const)("should offer nothing and read no history for %s", async (state) => {
+    vi.mocked(findGazetteStatus).mockResolvedValue({ ...STATUS, state, filesAvailableUntil: FUTURE, resendCount: 2 });
+    const { markup } = await render(detail);
+    expect(markup).not.toMatch(/Resend this email|spreadsheets are|Resends/);
+    expect(findGazetteResends).not.toHaveBeenCalled();
+  });
+
+  it("should list resends newest first with date, sender, recipient and status", async () => {
+    vi.mocked(findGazetteStatus).mockResolvedValue({ ...STATUS, filesAvailableUntil: FUTURE, resendCount: 2 });
+    vi.mocked(findGazetteResends).mockResolvedValue({
+      resends: [
+        { ...RESEND, recipientEmail: "older@example.com", submittedAt: new Date("2026-10-02T10:00:00Z") },
+        { ...RESEND, recipientEmail: "newer@example.com", submittedAt: new Date("2026-10-03T10:00:00Z"), state: "NotSent" }
+      ]
+    });
+    const { markup } = await render(detail);
+    expect(markup.indexOf("newer@example.com")).toBeGreaterThan(-1);
+    expect(markup.indexOf("newer@example.com")).toBeLessThan(markup.indexOf("older@example.com"));
+    expect(markup).toContain("Team Leader");
+    expect(markup).toContain("Not sent");
+  });
+
+  it("should say the history could not be loaded rather than showing none, and keep the offer", async () => {
+    vi.mocked(findGazetteStatus).mockResolvedValue({ ...STATUS, filesAvailableUntil: FUTURE, resendCount: 1 });
+    vi.mocked(findGazetteResends).mockRejectedValue(new Error("private diagnostic"));
+    const { markup } = await render(detail);
+    expect(markup).toContain("The resend history could not be loaded");
+    expect(markup).toContain("Resend this email");
+    expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain("private diagnostic");
+  });
+
+  it("should render the offer in Welsh", async () => {
+    vi.mocked(findGazetteStatus).mockResolvedValue({ ...STATUS, filesAvailableUntil: FUTURE });
+    expect((await render(detail, {}, "cy")).markup).toContain("Ailanfon’r e-bost hwn");
+  });
 });

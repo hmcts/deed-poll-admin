@@ -188,7 +188,7 @@ not used as a default recipient. Saving settings sends no email. Deploy the API 
 and migrations (through API PR #93) before this admin version. The request list and
 detail pages show all five outcomes and paged frozen membership, including older batches
 above 100 references. Missing legacy facts stay unknown; failed reads are visibly unavailable.
-No status page offers a resend control. **Review and select applications** opens the
+A Sent batch whose spreadsheets are still kept links to a resend confirmation that shows the saved recipient and sends the email again, with the request page listing each resend; unknown outcomes offer only "Check this resend". Deploy api #292 and #295 first. **Review and select applications** opens the
 mandatory five-item checklist: complete it for each application, select the reviewed
 cases, check the API-confirmed recipient and adult/minor groups, then explicitly send.
 Reviewing one application shows the latest Master's direction above the checklist (or a migrated

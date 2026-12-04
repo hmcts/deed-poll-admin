@@ -698,6 +698,7 @@ export function createMockApi(options: MockApiOptions = {}): MockApi {
       }
       if (pathname === "/caseworker/gazette-notices" && result.status < 300 && result.body && typeof result.body === "object" && "batchId" in result.body)
         res.setHeader("Location", `/caseworker/gazette-notices/${result.body.batchId}`);
+      if (result.retryAfter !== undefined) res.setHeader("Retry-After", String(result.retryAfter));
       return send(res, result.status, result.body);
     }
 
