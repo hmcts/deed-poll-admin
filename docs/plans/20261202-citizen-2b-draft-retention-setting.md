@@ -62,9 +62,15 @@ Never a bare `yarn test` (see `CLAUDE.md`).
 ## Implementation Steps
 
 ### Task 1: Wire, mock and service
-- [ ] `draftRetentionDays` in `PROCESS_SETTINGS_LIMITS` (1, 90), the response schema (optional) and the update schema
-  (optional) in `libs/deed-poll-api-client/src/api/wire.ts`, with the contract pin updated.
-- [ ] The mock (`libs/deed-poll-api-client/src/mock/process-settings.ts`) holds it, default 30.
+`openapi.json` already carries `draftRetentionDays` (api#293), and #446's spec refresh left it **read and ignored**: the update schema in
+`libs/deed-poll-api-client/src/api/wire.ts` has it as optional 1 to 90 (~L1090) and the response schema as `z.number().int().nullish()`
+(~L1128). Do not refresh the spec. What is missing is `PROCESS_SETTINGS_LIMITS` entries, the adapter and mock behaviour, and the domain.
+- [ ] Add `minDraftRetentionDays: 1` and `maxDraftRetentionDays: 90` to `PROCESS_SETTINGS_LIMITS` and use them in the update schema; keep the
+  response schema nullish (absent on an older api), and pin both bounds to `openapi.json` in `contract.test.ts` beside the deletion grace period's.
+- [ ] The mock (`libs/deed-poll-api-client/src/mock/process-settings.ts`) holds it, default 30, returns it on the GET, and accepts and validates
+  it (1 to 90) on the PUT when sent, leaving it alone when absent, as `deletionGraceDays` is. Find the exact lines by reading how
+  `deletionGraceDays` is handled there.
+- [ ] The domain: `libs/deed-poll/src/settings/service.ts` (`findProcessSettings`, `saveProcessSettings`) carries it through, absent staying absent.
 - [ ] Tests beside each.
 
 ### Task 2: The Drafts section
@@ -77,7 +83,10 @@ Never a bare `yarn test` (see `CLAUDE.md`).
 ### Task 3: e2e and docs
 - [ ] Extend `e2e-tests/tests/service-settings.spec.ts` to change the setting and see it saved. Run it by hand with
   `--workers=1` on a private-port config, as `CLAUDE.md` describes; it is not a validation command.
-- [ ] `docs/` and `CLAUDE.md` where the settings page's sections are listed.
+- [ ] `docs/` and `CLAUDE.md` where the settings page's sections are listed. CLAUDE.md's "Gazette publication choice" section says `draftRetentionDays`
+  is "optional on the settings requests and the settings save never sends it": reword it, since the Drafts section now sends it (and the referral-process
+  form still never does). Say the Drafts section posts at the **process** section's revision, as the deletion section does, and carries the stored
+  processing window back as a hidden control for api's PUT.
 
 ## Success criteria
 
