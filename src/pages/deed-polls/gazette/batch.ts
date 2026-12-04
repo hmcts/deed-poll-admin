@@ -341,7 +341,8 @@ async function render(req: Request, res: Response, journey: GazetteJourney | nul
       ? await loadDirectionNotice(record.id, Promise.resolve(record), callerFromRequest(req), res.locals.locale as string | undefined)
       : null;
   // From the detail the review already holds, so no read is added. api's own list, never a rule restated here.
-  const withheldDetails = phase === "review" && record ? buildGazetteWithheld(record.gazetteWithheld) : null;
+  // A case now set to Do not publish has nothing on the sheet, so claiming "everything" would be false.
+  const withheldDetails = phase === "review" && record && record.gazettePublication !== "DoNotPublish" ? buildGazetteWithheld(record.gazetteWithheld) : null;
   const { errorId, heading, status } = pagePresentation(phase, content, error);
   res.status(status).render("deed-polls/gazette/batch", {
     en,

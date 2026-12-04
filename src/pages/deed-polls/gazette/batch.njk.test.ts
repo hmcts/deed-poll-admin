@@ -735,6 +735,15 @@ describe("the review's Gazette sheet panel", () => {
     expect(markup).toContain("Everything on the sheet will be published for this case.");
   });
 
+  it("should draw no sheet panel when the case is now set to Do not publish", async () => {
+    vi.mocked(findDeedPoll).mockResolvedValue({ ...RECORD, gazettePublication: "DoNotPublish", gazetteWithheld: [] } as never);
+
+    const { markup } = await review();
+
+    expect(markup).not.toContain("data-gazette-sheet");
+    expect(markup).not.toContain("Everything on the sheet");
+  });
+
   it("should list what api withholds by label, for a transgender minor with no Customise", async () => {
     vi.mocked(findDeedPoll).mockResolvedValue({
       ...RECORD,
