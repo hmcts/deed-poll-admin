@@ -129,9 +129,9 @@ Decision 3 and 4's "the recipient currently saved" and "redraw from a fresh read
   and tests beside each, including that a Team leader gets it and a caseworker is refused.
 
 ### Task 3: The confirmation and the outcomes
-- [ ] Decisions 3 to 5: `requests/[batchId]/resend.ts` and its template, the sealed journey, every outcome in decision 4,
+- [x] Decisions 3 to 5: `requests/[batchId]/resend.ts` and its template, the sealed journey, every outcome in decision 4,
   and the unknown-outcome page. `src/app.test.ts` proves the new page sits under the Gazette gate.
-- [ ] Tests: the key is minted at render and reused on a resubmit; each refusal; the unknown outcome never re-keys; a caseworker
+- [x] Tests: the key is minted at render and reused on a resubmit; each refusal; the unknown outcome never re-keys; a caseworker
   (without `ACCESS_GAZETTE`) is refused before anything is read.
 
 ### Task 4: Journeys and documentation

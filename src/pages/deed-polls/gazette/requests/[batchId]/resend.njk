@@ -1,0 +1,34 @@
+{% extends "layouts/app-full-width.njk" %}
+{% from "govuk/components/button/macro.njk" import govukButton %}
+{% from "govuk/components/checkboxes/macro.njk" import govukCheckboxes %}
+{% from "govuk/components/summary-list/macro.njk" import govukSummaryList %}
+{% from "govuk/components/error-summary/macro.njk" import govukErrorSummary %}
+{% block content %}
+  {% if errorList and errorList.length %}{{ govukErrorSummary({ titleText: "There is a problem", errorList: errorList }) }}{% endif %}
+  <h1 class="govuk-heading-xl">{{ heading }}</h1>
+  {% if view == "stopped" %}
+    <p class="govuk-body">{{ message }}</p>
+  {% else %}
+    <form method="post" action="{{ action }}" novalidate>
+      <input type="hidden" name="journey" value="{{ journey }}">
+      {% if view == "confirm" %}
+        {% if message and not errorList.length %}<p class="govuk-body">{{ message }}</p>{% endif %}
+        <p class="govuk-body">{{ intro }}</p>
+        {{ govukSummaryList({ rows: [
+          { key: { text: firstSent }, value: { text: batch.sentAt } },
+          { key: { text: count }, value: { text: batch.caseCount } },
+          { key: { text: adults }, value: { text: batch.adultCount } },
+          { key: { text: minors }, value: { text: batch.minorCount } },
+          { key: { text: recipient }, value: { text: batch.recipientEmail } }
+        ] }) }}
+        <p class="govuk-body">{{ savedRecipient }}</p>
+        {{ govukCheckboxes({ name: "confirmed", idPrefix: "confirmed", items: [{ value: "yes", text: confirm }], errorMessage: { text: message } if errorList.length }) }}
+        {{ govukButton({ text: send, name: "action", value: "send", preventDoubleClick: true }) }}
+      {% else %}
+        <p class="govuk-body">{{ message or unknownOutcome }}</p>
+        {{ govukButton({ text: check, name: "action", value: "check", preventDoubleClick: true }) }}
+      {% endif %}
+    </form>
+  {% endif %}
+  <p class="govuk-body"><a class="govuk-link" href="{{ path }}">{{ backToRequest if view != "confirm" else cancel }}</a></p>
+{% endblock %}
