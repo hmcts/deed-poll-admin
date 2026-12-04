@@ -223,6 +223,31 @@ describe("resend outcomes", () => {
     expect(page.markup).toContain('value="send"');
   });
 
+  it("should show Not recorded for the first-sent date when the batch has no sentAt, even with a submittedAt", async () => {
+    vi.mocked(findGazetteStatus).mockResolvedValue({ ...STATUS, sentAt: null, submittedAt: new Date("2026-11-30T09:00:00Z") } as never);
+
+    const page = await call();
+
+    expect(page.markup).toContain("Not recorded");
+    expect(page.markup).not.toContain("30 November");
+  });
+
+  it("should offer only Check this resend when a sealed journey is refused with a 429", async () => {
+    const body = await confirmed();
+    vi.mocked(submitGazetteResend).mockRejectedValue(new GazetteOutcomeUnknownError());
+    const unknown = await call(body);
+    vi.mocked(submitGazetteResend).mockRejectedValue(new TooManyRequestsError("slow", 30));
+
+    const page = await call({ journey: unknown.journey, action: "check" });
+
+    expect(page.res.status).toHaveBeenCalledWith(429);
+    expect(page.res.setHeader).toHaveBeenCalledWith("Retry-After", "30");
+    expect(page.markup).toContain("press Check this resend again");
+    expect(page.markup).toContain('value="check"');
+    expect(page.markup).not.toContain('value="send"');
+    expect(page.markup).not.toContain("Resend email");
+  });
+
   it("should say a 403 in its own sentence and let a 401 through", async () => {
     const body = await confirmed();
     vi.mocked(submitGazetteResend).mockRejectedValue(new ForbiddenError("no"));

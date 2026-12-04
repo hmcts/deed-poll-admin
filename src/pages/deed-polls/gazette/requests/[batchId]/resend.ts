@@ -53,6 +53,7 @@ const en = {
   refused: "The email could not be resent. Nothing was sent. Check the request page before trying again.",
   forbidden: "You do not have access to resend this email. Nothing was sent.",
   tooMany: "Too many requests have been made. Wait a short time, then press Resend email again. Nothing more than one email can result.",
+  tooManyCheck: "Too many requests have been made. Wait a short time, then press Check this resend again. Nothing more than one email can result.",
   unavailable: "The request could not be checked, so no resend was made. Try again shortly.",
   invalid: "This confirmation is not valid. Nothing was sent. Open the Gazette request and start the resend again.",
   expired: "This confirmation has expired. Check the resend history on the request page before starting again.",
@@ -74,7 +75,7 @@ export const GET = async (req: Request, res: Response) => {
       batchId,
       recipientRevision: recipient.recipientRevision,
       recipientEmail: recipient.recipientEmail,
-      sentAt: (status.sentAt ?? status.submittedAt)?.toISOString() ?? null,
+      sentAt: status.sentAt?.toISOString() ?? null,
       caseCount: status.caseCount,
       adultCount: status.adultCount ?? null,
       minorCount: status.minorCount ?? null
@@ -118,7 +119,7 @@ async function submit(req: Request, res: Response, path: string, journey: Gazett
     }
     if (error instanceof TooManyRequestsError) {
       if (error.retryAfterSeconds !== null) res.setHeader("Retry-After", String(error.retryAfterSeconds));
-      return draw(req, res, path, journey.sealed ? "recover" : "confirm", journey, "tooMany", 429);
+      return draw(req, res, path, journey.sealed ? "recover" : "confirm", journey, journey.sealed ? "tooManyCheck" : "tooMany", 429);
     }
     if (error instanceof GazetteRefusalError) return refused(req, res, path, error.refusal.code, caller, journey);
     console.error("Gazette resend outcome unknown");
