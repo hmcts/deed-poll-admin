@@ -10,6 +10,18 @@
   {% else %}
     <p class="govuk-body">{{ explanation }}</p>
     {{ govukSummaryList({ rows: rows }) }}
+    {% if resendOffer %}
+      <p class="govuk-body">{{ resendOffer.sentence }}</p>
+      {% if resendOffer.canResend %}<p class="govuk-body"><a class="govuk-link" href="{{ resendHref }}">{{ resend }}</a></p>{% endif %}
+    {% endif %}
+    {% if resends %}
+      <h2 class="govuk-heading-m">{{ resendsHeading }}</h2>
+      {% if resends.failed %}
+        <p class="govuk-body">{{ resendsUnavailable }}</p>
+      {% else %}
+        {{ govukTable({ head: [{ text: resendDate }, { text: resendBy }, { text: resendRecipient }, { text: resendStatus }], rows: resends.rows, caption: resendsHeading, captionClasses: "govuk-visually-hidden" }) }}
+      {% endif %}
+    {% endif %}
     {% if hasMissingDetails %}<p class="govuk-body">{{ legacy }}</p>{% endif %}
     <h2 class="govuk-heading-m">{{ membersHeading }}</h2>
     <p class="govuk-body">{{ frozen }}</p>

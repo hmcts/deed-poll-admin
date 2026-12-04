@@ -112,7 +112,7 @@ Never a bare `yarn test`. Run `yarn test:gazette` by hand at Task 4; it is not a
   `contract.test.ts` updated. Tests beside each.
 
 ### Task 2: The request page
-- [ ] Decisions 1 and 2 in `requests/[batchId].ts` and `.njk`, with a template test for every state and for the failed read.
+- [x] Decisions 1 and 2 in `requests/[batchId].ts` and `.njk`, with a template test for every state and for the failed read.
 
 ### Task 2b: The recipient read (api#295)
 A Team leader cannot call `GET /caseworker/gazette-settings` (Delivery Manager only), so the confirmation page's recipient and revision come from a
