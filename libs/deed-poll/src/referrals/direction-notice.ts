@@ -36,7 +36,9 @@ const MASTER_DATE_OF_DECISION_FIELD = legacyField("masterDateOfDecision");
  * are named by the field defs.
  */
 export function buildDirectionNotice(referrals: readonly Referral[], record: Record<string, unknown>): DirectionNotice | null {
-  const stillSetToPublish = record.publishToLondonGazette === true;
+  // "In full" is false for a customised case: the caseworker has already narrowed what is published, and the review's
+  // withheld-details panel says what, so the warning must not claim the opposite.
+  const stillSetToPublish = record.publishToLondonGazette === true && record.gazettePublication !== "Customise";
   const directed = referrals.filter((referral) => isDirected(referral.state)).toSorted(byDecisionDateDescending);
   const [latest, ...others] = directed;
 

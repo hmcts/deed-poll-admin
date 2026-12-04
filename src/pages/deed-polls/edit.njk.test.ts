@@ -166,6 +166,8 @@ describe("edit tab direction notice", () => {
   it("should have no axe violations with the warning drawn", { timeout: 30_000 }, async () => {
     const dom = new JSDOM(await page(), { runScripts: "outside-only" });
     dom.window.eval(axe.source);
+    const customiseRadio = dom.window.document.querySelector<HTMLInputElement>('input[name="gazettePublication"][value="Customise"]');
+    if (!customiseRadio?.id) throw new Error("no Customise radio");
     const main = dom.window.document.getElementById("main-content");
     if (!main) throw new Error("no main-content");
 
@@ -279,7 +281,7 @@ describe("edit tab Gazette publication choice", () => {
     dom.window.close();
 
     const unexpected = results.violations.filter(
-      (each) => !(each.id === "aria-allowed-attr" && each.nodes.every((node) => node.target.join(" ").includes("gazettePublication")))
+      (each) => !(each.id === "aria-allowed-attr" && each.nodes.every((node) => node.target.join(" ") === `#${customiseRadio.id}`))
     );
     expect(unexpected.map((each) => each.id)).toEqual([]);
   });

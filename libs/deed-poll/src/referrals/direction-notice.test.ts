@@ -169,6 +169,13 @@ describe("referrals/direction-notice", () => {
       expect(buildDirectionNotice([DECIDED], { publishToLondonGazette: false })?.stillSetToPublish).toBe(false);
       expect(buildDirectionNotice([DECIDED], {})?.stillSetToPublish).toBe(false);
     });
+
+    it("should not say a Customise case is set to be published in full", () => {
+      const notice = buildDirectionNotice([DECIDED], { publishToLondonGazette: true, gazettePublication: "Customise" });
+
+      expect(notice?.stillSetToPublish).toBe(false);
+      expect(buildDirectionNotice([DECIDED], { publishToLondonGazette: true, gazettePublication: "Publish" })?.stillSetToPublish).toBe(true);
+    });
   });
 
   describe("previous system", () => {

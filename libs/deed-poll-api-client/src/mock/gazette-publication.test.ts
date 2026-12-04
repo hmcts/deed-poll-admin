@@ -244,8 +244,17 @@ describe("the mock api's cases", () => {
     );
     if (!created.ok) throw new Error("create failed");
 
-    const list = await listCases({ filter: "all" }, config());
-    expect(list).toMatchObject({ ok: true, data: { cases: [{ id: created.data.id, gazettePublication: "Customise" }] } });
+    const ready = await listCases({ filter: "readyForPublication" }, config());
+    expect(ready).toMatchObject({ ok: true, data: { cases: [{ id: created.data.id, gazettePublication: "Customise" }] } });
+  });
+
+  it("should let a false publishToLondonGazette win over ticks sent beside it, as api's gate does", async () => {
+    const created = await createCase({ ...BASE, gazettePublication: "Customise", gazetteDetails: [1, 7] }, config());
+    if (!created.ok) throw new Error("create failed");
+
+    const patched = await patchCase(created.data.id, { publishToLondonGazette: false, gazetteDetails: [1] }, config());
+
+    expect(patched).toMatchObject({ ok: true, data: { gazettePublication: "DoNotPublish", gazetteDetails: [] } });
   });
 
   it("should seed a case by its choice, tidying its ticks and refusing nothing", async () => {

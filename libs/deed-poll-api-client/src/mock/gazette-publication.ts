@@ -134,8 +134,9 @@ export function seededGazette(body: GazetteWrite & { gazetteCustomised?: boolean
 function chosen(current: StoredGazette, write: GazetteWrite): GazettePublication {
   if (write.gazettePublication !== undefined) return write.gazettePublication;
   const stored = gazettePublicationOf(current);
-  if (write.gazetteDetails !== undefined && stored === "Customise") return "Customise";
+  // api's gate lets the boolean decide first, so a false one wins over ticks sent beside it.
   if (write.publishToLondonGazette === false) return "DoNotPublish";
+  if (write.gazetteDetails !== undefined && stored === "Customise") return "Customise";
   if (write.publishToLondonGazette === true) return stored === "Customise" ? "Customise" : "Publish";
 
   return stored;
