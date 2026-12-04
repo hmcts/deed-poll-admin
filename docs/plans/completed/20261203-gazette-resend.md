@@ -159,3 +159,4 @@ Decision 3 and 4's "the recipient currently saved" and "redraw from a fresh read
 - `REDIS_URL=redis://127.0.0.1:6379 yarn turbo test test:app --concurrency=1 --force`: 8 of 8 successful. Root app 200 files / 3931 tests; deed-poll 84 / 2006; deed-poll-api-client 26 / 1726; others unchanged from the baseline.
 - `git diff --check`: clean.
 - `yarn test:gazette` by hand (Redis on 6316): the new resend journey passes. Three older journeys (the first worklist test, and the legacy admin and ordinary caseworker refusals) failed at IDAM sign-in in this environment (timeout waiting for the redirect after login), unrelated to the resend; the other nine passed.
+- Rerun by Yarrow on the final head, 2026-12-04 (`yarn test:gazette --workers=1`, Redis on 6316, local IDAM on 5556): **12 of 12 passed**, the three journeys above included. Their earlier failures were IDAM sign-in timeouts, not the resend.
