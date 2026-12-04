@@ -119,12 +119,12 @@ A Team leader cannot call `GET /caseworker/gazette-settings` (Delivery Manager o
 new api read, `GET /caseworker/gazette-notices/{batchId}/resend-recipient` (`ACCESS_GAZETTE`, API PR #295, merged as `951b027b`): 200
 `GazetteResendRecipientResponse` with `recipientEmail` (nullable) and `recipientRevision`; 404 for an unknown batch; 403 without `ACCESS_GAZETTE`.
 Decision 3 and 4's "the recipient currently saved" and "redraw from a fresh read" use **this** read, never the settings read.
-- [ ] Refresh `libs/deed-poll-api-client/openapi.json` again from `/tmp/gazette-resend-spec2/openapi-082629e3-plus-295.json` (raw SHA-256
+- [x] Refresh `libs/deed-poll-api-client/openapi.json` again from `/tmp/gazette-resend-spec2/openapi-082629e3-plus-295.json` (raw SHA-256
   `d260834880ee5ef733f726847a115dd7b622424ab6c328efc280f7931d9cd031`): api's resend commit `082629e3` with only #295's commit
   `1b2463b0` cherry-picked on it, **deliberately not master `951b027b`**, whose spec also carries #293's citizen routes and #294's Gazette
   publication choice, which other admin work owns. Delta against the copy from Task 1: **one path and one schema added, nothing changed or removed.**
   Format 2-space then Biome, check it parses equal, and record it in `SPEC-PROVENANCE.md` in the table's own style, saying why the source is not master.
-- [ ] `wire.ts`, `client.ts` and the mock for the read (the mock enforces `ACCESS_GAZETTE` only, has scenarios for a saved recipient, none saved and a
+- [x] `wire.ts`, `client.ts` and the mock for the read (the mock enforces `ACCESS_GAZETTE` only, has scenarios for a saved recipient, none saved and a
   recipient changing between two reads), a domain function in `libs/deed-poll/src/gazette/service.ts` (`findGazetteResendRecipient`), `contract.test.ts`,
   and tests beside each, including that a Team leader gets it and a caseworker is refused.
 

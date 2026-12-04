@@ -1,11 +1,12 @@
-import { getGazetteResends, resendGazetteNotice } from "@hmcts/deed-poll-api-client";
+import { getGazetteResendRecipient, getGazetteResends, resendGazetteNotice } from "@hmcts/deed-poll-api-client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ForbiddenError, NotFoundError, TooManyRequestsError, UnauthorizedError } from "../errors.js";
 import { GazetteOutcomeUnknownError, GazetteRefusalError } from "./errors.js";
-import { findGazetteResends, submitGazetteResend } from "./service.js";
+import { findGazetteResendRecipient, findGazetteResends, submitGazetteResend } from "./service.js";
 
 vi.mock("@hmcts/deed-poll-api-client", async (original) => ({
   ...(await original<typeof import("@hmcts/deed-poll-api-client")>()),
+  getGazetteResendRecipient: vi.fn(),
   getGazetteResends: vi.fn(),
   resendGazetteNotice: vi.fn()
 }));
@@ -36,6 +37,25 @@ describe("findGazetteResends", () => {
     vi.mocked(getGazetteResends).mockResolvedValue({ ok: false, error: { kind: "not-found", status: 404, message: "no" } });
 
     await expect(findGazetteResends(BATCH, CALLER)).rejects.toBeInstanceOf(NotFoundError);
+  });
+});
+
+describe("findGazetteResendRecipient", () => {
+  it("should read the recipient under the batch, and never the settings", async () => {
+    vi.mocked(getGazetteResendRecipient).mockResolvedValue({ ok: true, data: { recipientEmail: "gazette@example.com", recipientRevision: 4 } });
+
+    const result = await findGazetteResendRecipient(BATCH, CALLER);
+
+    expect(result).toEqual({ recipientEmail: "gazette@example.com", recipientRevision: 4 });
+    expect(getGazetteResendRecipient).toHaveBeenCalledWith(BATCH, expect.objectContaining(CALLER));
+  });
+
+  it("should throw NotFoundError when api answers 404 and ForbiddenError for 403", async () => {
+    vi.mocked(getGazetteResendRecipient).mockResolvedValueOnce({ ok: false, error: { kind: "not-found", status: 404, message: "no" } });
+    vi.mocked(getGazetteResendRecipient).mockResolvedValueOnce({ ok: false, error: { kind: "forbidden", status: 403, message: "no" } });
+
+    await expect(findGazetteResendRecipient(BATCH, CALLER)).rejects.toBeInstanceOf(NotFoundError);
+    await expect(findGazetteResendRecipient(BATCH, CALLER)).rejects.toBeInstanceOf(ForbiddenError);
   });
 });
 

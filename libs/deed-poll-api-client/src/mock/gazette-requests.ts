@@ -76,6 +76,10 @@ export function createGazetteRequests() {
       if (path === "/caseworker/gazette-notice-requests" && method === "GET") {
         return listRequests(query);
       }
+      const recipientMatch = /^\/caseworker\/gazette-notices\/([^/]+)\/resend-recipient$/.exec(path);
+      if (recipientMatch) {
+        return method === "GET" ? readResendRecipient(decodeURIComponent(recipientMatch[1]), context) : { status: 405, body: { error: "Method not allowed" } };
+      }
       const resendsMatch = /^\/caseworker\/gazette-notices\/([^/]+)\/resends(?:\/([^/]+))?$/.exec(path);
       if (resendsMatch) {
         const batchId = decodeURIComponent(resendsMatch[1]);
@@ -148,6 +152,13 @@ export function createGazetteRequests() {
     if (resendId === undefined) return { status: 200, body: { resends: [...request.resends].reverse().map((resend) => resend.response) } };
     const found = request.resends.find((resend) => resend.response.resendId === resendId);
     return found ? { status: 200, body: found.response } : { status: 404, body: { error: "Gazette resend not found" } };
+  }
+
+  /** Reads the settings as the resend does, so a Delivery Manager's save between two reads moves the revision a resend must carry. */
+  function readResendRecipient(batchId: string, { settings }: GazetteContext): Reply {
+    if (!z.uuid().safeParse(batchId).success) return invalid();
+    if (!requests.has(batchId)) return { status: 404, body: { error: "Gazette request not found" } };
+    return { status: 200, body: { recipientEmail: settings.recipientEmail ?? null, recipientRevision: settings.revision } };
   }
 
   /** Order as api documents the 409s: not Sent, files gone, one already running, then the recipient the person saw. */

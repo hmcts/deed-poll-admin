@@ -2290,6 +2290,40 @@
         "tags": ["caseworker-gazette-requests-controller"]
       }
     },
+    "/caseworker/gazette-notices/{batchId}/resend-recipient": {
+      "get": {
+        "description": "Requires caseworker-deedpoll-team-leader or caseworker-deedpoll-delivery-manager (ACCESS_GAZETTE). Returns the address a resend goes to and the revision to send back as `recipientRevision`. recipientEmail is null when no recipient is saved. Reads only; it does not depend on the batch's state.",
+        "operationId": "getGazetteResendRecipient",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "batchId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/GazetteResendRecipientResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        },
+        "summary": "Read the recipient a Gazette resend goes to",
+        "tags": ["caseworker-gazette-requests-controller"]
+      }
+    },
     "/caseworker/gazette-notices/{batchId}/resends": {
       "get": {
         "description": "Requires caseworker-deedpoll-team-leader or caseworker-deedpoll-delivery-manager (ACCESS_GAZETTE). Newest first.",
@@ -5462,6 +5496,20 @@
           "totalPages": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "GazetteResendRecipientResponse": {
+        "type": "object",
+        "properties": {
+          "recipientEmail": {
+            "type": ["string", "null"],
+            "description": "The saved recipient a resend goes to, or null when none is saved."
+          },
+          "recipientRevision": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The recipient revision to send back as recipientRevision when resending."
           }
         }
       },

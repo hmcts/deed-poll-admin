@@ -55,6 +55,7 @@ import {
   type WireGazettePreview,
   type WireGazetteRequests,
   type WireGazetteResend,
+  type WireGazetteResendRecipient,
   type WireGazetteResends,
   type WireGazetteSettings,
   type WireGazetteStatus,
@@ -290,6 +291,11 @@ export function submitGazetteNotice(input: SubmitGazette, key: string, config: A
 /** The newest-first history of a Sent batch's resends. A read, so it is classified like any other. */
 export function getGazetteResends(batchId: string, config: ApiConfig): Promise<ApiResult<GazetteResends>> {
   return request(config, "GET", `/caseworker/gazette-notices/${encodeURIComponent(batchId)}/resends`, WIRE_SCHEMAS.GazetteResendsResponse);
+}
+
+/** The recipient a resend would go to and its revision. `ACCESS_GAZETTE`, unlike the settings read, which is the Delivery Manager's. */
+export function getGazetteResendRecipient(batchId: string, config: ApiConfig): Promise<ApiResult<GazetteResendRecipient>> {
+  return request(config, "GET", `/caseworker/gazette-notices/${encodeURIComponent(batchId)}/resend-recipient`, WIRE_SCHEMAS.GazetteResendRecipientResponse);
 }
 
 /**
@@ -2110,6 +2116,7 @@ export type GazetteRequests = WireGazetteRequests;
 export type GazetteMembers = WireGazetteMembers;
 export type GazetteResend = WireGazetteResend;
 export type GazetteResends = WireGazetteResends;
+export type GazetteResendRecipient = WireGazetteResendRecipient;
 export type ResendGazette = WireResendGazette;
 export type PreviewGazette = WirePreviewGazette;
 export type SubmitGazette = WireSubmitGazette;

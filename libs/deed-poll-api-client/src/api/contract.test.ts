@@ -61,6 +61,7 @@ const IMPLEMENTED_OPERATIONS = [
   "GET /caseworker/gazette-notice-requests",
   "GET /caseworker/gazette-notices/{batchId}",
   "GET /caseworker/gazette-notices/{batchId}/cases",
+  "GET /caseworker/gazette-notices/{batchId}/resend-recipient",
   "GET /caseworker/gazette-notices/{batchId}/resends",
   "POST /caseworker/gazette-notices/{batchId}/resends",
   "GET /caseworker/gazette-notices/{batchId}/resends/{resendId}",
@@ -753,6 +754,18 @@ describe("openapi.json and the wire schemas", () => {
     ]);
     expect(Object.keys(spec.components.schemas.GazetteStatusResponse.properties ?? {})).toEqual(expect.arrayContaining(["filesAvailableUntil", "resendCount"]));
     expect(spec.components.schemas.GazetteError.properties?.code?.enum).toEqual([...GAZETTE_REFUSAL_CODE]);
+  });
+
+  it("should publish the resend recipient read for ACCESS_GAZETTE with a nullable address and a revision", () => {
+    const path = spec.paths["/caseworker/gazette-notices/{batchId}/resend-recipient"];
+    const schema = spec.components.schemas.GazetteResendRecipientResponse;
+
+    expect(Object.keys(path)).toEqual(["get"]);
+    expect(path.get.description).toContain("ACCESS_GAZETTE");
+    expect(Object.keys(path.get.responses).sort()).toEqual(["200", "403"]);
+    expect(Object.keys(schema.properties ?? {}).sort()).toEqual(["recipientEmail", "recipientRevision"]);
+    expect(WIRE_SCHEMAS.GazetteResendRecipientResponse.safeParse({ recipientEmail: null, recipientRevision: 0 }).success).toBe(true);
+    expect(WIRE_SCHEMAS.GazetteResendRecipientResponse.safeParse({ recipientEmail: "a@b.test", recipientRevision: null }).success).toBe(false);
   });
 
   it("should publish the Gazette read, paging vocabulary, bounded preview and ready filter", () => {

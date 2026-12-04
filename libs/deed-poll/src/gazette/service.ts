@@ -8,12 +8,14 @@ import {
   type GazetteRequests,
   type GazetteRequestsQuery,
   type GazetteResend,
+  type GazetteResendRecipient,
   type GazetteResends,
   type GazetteSettings,
   type GazetteStatus,
   getGazetteMembers,
   getGazetteNoticeHistory,
   getGazetteRequests,
+  getGazetteResendRecipient,
   getGazetteResends,
   getGazetteSettings,
   getGazetteStatus,
@@ -73,6 +75,11 @@ export function sendGazetteSelection(input: SubmitGazette, key: string, caller: 
 
 export function findGazetteResends(batchId: string, caller: Caller): Promise<GazetteResends> {
   return callApi(caller, (config) => getGazetteResends(batchId, config));
+}
+
+/** The recipient a resend would go to now and the revision to send back. Not the settings read, which a Team leader cannot make. */
+export function findGazetteResendRecipient(batchId: string, caller: Caller): Promise<GazetteResendRecipient> {
+  return callApi(caller, (config) => getGazetteResendRecipient(batchId, config));
 }
 
 /** `limit` is what is left of the page's deadline, as for the first send. The key is the one minted when the page rendered. */

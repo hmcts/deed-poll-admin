@@ -1506,6 +1506,8 @@ const gazetteResendSchema = z.object({
   failureCode: gazetteFailureCode.nullish()
 });
 const gazetteResendsSchema = z.object({ resends: z.array(gazetteResendSchema) });
+/** The recipient a resend goes to and the revision to send back; null when none is saved. Readable by Team leaders. */
+const gazetteResendRecipientSchema = z.object({ recipientEmail: z.string().nullable(), recipientRevision: z.number().int().nonnegative() });
 const resendGazetteSchema = z.object({ recipientRevision: z.number().int().nonnegative() }).strict();
 const gazettePagingShape = {
   page: z.number().int().positive(),
@@ -1716,6 +1718,7 @@ export const WIRE_SCHEMAS = {
   GazetteError: gazetteErrorSchema,
   GazetteResendResponse: gazetteResendSchema,
   GazetteResendsResponse: gazetteResendsSchema,
+  GazetteResendRecipientResponse: gazetteResendRecipientSchema,
   ResendGazetteRequest: resendGazetteSchema,
   DocumentPreviewError: documentPreviewErrorSchema,
   CreateDeletionRequest: createDeletionRequestSchema,
@@ -1843,6 +1846,8 @@ export const STRICT_RESPONSE_PROPERTIES: Readonly<Record<string, readonly string
   GazetteError: ["code", "error", "conflicts"],
   GazetteResendResponse: ["resendId", "state", "submittedAt", "submittedBy", "recipientEmail"],
   GazetteResendsResponse: ["resends"],
+  // Api's record is built from the saved settings, whose revision is a primitive and whose address is `null` when unset.
+  GazetteResendRecipientResponse: ["recipientRevision"],
   // Both are required in api's record and the code is an enum, so neither can arrive null.
   DocumentPreviewError: ["code", "error"],
   // Application deletion (api#175). Every field but `completedAt` and `failure` is a NOT NULL column of the request,
@@ -2052,6 +2057,7 @@ export type WirePreviewGazette = z.input<typeof previewGazetteSchema>;
 export type WireSubmitGazette = z.input<typeof submitGazetteSchema>;
 export type WireGazetteResend = z.infer<typeof gazetteResendSchema>;
 export type WireGazetteResends = z.infer<typeof gazetteResendsSchema>;
+export type WireGazetteResendRecipient = z.infer<typeof gazetteResendRecipientSchema>;
 export type WireResendGazette = z.input<typeof resendGazetteSchema>;
 export type WireGazetteError = z.infer<typeof gazetteErrorSchema>;
 export type WireDocumentPreviewError = z.infer<typeof documentPreviewErrorSchema>;

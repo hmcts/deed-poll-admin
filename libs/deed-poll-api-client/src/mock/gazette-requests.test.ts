@@ -7,6 +7,7 @@ import {
   getGazetteNoticeHistory,
   getGazetteRequests,
   getGazetteResend,
+  getGazetteResendRecipient,
   getGazetteResends,
   getGazetteStatus,
   previewGazetteNotice,
@@ -540,4 +541,43 @@ it("should refuse a resend from a caller without ACCESS_GAZETTE", async () => {
     error: { kind: "forbidden" }
   });
   expect(await getGazetteResends(batch.batchId, { baseUrl: mock.url, accessToken: caseworker })).toMatchObject({ ok: false, error: { kind: "forbidden" } });
+});
+
+it("should answer the saved recipient and revision to a Team leader, and none when no recipient is saved", async () => {
+  const batch = await sentBatch();
+  const leader = `x.${Buffer.from(JSON.stringify({ sub: "leader", roles: ["caseworker-deedpoll-team-leader"] })).toString("base64url")}.signature`;
+  const asLeader = { baseUrl: mock.url, accessToken: leader };
+
+  const saved = await getGazetteResendRecipient(batch.batchId, asLeader);
+
+  expect(saved).toMatchObject({ ok: true, data: { recipientEmail: "gazette@example.com", recipientRevision: 1 } });
+});
+
+it("should report no recipient when none is saved", async () => {
+  const batchId = randomUUID();
+  await fixture("gazette-requests", { status: { batchId, state: "Sent", caseCount: 1 }, cases: [{ caseId: "c1", referenceNumber: "R1" }] });
+
+  expect(await getGazetteResendRecipient(batchId, config())).toMatchObject({ ok: true, data: { recipientEmail: null, recipientRevision: 0 } });
+});
+
+it("should move the revision between two reads when the recipient is saved again", async () => {
+  const batch = await sentBatch();
+  const before = await getGazetteResendRecipient(batch.batchId, config());
+  await updateGazetteSettings({ recipientEmail: "other@example.com", revision: 1 }, config());
+
+  const after = await getGazetteResendRecipient(batch.batchId, config());
+
+  expect(before).toMatchObject({ ok: true, data: { recipientRevision: 1 } });
+  expect(after).toMatchObject({ ok: true, data: { recipientEmail: "other@example.com", recipientRevision: 2 } });
+});
+
+it("should answer 404 for an unknown batch and refuse a caseworker without ACCESS_GAZETTE", async () => {
+  const batch = await sentBatch();
+  const caseworker = `x.${Buffer.from(JSON.stringify({ sub: "worker", roles: ["caseworker-deedpoll"] })).toString("base64url")}.signature`;
+
+  expect(await getGazetteResendRecipient(randomUUID(), config())).toMatchObject({ ok: false, error: { kind: "not-found" } });
+  expect(await getGazetteResendRecipient(batch.batchId, { baseUrl: mock.url, accessToken: caseworker })).toMatchObject({
+    ok: false,
+    error: { kind: "forbidden" }
+  });
 });
