@@ -2,7 +2,7 @@
 
 ## Overview
 
-Status: in progress (Tasks 1 to 3 done).
+Status: complete (Tasks 1 to 4 done).
 
 The business asked for a per-case choice of what goes to the Gazette, so nothing is published that should not be. Steve
 agreed the design on 2026-12-04, and the api half is merged (hmcts/deed-poll-api#294, `31ec96b`). This is the **admin
@@ -238,11 +238,11 @@ as the signal and stops the run.
 
 ### Task 4: E2E and documentation
 
-- [ ] Extend the Gazette journey: a caseworker chooses Customise on the Enrolment tab, ticks some details and saves;
+- [x] Extend the Gazette journey: a caseworker chooses Customise on the Enrolment tab, ticks some details and saves;
   an empty Customise shows the field error; a Team leader sees the tag on the ready list and the selection list and
   the review panel names the withheld details; a transgender minor's review names its four first-name details with no
   Customise; the Referral tab no longer offers the tick-box. Run `yarn test:gazette`.
-- [ ] Update `CLAUDE.md` and `README.md` as above, and write a PR body that states the deploy order (api#294 first,
+- [x] Update `CLAUDE.md` and `README.md` as above, and write a PR body that states the deploy order (api#294 first,
   merged) and the unrelated spec additions.
 
 ## Success criteria

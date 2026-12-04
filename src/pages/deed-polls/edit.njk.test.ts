@@ -201,6 +201,14 @@ describe("edit tab Gazette publication choice", () => {
     expect(doc.querySelector(".govuk-radios__conditional")?.contains(ticks[0])).toBe(true);
   });
 
+  it("should give every detail checkbox its own id, so each keeps its own label", async () => {
+    const doc = document(await page());
+
+    const ticks = [...doc.querySelectorAll<HTMLInputElement>('input[name="gazetteDetails"]')];
+    expect(new Set(ticks.map((tick) => tick.id)).size).toBe(ticks.length);
+    for (const tick of ticks) expect(doc.querySelector(`label[for="${tick.id}"]`)).not.toBeNull();
+  });
+
   it("should sit under Days received to enrolled and draw the details once, not as a field of their own", async () => {
     const markup = await page();
 

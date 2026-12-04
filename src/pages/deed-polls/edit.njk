@@ -80,7 +80,7 @@
           {% for group in f.reveal.groups %}
             {{ govukCheckboxes({
               name: "gazetteDetails",
-              idPrefix: "gazetteDetails" if loop.first else "gazetteDetails-" ~ loop.index,
+              idPrefix: "gazetteDetails" if loop.first else "gazetteDetails-group" ~ loop.index,
               classes: "govuk-checkboxes--small",
               fieldset: { legend: { text: group.heading, classes: "govuk-fieldset__legend--s" } } if group.heading else undefined,
               errorMessage: { text: "" ~ detailsErr } if (loop.first and detailsErr | length) else undefined,

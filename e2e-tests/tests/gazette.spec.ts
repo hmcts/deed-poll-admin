@@ -170,9 +170,14 @@ async function seedGazette(request: APIRequestContext): Promise<string> {
   return firstId;
 }
 
-async function accessible(page: Page): Promise<void> {
+// govuk-frontend sets `aria-expanded` on the radio that owns a conditional reveal, which axe reports as aria-allowed-attr.
+// Only the Customise radio (the third) is waived, and only for that rule.
+const UPSTREAM_RADIO_REVEAL = ["aria-allowed-attr: #gazettePublication-3"];
+
+async function accessible(page: Page, waived: string[] = []): Promise<void> {
   const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
-  expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`)).toEqual([]);
+  const found = results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`);
+  expect(found.filter((finding) => !waived.includes(finding))).toEqual([]);
 }
 
 test("Delivery Manager checks every request outcome and the full membership of an older send", async ({ page, request }) => {
@@ -346,6 +351,97 @@ test("Delivery Manager completes mandatory reviews and confirms Gazette requests
       await accessible(page);
     }
   }
+});
+
+test("a caseworker customises a case's Gazette publication, and a Team leader sees the tag and what the sheet will leave blank", async ({ page, request }) => {
+  test.slow();
+  const suffix = Date.now().toString(36);
+  const customised = `CHOICE-CUSTOM-${suffix}`;
+  const transgenderMinor = `CHOICE-TGMINOR-${suffix}`;
+  const ids: Record<string, string> = {};
+  for (const [reference, type] of [
+    [customised, "Adult"],
+    [transgenderMinor, "MinorTransgender"]
+  ]) {
+    const created = await request.post(`${MOCK}/__mock/cases`, {
+      data: {
+        type,
+        state: "Enroled",
+        publishToLondonGazette: true,
+        dateNoticeSentToLondonGazette: null,
+        // Oldest first, so both rows sit on the first page whatever else the run has seeded.
+        dateEnroled: "2018-01-01T00:00:00",
+        displayReference: reference,
+        newForename: "Choice",
+        newSurname: "Journey"
+      }
+    });
+    expect(created.status(), await created.text()).toBe(201);
+    ids[reference] = (await created.json()).id;
+  }
+
+  await signInAsCaseworker(page);
+  // The Referral to Master tab is retired, so the old "Publish to Gazette" tick-box has no form to sit on.
+  await page.goto(`/deed-polls/${ids[customised]}/edit/referral`);
+  await expect(page.getByRole("checkbox", { name: "Publish to Gazette", exact: true })).toHaveCount(0);
+  // api refuses to save a case carrying an enrolment date with fewer than two witnesses, which is arrangement here.
+  for (const name of ["Ada Lovelace", "Grace Hopper"]) {
+    await page.goto(`/deed-polls/${ids[customised]}/witnesses/new`);
+    await page.getByLabel("Name").fill(name);
+    await page.getByLabel("Address").fill("1 High Street, London");
+    await page.getByLabel("Occupation").fill("Mathematician");
+    await page.getByLabel("No").check();
+    await page.getByRole("button", { name: "Add witness" }).click();
+    await expect(page).toHaveURL(`/deed-polls/${ids[customised]}#witnesses`);
+  }
+  await page.goto(`/deed-polls/${ids[customised]}/edit/enrolment`);
+  await expect(page.getByRole("checkbox", { name: "Publish to Gazette", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("radio", { name: "Publish in The Gazette", exact: true })).toBeChecked();
+
+  // Customise with nothing ticked is refused on the field, in api's own words, and nothing is written.
+  await page.getByRole("radio", { name: "Customise publication in The Gazette", exact: true }).check();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Tick at least one detail to publish, or choose Do not publish.").first()).toBeVisible();
+  await expect(page.getByRole("radio", { name: "Customise publication in The Gazette", exact: true })).toBeChecked();
+  await accessible(page, UPSTREAM_RADIO_REVEAL);
+
+  await page.getByRole("checkbox", { name: "Display reference", exact: true }).check();
+  await page.getByRole("checkbox", { name: "Date enrolled", exact: true }).check();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Tick at least one detail to publish")).toHaveCount(0);
+  await page.goto(`/deed-polls/${ids[customised]}/edit/enrolment`);
+  await expect(page.getByRole("radio", { name: "Customise publication in The Gazette", exact: true })).toBeChecked();
+  await expect(page.getByRole("checkbox", { name: "Display reference", exact: true })).toBeChecked();
+  await expect(page.getByRole("checkbox", { name: "Date enrolled", exact: true })).toBeChecked();
+  await expect(page.getByRole("checkbox", { name: "Type", exact: true })).not.toBeChecked();
+
+  // A fresh browser session, since the simulator would sign the caseworker straight back in.
+  await page.context().clearCookies();
+  await signInAsTeamLeader(page);
+  for (const list of [READY, `${READY}/batch`]) {
+    await page.goto(list);
+    await expect(page.locator("tbody tr").filter({ hasText: customised }).getByText("Customised publication", { exact: true })).toBeVisible();
+    await expect(page.locator("tbody tr").filter({ hasText: transgenderMinor }).getByText("Customised publication")).toHaveCount(0);
+    await accessible(page);
+  }
+
+  await page.goto(`${READY}/batch`);
+  await page.getByRole("button", { name: `Review application ${customised}`, exact: true }).click();
+  const withheld = page.locator('[data-gazette-sheet="withheld"]');
+  await expect(withheld).toContainText("These details will be left blank on the Gazette sheet:");
+  await expect(withheld.getByRole("listitem").filter({ hasText: "New forename" })).toHaveCount(1);
+  await expect(withheld.getByRole("listitem").filter({ hasText: "Date enrolled" })).toHaveCount(0);
+  await accessible(page);
+
+  // A transgender minor needs no Customise: the first and middle names are blank whatever the choice.
+  await page.goto(`${READY}/batch`);
+  await page.getByRole("button", { name: `Review application ${transgenderMinor}`, exact: true }).click();
+  const automatic = page.locator('[data-gazette-sheet="withheld"]');
+  await expect(automatic.getByRole("listitem")).toHaveCount(4);
+  for (const name of ["New forename", "New middle name", "Old forename", "Old middle name"]) {
+    await expect(automatic.getByRole("listitem").filter({ hasText: name })).toHaveCount(1);
+  }
+  await accessible(page);
 });
 
 // Last in the file: sending a referral moves the mock's clock into a window, which no earlier journey depends on.
