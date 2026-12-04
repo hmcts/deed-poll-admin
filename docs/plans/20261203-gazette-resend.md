@@ -87,7 +87,15 @@ Never a bare `yarn test`. Run `yarn test:gazette` by hand at Task 4; it is not a
 ## Implementation Steps
 
 ### Task 0: Baselines
-- [ ] Record the results of the validation commands on this branch's base in this file.
+- [x] Record the results of the validation commands on this branch's base in this file.
+
+  Baseline on `98ea546` (2026-12-04), all green:
+  - `yarn lint`: no errors; one info only (Biome config schema 2.6.4, CLI expects 2.6.9), 737 files checked.
+  - `yarn build`: 8 of 8 tasks successful.
+  - `REDIS_URL=redis://127.0.0.1:6379 yarn turbo test test:app --concurrency=1 --force`: 8 of 8 tasks successful.
+    Root app 198 files / 3899 tests; deed-poll 83 / 1993; deed-poll-api-client 26 / 1692; cloud-native-platform 13 / 156;
+    express-govuk-starter 13 / 136; express-session-postgres 2 / 85; simple-router 4 / 45; express-session-redis 1 / 7.
+  - `git diff --check`: clean.
 
 ### Task 1: The contract, client, mock and service
 - [ ] Refresh `libs/deed-poll-api-client/openapi.json` from the api's merged master, as `SPEC-PROVENANCE.md` describes, and
