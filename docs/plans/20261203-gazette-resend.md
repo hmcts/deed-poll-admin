@@ -135,13 +135,13 @@ Decision 3 and 4's "the recipient currently saved" and "redraw from a fresh read
   (without `ACCESS_GAZETTE`) is refused before anything is read.
 
 ### Task 4: Journeys and documentation
-- [ ] Extend `e2e-tests/tests/gazette.spec.ts`: send a batch, resend it, see it in the history; files unavailable; the
+- [x] Extend `e2e-tests/tests/gazette.spec.ts`: send a batch, resend it, see it in the history; files unavailable; the
   recipient changing between viewing and confirming. Run `yarn test:gazette` by hand.
-- [ ] `CLAUDE.md`'s Gazette paragraph and `docs/DEPLOYMENT.md` (deploy order: the api's resend on every replica first). The
+- [x] `CLAUDE.md`'s Gazette paragraph and `docs/DEPLOYMENT.md` (deploy order: the api's resend on every replica first). The
   paragraph says request status pages "offer refresh and never a resend control" and that "unknown outcomes never offer a
   new key": reword the first so it stays true only of Preparing, Sending, NotSent and Uncertain, and say a Sent batch can be
   resent from its own confirmation page, with its own key and the same unknown-outcome rule.
-- [ ] Record the final validation results against Task 0 in this file.
+- [x] Record the final validation results against Task 0 in this file.
 
 ## Success criteria
 
@@ -151,3 +151,11 @@ Decision 3 and 4's "the recipient currently saved" and "redraw from a fresh read
 ## Not in this plan
 
 - The api (its own plan), and any limit on how many times a batch is resent (none, by decision).
+
+### Final validation (2026-12-04, against Task 0)
+
+- `yarn lint`: no errors (one info, Biome config schema version).
+- `yarn build`: 8 of 8 tasks successful.
+- `REDIS_URL=redis://127.0.0.1:6379 yarn turbo test test:app --concurrency=1 --force`: 8 of 8 successful. Root app 200 files / 3931 tests; deed-poll 84 / 2006; deed-poll-api-client 26 / 1726; others unchanged from the baseline.
+- `git diff --check`: clean.
+- `yarn test:gazette` by hand (Redis on 6316): the new resend journey passes. Three older journeys (the first worklist test, and the legacy admin and ordinary caseworker refusals) failed at IDAM sign-in in this environment (timeout waiting for the redirect after login), unrelated to the resend; the other nine passed.

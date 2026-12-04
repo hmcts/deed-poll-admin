@@ -408,3 +408,86 @@ async function directedTagJourney(page: Page, request: APIRequestContext): Promi
   await expect(page.locator("tbody tr").filter({ hasText: plainReference }).getByText("Master directed changes")).toHaveCount(0);
   await accessible(page);
 }
+
+test("Delivery Manager resends a sent batch, sees it in the history, and is told when the files are gone or the recipient changed", async ({
+  page,
+  request
+}) => {
+  test.slow();
+  const kept = "00000000-0000-4000-8000-0000000000a1";
+  const gone = "00000000-0000-4000-8000-0000000000a2";
+  const notSent = "00000000-0000-4000-8000-0000000000a3";
+  const day = 24 * 60 * 60 * 1000;
+  for (const [batchId, state, filesAvailableUntil] of [
+    [kept, "Sent", new Date(Date.now() + 30 * day).toISOString()],
+    [gone, "Sent", new Date(Date.now() - day).toISOString()],
+    [notSent, "NotSent", null]
+  ] as const) {
+    const seeded = await request.post(`${MOCK}/__mock/gazette-requests`, {
+      data: {
+        status: {
+          batchId,
+          state,
+          submittedAt: "2026-10-01T12:00:00",
+          submittedBy: "Request administrator",
+          sentAt: state === "Sent" ? "2026-10-01T12:00:05" : null,
+          caseCount: 1,
+          recipientEmail: "gazette@example.com",
+          recipientRevision: 1,
+          adultCount: 1,
+          minorCount: 0,
+          filesAvailableUntil,
+          resendCount: 0
+        },
+        cases: [{ caseId: `resend-case-${batchId}`, referenceNumber: `<resend-${state}-${batchId.slice(-2)}>` }]
+      }
+    });
+    expect(seeded.status(), await seeded.text()).toBe(201);
+  }
+  await signInAsDeliveryManager(page);
+  await page.goto(`${SETTINGS}#gazette-recipient`);
+  await page.getByLabel("Recipient email address", { exact: true }).fill("resend-recipient@example.com");
+  await page.getByRole("button", { name: "Save recipient", exact: true }).click();
+
+  // Only a Sent batch with kept files offers the resend.
+  await page.goto(`${READY}/requests/${notSent}`);
+  await expect(page.getByRole("link", { name: "Resend this email", exact: true })).toHaveCount(0);
+  await page.goto(`${READY}/requests/${gone}`);
+  await expect(page.getByText("The spreadsheets are no longer kept, so this email cannot be resent here.")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Resend this email", exact: true })).toHaveCount(0);
+
+  await page.goto(`${READY}/requests/${kept}`);
+  await expect(page.getByText("The spreadsheets are kept until", { exact: false })).toBeVisible();
+  await accessible(page);
+  await page.getByRole("link", { name: "Resend this email", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Resend the Gazette email");
+  await expect(page.getByText("resend-recipient@example.com", { exact: true })).toBeVisible();
+  await accessible(page);
+
+  // The confirmation must be ticked before anything is sent.
+  await page.getByRole("button", { name: "Resend email", exact: true }).click();
+  await expect(page.getByText("Confirm the recipient before sending the email again").first()).toBeVisible();
+
+  // A save elsewhere moves the recipient between viewing and confirming: nothing is sent and the new one is shown.
+  const other = await page.context().newPage();
+  await other.goto(`${SETTINGS}#gazette-recipient`);
+  await other.getByLabel("Recipient email address", { exact: true }).fill("changed-recipient@example.com");
+  await other.getByRole("button", { name: "Save recipient", exact: true }).click();
+  await other.close();
+  await page.getByRole("checkbox", { name: "I have checked the recipient and want to send this email again", exact: true }).check();
+  await page.getByRole("button", { name: "Resend email", exact: true }).click();
+  await expect(page.getByText("The recipient changed while you were reading this page.", { exact: false })).toBeVisible();
+  await expect(page.getByText("changed-recipient@example.com", { exact: true })).toBeVisible();
+  await accessible(page);
+
+  await page.getByRole("checkbox", { name: "I have checked the recipient and want to send this email again", exact: true }).check();
+  await page.getByRole("button", { name: "Resend email", exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`${READY}/requests/${kept}`));
+  await expect(page.getByText("The email has been sent again.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Resends", exact: true })).toBeVisible();
+  await expect(page.locator("tbody").getByRole("row").filter({ hasText: "changed-recipient@example.com" })).toHaveCount(1);
+  await accessible(page);
+  await page.goto(`${READY}/requests/${kept}?lng=cy`);
+  await expect(page.getByRole("heading", { name: "Ailanfon", exact: true })).toBeVisible();
+  await accessible(page);
+});

@@ -66,7 +66,7 @@ The Welsh extractor already includes this area recursively through `deed-polls`.
 
 The request list/detail pages at `/deed-polls/gazette/requests` consume the API ledger and
 full frozen membership, linked from history by public batch ID. Every outcome has explicit
-copy; status failures offer refresh and never a resend control. Legacy unknown facts stay
+copy; status failures on Preparing, Sending, NotSent and Uncertain offer refresh and never a resend control. A Sent batch whose spreadsheets are still kept (`filesAvailableUntil`) links to `/deed-polls/gazette/requests/{batchId}/resend`, a confirmation with its own signed journey: the `Idempotency-Key` is minted when it renders, the recipient and revision come from api's `resend-recipient` read (not the Delivery Manager-only settings read), and a lost answer is an unknown outcome that offers only "Check this resend", replaying the same key and body. Legacy unknown facts stay
 unknown. `/deed-polls/gazette/batch` implements the mandatory five-check review,
 selection, preview-backed confirmation and submission. Signed session-bound hidden
 state keeps visits independent. All selected reviews are checked before/after preview
