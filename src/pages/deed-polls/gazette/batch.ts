@@ -282,7 +282,7 @@ async function confirmSelection(req: Request, res: Response, journey: GazetteJou
 // Catch operation failures within each step, without reclassifying rejected render/submit promises.
 function operationFailed(req: Request, res: Response, journey: GazetteJourney, error: unknown) {
   if (error instanceof ForbiddenError || error instanceof UnauthorizedError) throw error;
-  if (error instanceof GazetteRefusalError) return render(req, res, { ...journey, phase: "refused" }, error.refusal.code);
+  if (error instanceof GazetteRefusalError) return render(req, res, { ...journey, phase: "refused" }, pageCodeFor(error.refusal.code));
   console.error("Gazette review or preview unavailable");
   return render(req, res, null, "unavailable");
 }
@@ -304,11 +304,17 @@ async function submit(req: Request, res: Response, journey: GazetteJourney) {
   } catch (error) {
     if (error instanceof ForbiddenError || error instanceof UnauthorizedError) throw error;
     if (error instanceof GazetteRefusalError) {
-      return render(req, res, error.refusal.code === "REQUEST_KEY_REUSED" ? null : { ...journey, phase: "refused" }, error.refusal.code);
+      return render(req, res, error.refusal.code === "REQUEST_KEY_REUSED" ? null : { ...journey, phase: "refused" }, pageCodeFor(error.refusal.code));
     }
     console.error("Gazette submission outcome unknown");
     return render(req, res, { ...journey, phase: "recover" }, "unknown");
   }
+}
+
+// api's resend refusals (BATCH_NOT_SENT, FILES_UNAVAILABLE, RESEND_IN_PROGRESS) belong to a page admin does not have, so
+// one reaching this page takes the generic "sending is unavailable" sentence rather than inventing copy for it.
+function pageCodeFor(code: GazetteRefusalError["refusal"]["code"]): keyof typeof en {
+  return code in en ? (code as keyof typeof en) : "GAZETTE_UNAVAILABLE";
 }
 
 async function render(req: Request, res: Response, journey: GazetteJourney | null, error?: keyof typeof en, record?: Awaited<ReturnType<typeof findDeedPoll>>) {

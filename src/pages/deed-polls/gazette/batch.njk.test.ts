@@ -299,7 +299,11 @@ it.each([
   "CASE_RESERVED",
   "REQUEST_KEY_REUSED",
   "CONFIRMATION_EXPIRED",
-  "GAZETTE_UNAVAILABLE"
+  "GAZETTE_UNAVAILABLE",
+  // api's resend refusals: admin has no resend page, so they take the generic sentence rather than none.
+  "BATCH_NOT_SENT",
+  "FILES_UNAVAILABLE",
+  "RESEND_IN_PROGRESS"
 ] as const)("should show localised %s and never silently retry", async (code) => {
   const check = await confirmation();
   vi.mocked(sendGazetteSelection).mockRejectedValue(new GazetteRefusalError({ kind: "gazette-refusal", code, conflicts: [] }));
@@ -309,6 +313,9 @@ it.each([
   expect(result.markup.includes('value="again"')).toBe(code !== "REQUEST_KEY_REUSED");
   expect(sendGazetteSelection).toHaveBeenCalledTimes(1);
   expect(result.markup).toContain("/deed-polls/gazette/requests");
+  if (code === "BATCH_NOT_SENT" || code === "FILES_UNAVAILABLE" || code === "RESEND_IN_PROGRESS") {
+    expect(result.markup).toContain("Gazette sending is unavailable");
+  }
 });
 
 it("should preserve off-page selections when navigating and reviewing another application", async () => {

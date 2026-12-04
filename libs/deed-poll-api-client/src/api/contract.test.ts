@@ -34,6 +34,13 @@ import {
   WIRE_SCHEMAS
 } from "./wire.js";
 
+/**
+ * Operations api publishes that admin deliberately does not call: the Gazette resend (api#292) and the citizen's own
+ * drafts (api#293, served to another service, with its own 403). They are pinned whole in `deferred-contract.json`,
+ * and kept out of the three whole-document rules below that describe what admin's adapter relies on.
+ */
+const isNotAdopted = (route: string): boolean => route.startsWith("/citizen/") || route.includes("/resends");
+
 const SPEC_PATH = path.join(path.dirname(fileURLToPath(import.meta.url)), "../../openapi.json");
 const spec = JSON.parse(readFileSync(SPEC_PATH, "utf8")) as OpenApiSpec;
 
@@ -586,9 +593,10 @@ describe("openapi.json and the wire schemas", () => {
   describe("the documented 403", () => {
     const FORBIDDEN = { $ref: "#/components/responses/Forbidden" };
     const UNREFUSABLE = ["GET /", "GET /me"];
-    const operations = Object.entries(spec.paths).flatMap(([route, methods]) =>
-      Object.entries(methods).map(([method, operation]) => ({ key: `${method.toUpperCase()} ${route}`, operation }))
-    );
+    // The citizen operations answer to a different caller (`deed_poll_web`) and document their own 403.
+    const operations = Object.entries(spec.paths)
+      .filter(([route]) => !route.startsWith("/citizen/"))
+      .flatMap(([route, methods]) => Object.entries(methods).map(([method, operation]) => ({ key: `${method.toUpperCase()} ${route}`, operation })));
 
     it("should reference the shared Forbidden response on every operation but the two that cannot refuse", () => {
       const refusable = operations.filter(({ key }) => !UNREFUSABLE.includes(key));
@@ -709,6 +717,7 @@ describe("openapi.json and the wire schemas", () => {
     // changes which actions can show the too-many-requests page. The two previews' 429 is `PREVIEW_BUSY`, a pod
     // with no permit free rather than the caller's limit, and is pinned with them above.
     const limited = Object.entries(spec.paths)
+      .filter(([route]) => !isNotAdopted(route))
       .flatMap(([route, methods]) =>
         Object.entries(methods)
           .filter(([, operation]) => (operation as { responses?: Record<string, unknown> }).responses?.["429"] !== undefined)
@@ -921,13 +930,15 @@ describe("openapi.json and the wire schemas", () => {
     //
     // Asserted as a set over the whole document rather than only on the send, because the failure worth catching
     // is the inverse one: a header api adds to a second operation that this adapter then does not send.
-    const required = Object.entries(spec.paths).flatMap(([route, methods]) =>
-      Object.entries(methods).flatMap(([method, operation]) =>
-        (operation.parameters ?? [])
-          .filter((parameter) => parameter.in === "header")
-          .map((parameter) => `${method.toUpperCase()} ${route} ${parameter.name}${parameter.required ? "" : " (optional)"}`)
-      )
-    );
+    const required = Object.entries(spec.paths)
+      .filter(([route]) => !isNotAdopted(route))
+      .flatMap(([route, methods]) =>
+        Object.entries(methods).flatMap(([method, operation]) =>
+          (operation.parameters ?? [])
+            .filter((parameter) => parameter.in === "header")
+            .map((parameter) => `${method.toUpperCase()} ${route} ${parameter.name}${parameter.required ? "" : " (optional)"}`)
+        )
+      );
 
     expect(required.toSorted()).toEqual([
       "POST /caseworker/cases/{id}/deletion-requests Idempotency-Key",

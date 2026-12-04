@@ -2,7 +2,7 @@
 
 ## Overview
 
-Status: not started.
+Status: in progress (Task 1 done).
 
 The business asked for a per-case choice of what goes to the Gazette, so nothing is published that should not be. Steve
 agreed the design on 2026-12-04, and the api half is merged (hmcts/deed-poll-api#294, `31ec96b`). This is the **admin
@@ -211,10 +211,10 @@ as the signal and stops the run.
 
 ### Task 1: Contract, wire types and mock
 
-- [ ] Copy in the spec, add the `SPEC-PROVENANCE.md` entry, update the wire types and strict-property lists as designed,
+- [x] Copy in the spec, add the `SPEC-PROVENANCE.md` entry, update the wire types and strict-property lists as designed,
   and keep `contract.test.ts` green, handling the unrelated additions as described. Prove the settings save still
   sends no `draftRetentionDays`.
-- [ ] Make the mock derive, accept, clear, refuse and publish `gazettePublication`, `gazetteDetails` and `gazetteWithheld`
+- [x] Make the mock derive, accept, clear, refuse and publish `gazettePublication`, `gazetteDetails` and `gazetteWithheld`
   as designed, with tests for each rule: every type against each choice, the transgender-minor columns, ticks the
   sheet lacks, empty Customise, unknown codes, a contradicting `publishToLondonGazette`, and the old boolean alone.
 
