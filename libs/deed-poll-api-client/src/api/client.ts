@@ -54,6 +54,8 @@ import {
   type WireGazetteNoticeHistory,
   type WireGazettePreview,
   type WireGazetteRequests,
+  type WireGazetteResend,
+  type WireGazetteResends,
   type WireGazetteSettings,
   type WireGazetteStatus,
   type WireJudicialApplicationView,
@@ -81,6 +83,7 @@ import {
   type WireReferralQueueItem,
   type WireReferralQueueWindow,
   type WireReferralSend,
+  type WireResendGazette,
   type WireSavedCase,
   type WireSavedQuery,
   type WireSavedQueryCreate,
@@ -282,6 +285,36 @@ export function previewGazetteNotice(input: PreviewGazette, config: ApiConfig): 
 export function submitGazetteNotice(input: SubmitGazette, key: string, config: ApiConfig): Promise<GazetteApiResult<GazetteStatus>> {
   const timeoutMs = Math.min(config.timeoutMs ?? GAZETTE_SUBMIT_TIMEOUT_MS, GAZETTE_SUBMIT_TIMEOUT_MS);
   return gazetteRequest({ ...config, timeoutMs }, "/caseworker/gazette-notices", WIRE_SCHEMAS.GazetteStatusResponse, input, key);
+}
+
+/** The newest-first history of a Sent batch's resends. A read, so it is classified like any other. */
+export function getGazetteResends(batchId: string, config: ApiConfig): Promise<ApiResult<GazetteResends>> {
+  return request(config, "GET", `/caseworker/gazette-notices/${encodeURIComponent(batchId)}/resends`, WIRE_SCHEMAS.GazetteResendsResponse);
+}
+
+/**
+ * Emails the saved recipient fresh links to a Sent batch's stored files. It takes the submit's 20 s ceiling, because api
+ * sends inside the request as it does for the submit, and the same refusal-only evidence of non-admission.
+ */
+export function resendGazetteNotice(batchId: string, input: ResendGazette, key: string, config: ApiConfig): Promise<GazetteApiResult<GazetteResend>> {
+  const timeoutMs = Math.min(config.timeoutMs ?? GAZETTE_SUBMIT_TIMEOUT_MS, GAZETTE_SUBMIT_TIMEOUT_MS);
+  return gazetteRequest(
+    { ...config, timeoutMs },
+    `/caseworker/gazette-notices/${encodeURIComponent(batchId)}/resends`,
+    WIRE_SCHEMAS.GazetteResendResponse,
+    input,
+    key
+  );
+}
+
+/** One resend's current status, which is how an unknown outcome is checked without sending anything. */
+export function getGazetteResend(batchId: string, resendId: string, config: ApiConfig): Promise<ApiResult<GazetteResend>> {
+  return request(
+    config,
+    "GET",
+    `/caseworker/gazette-notices/${encodeURIComponent(batchId)}/resends/${encodeURIComponent(resendId)}`,
+    WIRE_SCHEMAS.GazetteResendResponse
+  );
 }
 
 export function getGazetteRequests(query: GazetteRequestsQuery, config: ApiConfig): Promise<ApiResult<GazetteRequests>> {
@@ -2075,6 +2108,9 @@ export type GazettePreview = WireGazettePreview;
 export type GazetteStatus = WireGazetteStatus;
 export type GazetteRequests = WireGazetteRequests;
 export type GazetteMembers = WireGazetteMembers;
+export type GazetteResend = WireGazetteResend;
+export type GazetteResends = WireGazetteResends;
+export type ResendGazette = WireResendGazette;
 export type PreviewGazette = WirePreviewGazette;
 export type SubmitGazette = WireSubmitGazette;
 export type GazetteRefusalCode = WireGazetteError["code"];

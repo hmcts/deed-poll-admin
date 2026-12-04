@@ -279,10 +279,15 @@ async function confirmSelection(req: Request, res: Response, journey: GazetteJou
   }
 }
 
+// The resend's three codes cannot answer a first send; if api ever did, the page says the check could not be made.
+function firstSendRefusal(code: GazetteRefusalError["refusal"]["code"]): keyof typeof en {
+  return code in en ? (code as keyof typeof en) : "unavailable";
+}
+
 // Catch operation failures within each step, without reclassifying rejected render/submit promises.
 function operationFailed(req: Request, res: Response, journey: GazetteJourney, error: unknown) {
   if (error instanceof ForbiddenError || error instanceof UnauthorizedError) throw error;
-  if (error instanceof GazetteRefusalError) return render(req, res, { ...journey, phase: "refused" }, error.refusal.code);
+  if (error instanceof GazetteRefusalError) return render(req, res, { ...journey, phase: "refused" }, firstSendRefusal(error.refusal.code));
   console.error("Gazette review or preview unavailable");
   return render(req, res, null, "unavailable");
 }
@@ -304,7 +309,7 @@ async function submit(req: Request, res: Response, journey: GazetteJourney) {
   } catch (error) {
     if (error instanceof ForbiddenError || error instanceof UnauthorizedError) throw error;
     if (error instanceof GazetteRefusalError) {
-      return render(req, res, error.refusal.code === "REQUEST_KEY_REUSED" ? null : { ...journey, phase: "refused" }, error.refusal.code);
+      return render(req, res, error.refusal.code === "REQUEST_KEY_REUSED" ? null : { ...journey, phase: "refused" }, firstSendRefusal(error.refusal.code));
     }
     console.error("Gazette submission outcome unknown");
     return render(req, res, { ...journey, phase: "recover" }, "unknown");

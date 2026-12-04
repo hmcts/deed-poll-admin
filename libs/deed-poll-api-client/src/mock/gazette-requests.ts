@@ -1,9 +1,11 @@
 import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
-import { WIRE_SCHEMAS, type WireGazetteError, type WireGazetteStatus } from "../api/wire.js";
+import { WIRE_SCHEMAS, type WireGazetteError, type WireGazetteResend, type WireGazetteStatus } from "../api/wire.js";
 import type { MockCase } from "./server.js";
 
 const MEMBER = WIRE_SCHEMAS.GazetteMemberResponse;
+/** How long the mock keeps a Sent batch's spreadsheets. Api's retention is its own; this is only a fixture. */
+const FILES_KEPT_MS = 30 * 24 * 60 * 60_000;
 const SEEDED_REQUEST = z.object({ status: WIRE_SCHEMAS.GazetteStatusResponse, cases: z.array(MEMBER) }).strict();
 
 /** UI contract fixture, not a second delivery engine: no files, provider calls, leases or timers. */
@@ -12,6 +14,7 @@ export function createGazetteRequests() {
   const previews = new Map<string, { ids: string[]; snapshot: string; expires: number }>();
   let outcome: WireGazetteStatus["state"] = "Sent";
   let loseResponse = false;
+  let resendScenario: ResendScenario = { state: "Sent", loseResponse: false, refusal: null };
 
   return {
     reset() {
@@ -19,6 +22,7 @@ export function createGazetteRequests() {
       previews.clear();
       outcome = "Sent";
       loseResponse = false;
+      resendScenario = { state: "Sent", loseResponse: false, refusal: null };
     },
     /** Whether any request holds the case as a member, which is Gazette evidence api will not delete (api#175). */
     holds(caseId: string): boolean {
@@ -28,14 +32,38 @@ export function createGazetteRequests() {
       const parsed = SEEDED_REQUEST.safeParse(body);
       if (!parsed.success) return invalid();
       if (requests.has(parsed.data.status.batchId)) return { status: 409, body: { error: "Batch already exists" } };
-      requests.set(parsed.data.status.batchId, { ...parsed.data, key: null, subject: null, identity: null });
+      requests.set(parsed.data.status.batchId, { ...parsed.data, key: null, subject: null, identity: null, resends: [] });
       return { status: 201, body: parsed.data.status };
     },
     configure(body: unknown): Reply {
-      const parsed = z.object({ state: WIRE_SCHEMAS.GazetteStatusResponse.shape.state, loseResponse: z.boolean().optional() }).strict().safeParse(body);
+      const parsed = z
+        .object({
+          state: WIRE_SCHEMAS.GazetteStatusResponse.shape.state,
+          loseResponse: z.boolean().optional(),
+          // The next resend's outcome, a lost answer, or a refusal api would give whatever the batch's state: a published
+          // code, or RATE_LIMITED for a 429. A resend refusal is a mock choice so a page can be driven to each sentence.
+          resend: z
+            .object({
+              state: WIRE_SCHEMAS.GazetteStatusResponse.shape.state.optional(),
+              loseResponse: z.boolean().optional(),
+              refusal: z
+                .enum([...WIRE_SCHEMAS.GazetteError.shape.code.options, "RATE_LIMITED"])
+                .nullable()
+                .optional()
+            })
+            .strict()
+            .optional()
+        })
+        .strict()
+        .safeParse(body);
       if (!parsed.success) return invalid();
       outcome = parsed.data.state;
       loseResponse = parsed.data.loseResponse ?? false;
+      resendScenario = {
+        state: parsed.data.resend?.state ?? "Sent",
+        loseResponse: parsed.data.resend?.loseResponse ?? false,
+        refusal: parsed.data.resend?.refusal ?? null
+      };
       return { status: 200, body: { state: outcome } };
     },
     handle({ method, path, query, body, key, subject, name }: GazetteRequest, context: GazetteContext): Reply {
@@ -47,6 +75,14 @@ export function createGazetteRequests() {
       }
       if (path === "/caseworker/gazette-notice-requests" && method === "GET") {
         return listRequests(query);
+      }
+      const resendsMatch = /^\/caseworker\/gazette-notices\/([^/]+)\/resends(?:\/([^/]+))?$/.exec(path);
+      if (resendsMatch) {
+        const batchId = decodeURIComponent(resendsMatch[1]);
+        const resendId = resendsMatch[2] === undefined ? undefined : decodeURIComponent(resendsMatch[2]);
+        if (method === "GET") return readResends(batchId, resendId);
+        if (method === "POST" && resendId === undefined) return resendRequest(batchId, body, key, subject, name, context);
+        return { status: 405, body: { error: "Method not allowed" } };
       }
       const match = /^\/caseworker\/gazette-notices\/([^/]+)(\/cases)?$/.exec(path);
       if (match && method === "GET") {
@@ -105,6 +141,54 @@ export function createGazetteRequests() {
     return members;
   }
 
+  function readResends(batchId: string, resendId: string | undefined): Reply {
+    if (!z.uuid().safeParse(batchId).success || (resendId !== undefined && !z.uuid().safeParse(resendId).success)) return invalid();
+    const request = requests.get(batchId);
+    if (!request) return { status: 404, body: { error: "Gazette request not found" } };
+    if (resendId === undefined) return { status: 200, body: { resends: [...request.resends].reverse().map((resend) => resend.response) } };
+    const found = request.resends.find((resend) => resend.response.resendId === resendId);
+    return found ? { status: 200, body: found.response } : { status: 404, body: { error: "Gazette resend not found" } };
+  }
+
+  /** Order as api documents the 409s: not Sent, files gone, one already running, then the recipient the person saw. */
+  function resendRequest(batchId: string, body: unknown, key: unknown, subject: string, name: string, { settings }: GazetteContext): Reply {
+    const parsed = WIRE_SCHEMAS.ResendGazetteRequest.safeParse(body);
+    if (!z.uuid().safeParse(batchId).success || !parsed.success || !z.uuid().safeParse(key).success) return invalid();
+    const request = requests.get(batchId);
+    if (!request) return { status: 404, body: { error: "Gazette request not found" } };
+    const identity = JSON.stringify(parsed.data);
+    const existing = request.resends.find((resend) => resend.key === key);
+    // An admitted key is resolved before today's state, files and recipient checks.
+    if (existing) {
+      return existing.identity === identity && existing.subject === subject ? statusReply(existing.response) : refused("REQUEST_KEY_REUSED");
+    }
+    if (resendScenario.refusal === "RATE_LIMITED") return { status: 429, body: { error: "Too many requests" }, retryAfter: 30 };
+    if (resendScenario.refusal) return refused(resendScenario.refusal);
+    if (request.status.state !== "Sent") return refused("BATCH_NOT_SENT");
+    const until = request.status.filesAvailableUntil;
+    if (!until || until.getTime() <= Date.now()) return refused("FILES_UNAVAILABLE");
+    if (request.resends.some((resend) => resend.response.state === "Preparing" || resend.response.state === "Sending")) return refused("RESEND_IN_PROGRESS");
+    if (!settings.recipientEmail) return refused("RECIPIENT_NOT_CONFIGURED");
+    if (parsed.data.recipientRevision !== settings.revision) return refused("RECIPIENT_CHANGED");
+    const now = new Date();
+    const state = resendScenario.state;
+    let failureCode: WireGazetteStatus["failureCode"] = null;
+    if (state === "NotSent") failureCode = "PROVIDER_REFUSED";
+    else if (state === "Uncertain") failureCode = "SEND_OUTCOME_UNKNOWN";
+    const response: WireGazetteResend = {
+      resendId: randomUUID(),
+      state,
+      submittedAt: now,
+      submittedBy: name,
+      recipientEmail: settings.recipientEmail,
+      sentAt: state === "Sent" ? now : null,
+      failureCode
+    };
+    request.resends.push({ key: String(key), subject, identity, response });
+    request.status = { ...request.status, resendCount: request.resends.length };
+    return { ...statusReply(response), loseResponse: resendScenario.loseResponse };
+  }
+
   function admit(members: MockCase[], key: unknown, subject: string, name: string, identity: string, { settings, batches }: GazetteContext): Reply {
     const now = new Date();
     const batchId = randomUUID();
@@ -120,9 +204,11 @@ export function createGazetteRequests() {
       recipientRevision: settings.revision,
       ...counts(members),
       sentAt: outcome === "Sent" ? now : null,
-      failureCode
+      failureCode,
+      filesAvailableUntil: outcome === "Sent" ? new Date(now.getTime() + FILES_KEPT_MS) : null,
+      resendCount: 0
     };
-    requests.set(batchId, { status, cases: membership(members), key: String(key), subject, identity });
+    requests.set(batchId, { status, cases: membership(members), key: String(key), subject, identity, resends: [] });
     if (outcome === "Sent") {
       for (const member of members) member.dateNoticeSentToLondonGazette = now;
       batches.set(batchId, { id: batchId, sentAt: now, sentBy: name, referenceNumbers: membership(members).map((m) => m.referenceNumber) });
@@ -173,7 +259,9 @@ export function createGazetteRequests() {
         recipientRevision: null,
         adultCount: null,
         minorCount: null,
-        failureCode: null
+        failureCode: null,
+        filesAvailableUntil: null,
+        resendCount: 0
       }
     };
   }
@@ -232,7 +320,7 @@ function invalid(): Reply {
 function refused(code: WireGazetteError["code"], conflicts: WireGazetteError["conflicts"] = []): Reply {
   return { status: code === "GAZETTE_UNAVAILABLE" ? 503 : 409, body: { code, conflicts, error: "Gazette request refused" } };
 }
-function statusReply(status: WireGazetteStatus): Reply {
+function statusReply(status: { state: WireGazetteStatus["state"] }): Reply {
   return { status: status.state === "Preparing" || status.state === "Sending" ? 202 : 200, body: status };
 }
 function page<T>(rows: T[], query: URLSearchParams, key: string): Reply {
@@ -266,6 +354,18 @@ interface Reply {
   status: number;
   body: unknown;
   loseResponse?: boolean;
+  retryAfter?: number;
+}
+interface ResendScenario {
+  state: WireGazetteStatus["state"];
+  loseResponse: boolean;
+  refusal: WireGazetteError["code"] | "RATE_LIMITED" | null;
+}
+interface ResendRecord {
+  key: string;
+  subject: string;
+  identity: string;
+  response: WireGazetteResend;
 }
 interface Settings {
   recipientEmail?: string | null;
@@ -283,4 +383,5 @@ interface RequestRecord {
   key: string | null;
   subject: string | null;
   identity: string | null;
+  resends: ResendRecord[];
 }

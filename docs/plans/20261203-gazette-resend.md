@@ -98,17 +98,17 @@ Never a bare `yarn test`. Run `yarn test:gazette` by hand at Task 4; it is not a
   - `git diff --check`: clean.
 
 ### Task 1: The contract, client, mock and service
-- [ ] Refresh `libs/deed-poll-api-client/openapi.json` from the api's merged master, as `SPEC-PROVENANCE.md` describes, and
+- [x] Refresh `libs/deed-poll-api-client/openapi.json` from the api's merged master, as `SPEC-PROVENANCE.md` describes, and
   record the source commit there. The api's merged master is `082629e3` (API PR #292, which merged the resend), and its
   document is **already generated** at `/tmp/gazette-resend-spec/openapi-082629e3.json` (raw SHA-256
   `44e103f0a7ba9c577a27fa13ae2c64b962aff0f38e40ffd7874169f30bbbc6b7`, taken 2026-12-04 with `OPENAPI_OUTPUT_PATH=… ./gradlew
   integration --tests '*OpenAPIPublisherTest' --rerun` in a throwaway detached api worktree at that commit). Do not run the
   api's build: copy that file, format it 2-space then with Biome, check it parses equal to the raw one, and record the delta
   against the previous copy in `SPEC-PROVENANCE.md` in the table's own style.
-- [ ] `wire.ts` (the three operations, `filesAvailableUntil`, `resendCount`, the new refusal codes), `client.ts`, and the
+- [x] `wire.ts` (the three operations, `filesAvailableUntil`, `resendCount`, the new refusal codes), `client.ts`, and the
   Gazette seam so a published resend refusal is evidence of non-admission and anything else is an unknown outcome.
-- [ ] The mock implements the operations with scenarios for each outcome in decision 4 and for files being unavailable.
-- [ ] Domain functions in `libs/deed-poll/src/gazette/service.ts` (`findGazetteResends`, `submitGazetteResend`) and
+- [x] The mock implements the operations with scenarios for each outcome in decision 4 and for files being unavailable.
+- [x] Domain functions in `libs/deed-poll/src/gazette/service.ts` (`findGazetteResends`, `submitGazetteResend`) and
   `contract.test.ts` updated. Tests beside each.
 
 ### Task 2: The request page

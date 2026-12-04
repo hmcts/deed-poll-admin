@@ -28,6 +28,7 @@ import {
   DOCUMENT_DELETION_STATUS,
   DOCUMENT_PREVIEW_ERROR_CODE,
   GAZETTE_RECIPIENT_EMAIL_PATTERN,
+  GAZETTE_REFUSAL_CODE,
   MI_GRANULARITY,
   MI_STAGE_INTERVAL,
   STRICT_RESPONSE_PROPERTIES,
@@ -60,6 +61,9 @@ const IMPLEMENTED_OPERATIONS = [
   "GET /caseworker/gazette-notice-requests",
   "GET /caseworker/gazette-notices/{batchId}",
   "GET /caseworker/gazette-notices/{batchId}/cases",
+  "GET /caseworker/gazette-notices/{batchId}/resends",
+  "POST /caseworker/gazette-notices/{batchId}/resends",
+  "GET /caseworker/gazette-notices/{batchId}/resends/{resendId}",
   "GET /caseworker/gazette-settings",
   "PUT /caseworker/gazette-settings",
   "GET /caseworker/process-settings",
@@ -704,7 +708,7 @@ describe("openapi.json and the wire schemas", () => {
     }
   });
 
-  it("should publish api's 429 on exactly the six rate-limited operations", () => {
+  it("should publish api's 429 on exactly the seven rate-limited operations", () => {
     // api#113's limits. Admin classifies a 429 as `rate-limited`; a refresh that drops one, or adds one elsewhere,
     // changes which actions can show the too-many-requests page. The two previews' 429 is `PREVIEW_BUSY`, a pod
     // with no permit free rather than the caller's limit, and is pinned with them above.
@@ -723,8 +727,32 @@ describe("openapi.json and the wire schemas", () => {
       "POST /caseworker/cases/{id}/emails/{template}",
       "POST /caseworker/cases/{id}/emails/{template}/preview",
       "POST /caseworker/gazette-notice-previews",
-      "POST /caseworker/gazette-notices"
+      "POST /caseworker/gazette-notices",
+      "POST /caseworker/gazette-notices/{batchId}/resends"
     ]);
+  });
+
+  it("should publish the resend as an idempotent POST with the recipient revision, a history and a status read", () => {
+    const resends = spec.paths["/caseworker/gazette-notices/{batchId}/resends"];
+    const post = resends.post;
+
+    expect(Object.keys(resends)).toEqual(["get", "post"]);
+    expect(Object.keys(post.responses).sort()).toEqual(["200", "202", "403", "409", "429", "503"]);
+    expect(post.description).toContain("never retry it with a new key");
+    expect(spec.components.schemas.ResendGazetteRequest.required).toEqual(["recipientRevision"]);
+    expect(WIRE_SCHEMAS.ResendGazetteRequest.safeParse({ recipientRevision: 3 }).success).toBe(true);
+    expect(WIRE_SCHEMAS.ResendGazetteRequest.safeParse({ recipientRevision: 3, key: "x" }).success).toBe(false);
+    expect(Object.keys(spec.components.schemas.GazetteResendResponse.properties ?? {}).sort()).toEqual([
+      "failureCode",
+      "recipientEmail",
+      "resendId",
+      "sentAt",
+      "state",
+      "submittedAt",
+      "submittedBy"
+    ]);
+    expect(Object.keys(spec.components.schemas.GazetteStatusResponse.properties ?? {})).toEqual(expect.arrayContaining(["filesAvailableUntil", "resendCount"]));
+    expect(spec.components.schemas.GazetteError.properties?.code?.enum).toEqual([...GAZETTE_REFUSAL_CODE]);
   });
 
   it("should publish the Gazette read, paging vocabulary, bounded preview and ready filter", () => {
@@ -799,6 +827,7 @@ describe("openapi.json and the wire schemas", () => {
       "CreateBankHolidayRequest",
       "PreviewGazetteRequest",
       "SubmitGazetteRequest",
+      "ResendGazetteRequest",
       "CreateCaseRequest",
       "UpdateCaseRequest",
       "CreateNoteRequest",
@@ -933,7 +962,8 @@ describe("openapi.json and the wire schemas", () => {
       "POST /caseworker/cases/{id}/deletion-requests Idempotency-Key",
       "POST /caseworker/cases/{id}/documents/{documentId}/deletion-requests Idempotency-Key",
       "POST /caseworker/cases/{id}/emails/{template} Idempotency-Key",
-      "POST /caseworker/gazette-notices Idempotency-Key"
+      "POST /caseworker/gazette-notices Idempotency-Key",
+      "POST /caseworker/gazette-notices/{batchId}/resends Idempotency-Key"
     ]);
 
     // A UUID, so the adapter may not send an opaque token: api parses the value into a `UUID` and a 400 names
