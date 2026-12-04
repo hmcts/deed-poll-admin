@@ -1,4 +1,5 @@
 import { GAZETTE_DETAIL_GROUPS, GAZETTE_DETAIL_LABEL } from "./enums/dynamics-values.js";
+import { FIELD_BY_NAME } from "./form-fields.js";
 
 /**
  * api's sentence for a Customise save that ticks nothing (api#294, `GazettePublicationRule`), shown on `gazetteDetails`
@@ -36,4 +37,19 @@ export function gazetteDetailGroups(type: unknown, ticked: number[]): GazetteDet
 /** Whether the type's first and middle names are never published, which the form says instead of offering them. */
 export function isTransgenderMinor(type: unknown): boolean {
   return type === "MinorTransgender";
+}
+
+/**
+ * The labels of what api says will be blank on this case's sheet, from `gazetteWithheld` as it sent it. The rule is
+ * api's (`GazettePublicationRule`) and is never restated here; a name the catalogue does not know is shown as sent
+ * rather than dropped, since a silently shorter list would read as "more will be published".
+ */
+export function buildGazetteWithheld(withheld: readonly string[]): string[] {
+  return withheld.map((name) => {
+    const label = FIELD_BY_NAME[name]?.label ?? name;
+    // "Postcode" and "Name" are the catalogue's labels under two headings, so out of that context they need the owner.
+    if (name.startsWith("representative")) return `Representative: ${label}`;
+    if (name.startsWith("applicant")) return `Applicant: ${label}`;
+    return label;
+  });
 }

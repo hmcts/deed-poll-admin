@@ -61,6 +61,8 @@ export interface CaseListRow {
    * Gazette publication. Informs only, and is never recomputed here (the rule is `buildDirectionNotice`'s and api's).
    */
   publicationChangesDirected: boolean;
+  /** True only when api's summary says `Customise`; absent reads as no tag, because the tag only points to the review. */
+  isCustomisedPublication: boolean;
 }
 
 /**
@@ -106,7 +108,8 @@ export function buildCaseList(cases: CaseSummary[]): CaseListRow[] {
     newForename: formatValue(FIELD_BY_NAME.newForename, record.newForename),
     newSurname: formatValue(FIELD_BY_NAME.newSurname, record.newSurname),
     waiting: waitingFor(record.daysAwaitingConfirmation),
-    publicationChangesDirected: record.publicationChangesDirected === true
+    publicationChangesDirected: record.publicationChangesDirected === true,
+    isCustomisedPublication: record.gazettePublication === "Customise"
   }));
 }
 

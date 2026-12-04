@@ -27,6 +27,16 @@ describe("deed-poll/list-view", () => {
     expect(row.publicationChangesDirected).toBe(expected);
   });
 
+  it.each([
+    ["Customise", true],
+    ["Publish", false],
+    ["DoNotPublish", false],
+    [null, false],
+    [undefined, false]
+  ])("marks a row customised only when api's summary says Customise (%s)", (sent, expected) => {
+    expect(buildCaseList([{ ...record, gazettePublication: sent }])[0].isCustomisedPublication).toBe(expected);
+  });
+
   it("formats a date as GOV.UK style, not ISO", () => {
     expect(buildCaseList([record])[0].dateReceived).toBe("1 March 2026");
   });
@@ -117,7 +127,9 @@ describe("deed-poll/list-view", () => {
     // column added to one must be added to the other. `waiting` is excluded because it is the one cell
     // with no entry in CASE_LIST_COLUMNS — see the test below, which is the other half of this pair.
     const row = buildCaseList([record])[0];
-    const cells = Object.keys(row).filter((k) => k !== "id" && k !== "isPrivate" && k !== "waiting" && k !== "publicationChangesDirected");
+    const cells = Object.keys(row).filter(
+      (k) => k !== "id" && k !== "isPrivate" && k !== "waiting" && k !== "publicationChangesDirected" && k !== "isCustomisedPublication"
+    );
 
     expect(cells).toHaveLength(CASE_LIST_COLUMNS.length);
   });

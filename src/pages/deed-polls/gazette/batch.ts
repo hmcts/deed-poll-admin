@@ -1,5 +1,6 @@
 import {
   buildCaseList,
+  buildGazetteWithheld,
   type Caller,
   can,
   ForbiddenError,
@@ -41,6 +42,10 @@ const en = {
   reviewed: "Reviewed",
   unreviewed: "Review required",
   publicationChanges: "Master directed changes",
+  sheetEverything: "Everything on the sheet will be published for this case.",
+  sheetWithheld: "These details will be left blank on the Gazette sheet:",
+  sheetHeading: "What will be published",
+  customisedPublication: "Customised publication",
   select: "Select",
   previous: "Previous page",
   next: "Next page",
@@ -108,6 +113,10 @@ const cy = {
   reviewed: "Wedi’i adolygu",
   unreviewed: "Angen adolygiad",
   publicationChanges: "Master directed changes",
+  sheetEverything: "Everything on the sheet will be published for this case.",
+  sheetWithheld: "These details will be left blank on the Gazette sheet:",
+  sheetHeading: "What will be published",
+  customisedPublication: "Customised publication",
   select: "Dewis",
   previous: "Y dudalen flaenorol",
   next: "Y dudalen nesaf",
@@ -331,6 +340,8 @@ async function render(req: Request, res: Response, journey: GazetteJourney | nul
     phase === "review" && record
       ? await loadDirectionNotice(record.id, Promise.resolve(record), callerFromRequest(req), res.locals.locale as string | undefined)
       : null;
+  // From the detail the review already holds, so no read is added. api's own list, never a rule restated here.
+  const withheldDetails = phase === "review" && record ? buildGazetteWithheld(record.gazetteWithheld) : null;
   const { errorId, heading, status } = pagePresentation(phase, content, error);
   res.status(status).render("deed-polls/gazette/batch", {
     en,
@@ -343,6 +354,7 @@ async function render(req: Request, res: Response, journey: GazetteJourney | nul
     page,
     record,
     directionNotice,
+    withheldDetails,
     // A Team leader sends batches but the recipient is the Delivery Manager's setting, behind MANAGE_PROCESS_CONFIG.
     showRecipientSettings: can(userFromRequest(req), MANAGE_PROCESS_CONFIG),
     selectedCount: content.countFor(journey?.selected.length ?? 0),

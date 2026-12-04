@@ -4,7 +4,7 @@ import { buildEditView, tabFor } from "./edit-view.js";
 import { EDITABLE_FIELDS, FORM_TABS } from "./form-fields.js";
 import { buildUpdatePatch } from "./form-payload.js";
 import { collectFormErrors } from "./form-validation.js";
-import { GAZETTE_DETAILS_EMPTY, gazetteDetailGroups } from "./gazette-publication.js";
+import { buildGazetteWithheld, GAZETTE_DETAILS_EMPTY, gazetteDetailGroups } from "./gazette-publication.js";
 
 const ENROLMENT = tabFor("enrolment");
 const FIELDS = ENROLMENT.sections.flatMap((section) => section.fields);
@@ -168,6 +168,28 @@ describe("deed-poll/gazette-publication", () => {
       expect(customised?.find((row) => row.key === "Gazette publication")?.value).toBe("Customise publication in The Gazette");
       expect(customised?.find((row) => row.key === "Details to publish in The Gazette")?.value).toBe("Display reference, New surname");
       expect(rows({ gazettePublication: "Publish", gazetteDetails: [] })?.map((row) => row.key)).not.toContain("Details to publish in The Gazette");
+    });
+  });
+
+  describe("buildGazetteWithheld", () => {
+    it("should label api's withheld field names from the catalogue, in api's order", () => {
+      expect(buildGazetteWithheld(["newForename", "oldMiddleName"])).toEqual(["New forename", "Old middle name"]);
+    });
+
+    it("should say whose address or contact detail it is, since the catalogue labels repeat", () => {
+      expect(buildGazetteWithheld(["applicantPostcode", "representativePostcode", "representativeName"])).toEqual([
+        "Applicant: Postcode",
+        "Representative: Postcode",
+        "Representative: Name"
+      ]);
+    });
+
+    it("should keep a name the catalogue does not know rather than drop it", () => {
+      expect(buildGazetteWithheld(["somethingNew"])).toEqual(["somethingNew"]);
+    });
+
+    it("should be empty when nothing is withheld", () => {
+      expect(buildGazetteWithheld([])).toEqual([]);
     });
   });
 });

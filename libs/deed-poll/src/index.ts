@@ -33,6 +33,7 @@ export * from "./deed-poll/form-fields.js";
 export * from "./deed-poll/form-payload.js";
 export * from "./deed-poll/form-presentation.js";
 export * from "./deed-poll/form-validation.js";
+export * from "./deed-poll/gazette-publication.js";
 export * from "./deed-poll/list-filters.js";
 export * from "./deed-poll/list-paging.js";
 export * from "./deed-poll/list-sort.js";

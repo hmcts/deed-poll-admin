@@ -2,7 +2,7 @@
 
 ## Overview
 
-Status: in progress (Tasks 1 and 2 done).
+Status: in progress (Tasks 1 to 3 done).
 
 The business asked for a per-case choice of what goes to the Gazette, so nothing is published that should not be. Steve
 agreed the design on 2026-12-04, and the api half is merged (hmcts/deed-poll-api#294, `31ec96b`). This is the **admin
@@ -230,9 +230,9 @@ as the signal and stops the run.
 
 ### Task 3: The lists and the review panel
 
-- [ ] Carry `gazettePublication` on `CaseListRow` and draw the "Customised publication" tag on both lists, with
+- [x] Carry `gazettePublication` on `CaseListRow` and draw the "Customised publication" tag on both lists, with
   template tests (only on Customise, in words, beside the Master tag, no extra reads) and axe.
-- [ ] Add the review panel from `gazetteWithheld` with template tests (nothing withheld, a Customise case, a
+- [x] Add the review panel from `gazetteWithheld` with template tests (nothing withheld, a Customise case, a
   transgender minor, long lists) and a test that the review makes no read beyond today's. Add the content with
   `cy` mirroring `en`, then `yarn welsh:extract`.
 
