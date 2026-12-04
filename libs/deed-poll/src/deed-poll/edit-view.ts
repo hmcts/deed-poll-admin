@@ -16,6 +16,7 @@ import { enumOptions, type FieldDef, FORM_TABS, type TabDef } from "./form-field
 import { readFieldInput } from "./form-input.js";
 import { privacyEditable } from "./form-presentation.js";
 import type { FormError } from "./form-validation.js";
+import { type GazetteDetailGroup, gazetteDetailGroups, isTransgenderMinor } from "./gazette-publication.js";
 import { formatNumericInput } from "./numeric-input.js";
 
 /** A field, plus everything the template needs in order to render it without deciding anything. */
@@ -31,6 +32,11 @@ export interface EditField extends FieldDef {
   answer: boolean | null;
   /** Editable in principle but not by this caller — currently only `privacy`. */
   locked: boolean;
+  /**
+   * For the Gazette choice: the details its Customise radio reveals, already limited to what the case's type can
+   * publish and ticked from the stored or replayed value; null for every other field.
+   */
+  reveal: { groups: GazetteDetailGroup[]; transgenderMinor: boolean } | null;
 }
 
 export interface EditSection {
@@ -95,12 +101,12 @@ export function buildErrorSummary(errors: FormError[], tab: TabDef): { text: str
  */
 export function buildEditView(record: Record<string, unknown>, tab: TabDef, ctx: EditContext, submitted?: Record<string, unknown>): EditView {
   const type = (record.type ?? null) as DeedPollType | null;
-  const rules = getFieldRules(type, record.migratedRecord === true, record.publishToLondonGazette !== false);
+  const rules = getFieldRules(type, record.migratedRecord === true, record.gazettePublication !== "DoNotPublish");
   const canEditPrivacy = privacyEditable(type, { isAdmin: ctx.isAdmin, isNew: false });
 
   const sections = tab.sections.map((section) => ({
     label: section.label,
-    fields: section.fields.map((field) => decorate(field, record, rules, canEditPrivacy, submitted))
+    fields: section.fields.map((field) => decorate(field, record, rules, canEditPrivacy, submitted, section.fields))
   }));
 
   return {
@@ -116,7 +122,8 @@ function decorate(
   record: Record<string, unknown>,
   rules: ReturnType<typeof getFieldRules>,
   canEditPrivacy: boolean,
-  submitted?: Record<string, unknown>
+  submitted: Record<string, unknown> | undefined,
+  siblings: FieldDef[]
 ): EditField {
   // Privacy editability is governed by the caller's role, separately from the per-type rules.
   const locked = field.name === "privacy" ? !canEditPrivacy : false;
@@ -137,7 +144,8 @@ function decorate(
     options: optionsFor(field, raw),
     checked: field.kind === "boolean" && !field.nullable && isTicked(raw),
     answer: field.kind === "boolean" && field.nullable ? yesNoAnswer(raw) : null,
-    locked
+    locked,
+    reveal: revealFor(field, siblings, record, submitted)
   };
 }
 
@@ -163,9 +171,19 @@ function couldBeRendered(field: FieldDef, submitted: Record<string, unknown>): b
   return readFieldInput(field, submitted).kind !== "invalid";
 }
 
+/** The details a field's radios reveal: the sibling whose `revealedBy` names it, ticked as that field itself would be. */
+function revealFor(field: FieldDef, siblings: FieldDef[], record: Record<string, unknown>, submitted?: Record<string, unknown>): EditField["reveal"] {
+  const details = siblings.find((sibling) => sibling.revealedBy?.field === field.name);
+  if (!details) return null;
+  const replaying = submitted !== undefined && couldBeRendered(details, submitted);
+  const ticked = tickedValues(replaying ? submitted[details.name] : record[details.name]);
+  return { groups: gazetteDetailGroups(record.type, ticked), transgenderMinor: isTransgenderMinor(record.type) };
+}
+
 function optionsFor(field: FieldDef, raw: unknown): EditField["options"] {
   if (!field.enumSet) return [];
   const options = enumOptions(field.enumSet);
+  if (field.kind === "choice") return options.map((option) => ({ ...option, checked: option.value === raw }));
   if (field.kind !== "multiselect") return options;
   const ticked = tickedValues(raw);
   return options.map((option) => ({ ...option, checked: ticked.includes(Number(option.value)) }));

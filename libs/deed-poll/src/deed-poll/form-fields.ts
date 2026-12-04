@@ -25,14 +25,17 @@ import type { NumberFormat } from "./numeric-input.js";
 export const TEXTAREA_MAX_LENGTH = 2000;
 
 /** The control kind, deciding how a field renders and how its POST value coerces. */
-export type FieldKind = "text" | "textarea" | "date" | "number" | "boolean" | "enum" | "multiselect";
+export type FieldKind = "text" | "textarea" | "date" | "number" | "boolean" | "enum" | "multiselect" | "choice";
 
 export interface FieldDef {
   /** The case field name api publishes (also the form input name). */
   name: string;
   label: string;
   kind: FieldKind;
-  /** For kind 'enum'/'multiselect': the LABELS set key (e.g. 'type'). */
+  /**
+   * The LABELS set key (e.g. 'type') for kind 'enum', 'multiselect' or 'choice'. A `choice` is radios: unlike an
+   * `enum` select it has no empty answer, so a body that omits it is absent and anything outside the set is invalid.
+   */
   enumSet?: keyof typeof LABELS;
   /**
    * For kind 'number': `integer` where `UpdateCaseRequest` publishes the field as `integer`/`int32`, otherwise
@@ -46,6 +49,11 @@ export interface FieldDef {
    * into "No" on any save of its tab (review finding R07). `form-fields.test.ts` pins this to the contract.
    */
   nullable?: boolean;
+  /**
+   * The field is drawn inside another field's control rather than on its own, and read-only views show it only while
+   * that field holds this value. The Gazette ticks sit under the "Customise" radio.
+   */
+  revealedBy?: { field: string; value: string };
   /** Read-only on the form (disabled input); never written on save. */
   readOnly?: boolean;
   /** Omit from staff details and edit forms while retaining the field catalogue. */
@@ -71,6 +79,12 @@ export interface FieldDef {
    * still renders (see `queryableField`).
    */
   queryable?: boolean;
+  /**
+   * `false` where api answers **no** condition on the field at all (not just one the chooser declines), so it is left out
+   * of `QUERYABLE_FIELDS` entirely. The Gazette choice and its ticks are such fields: api derives them and publishes
+   * no query column, and a condition naming one would be a 400.
+   */
+  apiQueryable?: boolean;
   /**
    * Which column of the two-column card this field sits in (1 = left, 2 = right,
    * 'full' = spanning both), replicating the Dynamics form's field positions so staff
@@ -337,6 +351,28 @@ const ENROLMENT_TAB: TabDef = {
       fields: [
         { name: "dateEnroled", label: "Date enrolled", kind: "date", column: 1 },
         { name: "daysReceivedToEnroled", label: "Days received to enrolled", kind: "number", readOnly: true, column: 1 },
+        // api derives it from `publishToLondonGazette` and a stored customised flag. The form posts this and never
+        // `publishToLondonGazette`, which api refuses when the pair contradicts.
+        {
+          name: "gazettePublication",
+          label: "Gazette publication",
+          kind: "choice",
+          enumSet: "gazettePublication",
+          queryable: false,
+          apiQueryable: false,
+          notNullable: true,
+          column: 1
+        },
+        {
+          name: "gazetteDetails",
+          label: "Details to publish in The Gazette",
+          kind: "multiselect",
+          enumSet: "gazetteDetails",
+          queryable: false,
+          apiQueryable: false,
+          revealedBy: { field: "gazettePublication", value: "Customise" },
+          column: 1
+        },
         { name: "dateNoticeSentToLondonGazette", label: "Date notice sent to Gazette", kind: "date", column: 1 }
       ]
     }

@@ -67,6 +67,7 @@ export function formatValue(field: FieldDef, raw: unknown): string {
       return raw ? "Yes" : "No";
 
     case "enum":
+    case "choice":
       return formatOption(field, raw);
 
     case "multiselect": {
@@ -125,6 +126,7 @@ function buildSection(section: SectionDef, record: Record<string, unknown>, rule
   const rows: DetailRow[] = [];
   for (const field of section.fields) {
     if (!visible(field, rules)) continue;
+    if (field.revealedBy && record[field.revealedBy.field] !== field.revealedBy.value) continue;
     rows.push({
       key: field.label,
       value: formatValue(field, record[field.name]),

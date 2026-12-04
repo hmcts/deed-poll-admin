@@ -64,6 +64,11 @@ const en = {
   // The witness-shortfall banner's title and its way out. The sentence itself is view-model data, not a
   // label: it interpolates the case's count and api's threshold — see enrolment-requirement.ts.
   bannerTitle: "Important",
+  // The Enrolment tab's Gazette choice, in the business's words. Its option labels are domain strings.
+  gazetteChoiceLegend: "Publication in The Gazette",
+  gazetteChoiceHint: "Please tick the option that applies for publication in The Gazette",
+  gazetteDetailsHint: "If Customise publication is selected, please tick the details that should be published in The Gazette",
+  gazetteTransgenderMinorNote: "First and middle names are never published for a transgender minor.",
   witnessWarningLink: "View the witnesses on this case"
 };
 

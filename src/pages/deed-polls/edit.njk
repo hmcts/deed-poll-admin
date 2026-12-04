@@ -45,7 +45,7 @@
 {% endmacro %}
 
 {% macro field(f, maxLength) %}
-  {% if f.rule.visible %}
+  {% if f.rule.visible and not f.revealedBy %}
     {#
       A macro call returns a SafeString, and an EMPTY SafeString is still truthy — so `{% if err %}`
       marked every date field as errored and emitted a bare "Error:". Test the length instead, and
@@ -62,6 +62,46 @@
         label: { text: f.label },
         value: f.value,
         errorMessage: { text: err } if err | length else undefined
+      }) }}
+    {% elif f.kind == "choice" %}
+      {#
+        The Gazette choice: three radios, with the details to publish revealed beneath "Customise". The ticks are the
+        sibling field `gazetteDetails` (see `revealedBy`), drawn here so they sit inside the reveal; the view model has
+        already limited them to what the case's type can publish and decided each one's `checked`. The reveal's own
+        error, an empty Customise, is shown on the first group, whose id is the one the error summary links to.
+      #}
+      {% set detailsErr = errorFor("gazetteDetails") | trim %}
+      {% set revealHtml %}
+        {% if f.reveal %}
+          {% if f.reveal.transgenderMinor %}
+            <p class="govuk-body">{{ gazetteTransgenderMinorNote }}</p>
+          {% endif %}
+          <p class="govuk-hint">{{ gazetteDetailsHint }}</p>
+          {% for group in f.reveal.groups %}
+            {{ govukCheckboxes({
+              name: "gazetteDetails",
+              idPrefix: "gazetteDetails" if loop.first else "gazetteDetails-" ~ loop.index,
+              classes: "govuk-checkboxes--small",
+              fieldset: { legend: { text: group.heading, classes: "govuk-fieldset__legend--s" } } if group.heading else undefined,
+              errorMessage: { text: "" ~ detailsErr } if (loop.first and detailsErr | length) else undefined,
+              items: group.options
+            }) }}
+          {% endfor %}
+        {% endif %}
+      {% endset %}
+      {% set choiceItems = [] %}
+      {% for option in f.options %}
+        {% set choiceItems = (choiceItems.push({
+          value: option.value, text: option.text, checked: option.checked,
+          conditional: { html: revealHtml } if (option.value == "Customise" and f.reveal) else undefined
+        }), choiceItems) %}
+      {% endfor %}
+      {{ govukRadios({
+        name: f.name, idPrefix: f.name,
+        fieldset: { legend: { text: gazetteChoiceLegend, classes: "govuk-fieldset__legend--s" } },
+        hint: { text: gazetteChoiceHint },
+        errorMessage: { text: err } if err | length else undefined,
+        items: choiceItems
       }) }}
     {% elif f.kind == "enum" %}
       {{ govukSelect({

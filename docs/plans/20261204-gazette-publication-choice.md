@@ -2,7 +2,7 @@
 
 ## Overview
 
-Status: in progress (Task 1 done).
+Status: in progress (Tasks 1 and 2 done).
 
 The business asked for a per-case choice of what goes to the Gazette, so nothing is published that should not be. Steve
 agreed the design on 2026-12-04, and the api half is merged (hmcts/deed-poll-api#294, `31ec96b`). This is the **admin
@@ -220,12 +220,12 @@ as the signal and stops the run.
 
 ### Task 2: The Enrolment tab
 
-- [ ] Add the fields, labels and the code map; render the radios with the conditional reveal and the grouped
+- [x] Add the fields, labels and the code map; render the radios with the conditional reveal and the grouped
   checkboxes; compute checked state in the view model; hide what the type cannot publish and show the
   transgender-minor sentence.
-- [ ] Add the local validation and the redraw rules, drop `publishToLondonGazette` from the Referral tab and its
+- [x] Add the local validation and the redraw rules, drop `publishToLondonGazette` from the Referral tab and its
   posted fields, feed `getFieldRules` from the choice, and update the read-only view's formatting.
-- [ ] Tests: handler and template tests through the real edit handler (an unchanged save writes back exactly what is
+- [x] Tests: handler and template tests through the real edit handler (an unchanged save writes back exactly what is
   stored; a refused save redraws as submitted; neither tab posts `publishToLondonGazette`), and axe.
 
 ### Task 3: The lists and the review panel

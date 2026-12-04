@@ -175,3 +175,104 @@ describe("edit tab direction notice", () => {
     expect(results.violations.map((each) => each.id)).toEqual([]);
   });
 });
+
+describe("edit tab Gazette publication choice", () => {
+  const CUSTOMISED = { ...found, gazettePublication: "Customise", gazetteDetails: [1, 7] };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(findDeedPoll).mockResolvedValue(CUSTOMISED as never);
+    vi.mocked(findReferrals).mockResolvedValue([] as never);
+  });
+
+  const document = (markup: string) => new JSDOM(markup).window.document;
+
+  it("should draw three radios in the business's words, with the stored choice checked and the details revealed under Customise", async () => {
+    const doc = document(await page());
+
+    const radios = [...doc.querySelectorAll<HTMLInputElement>('input[name="gazettePublication"]')];
+    expect(radios.map((radio) => radio.value)).toEqual(["Publish", "DoNotPublish", "Customise"]);
+    expect(radios.find((radio) => radio.checked)?.value).toBe("Customise");
+    expect(doc.body.textContent).toContain("Please tick the option that applies for publication in The Gazette");
+    expect(doc.body.textContent).toContain("If Customise publication is selected, please tick the details that should be published in The Gazette");
+    const ticks = [...doc.querySelectorAll<HTMLInputElement>('input[name="gazetteDetails"]')];
+    expect(ticks).toHaveLength(27);
+    expect(ticks.filter((tick) => tick.checked).map((tick) => tick.value)).toEqual(["1", "7"]);
+    expect(doc.querySelector(".govuk-radios__conditional")?.contains(ticks[0])).toBe(true);
+  });
+
+  it("should sit under Days received to enrolled and draw the details once, not as a field of their own", async () => {
+    const markup = await page();
+
+    expect(markup.indexOf("Days received to enrolled")).toBeLessThan(markup.indexOf("Publication in The Gazette"));
+    expect(markup.match(/Details to publish in The Gazette/g)).toBeNull();
+  });
+
+  it("should offer a minor no marital status or applicant address, and a transgender minor no first or middle names, saying why", async () => {
+    vi.mocked(findDeedPoll).mockResolvedValue({ ...CUSTOMISED, type: "MinorTransgender", gazetteDetails: [7] } as never);
+
+    const doc = document(await page());
+
+    const values = [...doc.querySelectorAll<HTMLInputElement>('input[name="gazetteDetails"]')].map((tick) => tick.value);
+    for (const code of ["5", "6", "8", "9", "11", "15", "16", "17", "18", "19"]) expect(values).not.toContain(code);
+    expect(values).toContain("27");
+    expect(doc.body.textContent).toContain("First and middle names are never published for a transgender minor.");
+  });
+
+  it("should not say it for an adult", async () => {
+    expect(await page()).not.toContain("never published for a transgender minor");
+  });
+
+  it("should not draw the Referral tab's old Publish to Gazette tick-box on any tab", async () => {
+    for (const tab of FORM_TABS.filter((t) => !t.subgrid).map((t) => t.id)) {
+      expect(await page(tab)).not.toContain("publishToLondonGazette");
+    }
+  });
+
+  it("should show an empty Customise as an error on the first tick, which the summary links to", async () => {
+    const res = pageResponse();
+    await POST(pageRequest({ params: { id: "case-1", tab: "enrolment" }, body: { gazettePublication: "Customise" }, accessToken: "caseworker-token" }), res);
+
+    const doc = document(html(res.render.mock.calls[0][1]));
+
+    expect(updateDeedPoll).not.toHaveBeenCalled();
+    expect(doc.querySelector('.govuk-error-summary a[href="#gazetteDetails"]')?.textContent).toContain("Tick at least one detail to publish");
+    expect(doc.querySelector("#gazetteDetails-error")?.textContent).toContain("Tick at least one detail to publish");
+    expect(doc.getElementById("gazetteDetails")).not.toBeNull();
+  });
+
+  it("should redraw a refused save as submitted", async () => {
+    vi.mocked(findDeedPoll).mockResolvedValue({ ...found, gazettePublication: "Publish", gazetteDetails: [] } as never);
+    const res = pageResponse();
+    await POST(
+      pageRequest({
+        params: { id: "case-1", tab: "enrolment" },
+        body: { gazettePublication: "Customise", gazetteDetails: ["3"], "dateEnroled-day": "99", "dateEnroled-month": "1", "dateEnroled-year": "2026" },
+        accessToken: "caseworker-token"
+      }),
+      res
+    );
+
+    const doc = document(html(res.render.mock.calls[0][1]));
+
+    expect(doc.querySelector<HTMLInputElement>('input[name="gazettePublication"]:checked')?.value).toBe("Customise");
+    expect([...doc.querySelectorAll<HTMLInputElement>('input[name="gazetteDetails"]:checked')].map((tick) => tick.value)).toEqual(["3"]);
+  });
+
+  // The conditional reveal's upstream waiver: govuk-frontend sets aria-expanded on the radio, which axe reports as
+  // aria-allowed-attr. Same rule and element the Master's decision waives in judicial.spec.ts.
+  it("should have no axe violations beyond the upstream reveal waiver", { timeout: 30_000 }, async () => {
+    const dom = new JSDOM(await page(), { runScripts: "outside-only" });
+    dom.window.eval(axe.source);
+    const main = dom.window.document.getElementById("main-content");
+    if (!main) throw new Error("no main-content");
+
+    const results = await (dom.window as unknown as { axe: typeof axe }).axe.run(main, { rules: { "color-contrast": { enabled: false } } });
+    dom.window.close();
+
+    const unexpected = results.violations.filter(
+      (each) => !(each.id === "aria-allowed-attr" && each.nodes.every((node) => node.target.join(" ").includes("gazettePublication")))
+    );
+    expect(unexpected.map((each) => each.id)).toEqual([]);
+  });
+});
