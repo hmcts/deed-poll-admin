@@ -28,7 +28,10 @@ describe("deed-poll/query-fields", () => {
   describe("QUERYABLE_FIELDS", () => {
     it("should offer every case field, so a field added to the form becomes queryable without a second edit", () => {
       // The drift guard: enumerating the queryable fields separately is what this test exists to prevent.
-      const caseFields = CASE_FIELD_TABS.flatMap((tab) => tab.sections.flatMap((section) => section.fields)).map((field) => field.name);
+      // Bar the two Gazette publication fields, which api derives and answers no condition on (`apiQueryable: false`).
+      const caseFields = CASE_FIELD_TABS.flatMap((tab) => tab.sections.flatMap((section) => section.fields))
+        .filter((field) => field.apiQueryable !== false)
+        .map((field) => field.name);
 
       expect(QUERYABLE_FIELDS.map((field) => field.name)).toEqual([...caseFields, ...NON_FORM_QUERYABLE_FIELDS.map((field) => field.name)]);
     });

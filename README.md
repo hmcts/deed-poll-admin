@@ -196,6 +196,10 @@ case's previous-system decision and directions), with a warning when the Master 
 the standard publication; the Enrolment edit tab shows the same notice. Neither adds a check or
 changes `publishToLondonGazette`. The ready list and the selection list draw an orange "Master directed changes"
 tag beside a case's reference when api's `publicationChangesDirected` is true (api#291); it informs and gates nothing.
+A caseworker chooses Publish, Do not publish or Customise on the Enrolment tab (ticking, under Customise, only the
+details the case's type can publish), and a purple "Customised publication" tag marks a Customise case on both lists.
+The per-case review's "What will be published" panel lists, from api's `gazetteWithheld`, what the sheet will leave
+blank, including a transgender minor's first and middle names; it informs and gates nothing.
 One email contains spreadsheet download links. Changed data invalidates review;
 a lost response offers a status check using the original request identity. A send waits at most 20 s
 for the API, so a slower one shows as an unknown outcome that the status check recovers. If the request

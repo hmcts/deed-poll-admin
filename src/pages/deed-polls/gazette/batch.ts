@@ -1,5 +1,6 @@
 import {
   buildCaseList,
+  buildGazetteWithheld,
   type Caller,
   can,
   ForbiddenError,
@@ -41,6 +42,10 @@ const en = {
   reviewed: "Reviewed",
   unreviewed: "Review required",
   publicationChanges: "Master directed changes",
+  sheetEverything: "Everything on the sheet will be published for this case.",
+  sheetWithheld: "These details will be left blank on the Gazette sheet:",
+  sheetHeading: "What will be published",
+  customisedPublication: "Customised publication",
   select: "Select",
   previous: "Previous page",
   next: "Next page",
@@ -108,6 +113,10 @@ const cy = {
   reviewed: "Wedi’i adolygu",
   unreviewed: "Angen adolygiad",
   publicationChanges: "Master directed changes",
+  sheetEverything: "Everything on the sheet will be published for this case.",
+  sheetWithheld: "These details will be left blank on the Gazette sheet:",
+  sheetHeading: "What will be published",
+  customisedPublication: "Customised publication",
   select: "Dewis",
   previous: "Y dudalen flaenorol",
   next: "Y dudalen nesaf",
@@ -279,15 +288,10 @@ async function confirmSelection(req: Request, res: Response, journey: GazetteJou
   }
 }
 
-// The resend's three codes cannot answer a first send; if api ever did, the page says the check could not be made.
-function firstSendRefusal(code: GazetteRefusalError["refusal"]["code"]): keyof typeof en {
-  return code in en ? (code as keyof typeof en) : "unavailable";
-}
-
 // Catch operation failures within each step, without reclassifying rejected render/submit promises.
 function operationFailed(req: Request, res: Response, journey: GazetteJourney, error: unknown) {
   if (error instanceof ForbiddenError || error instanceof UnauthorizedError) throw error;
-  if (error instanceof GazetteRefusalError) return render(req, res, { ...journey, phase: "refused" }, firstSendRefusal(error.refusal.code));
+  if (error instanceof GazetteRefusalError) return render(req, res, { ...journey, phase: "refused" }, pageCodeFor(error.refusal.code));
   console.error("Gazette review or preview unavailable");
   return render(req, res, null, "unavailable");
 }
@@ -309,11 +313,17 @@ async function submit(req: Request, res: Response, journey: GazetteJourney) {
   } catch (error) {
     if (error instanceof ForbiddenError || error instanceof UnauthorizedError) throw error;
     if (error instanceof GazetteRefusalError) {
-      return render(req, res, error.refusal.code === "REQUEST_KEY_REUSED" ? null : { ...journey, phase: "refused" }, firstSendRefusal(error.refusal.code));
+      return render(req, res, error.refusal.code === "REQUEST_KEY_REUSED" ? null : { ...journey, phase: "refused" }, pageCodeFor(error.refusal.code));
     }
     console.error("Gazette submission outcome unknown");
     return render(req, res, { ...journey, phase: "recover" }, "unknown");
   }
+}
+
+// api's resend refusals (BATCH_NOT_SENT, FILES_UNAVAILABLE, RESEND_IN_PROGRESS) belong to the resend page
+// (requests/[batchId]/resend.ts), so one reaching a first send takes the generic "sending is unavailable" sentence.
+function pageCodeFor(code: GazetteRefusalError["refusal"]["code"]): keyof typeof en {
+  return code in en ? (code as keyof typeof en) : "GAZETTE_UNAVAILABLE";
 }
 
 async function render(req: Request, res: Response, journey: GazetteJourney | null, error?: keyof typeof en, record?: Awaited<ReturnType<typeof findDeedPoll>>) {
@@ -330,6 +340,9 @@ async function render(req: Request, res: Response, journey: GazetteJourney | nul
     phase === "review" && record
       ? await loadDirectionNotice(record.id, Promise.resolve(record), callerFromRequest(req), res.locals.locale as string | undefined)
       : null;
+  // From the detail the review already holds, so no read is added. api's own list, never a rule restated here.
+  // A case now set to Do not publish has nothing on the sheet, so claiming "everything" would be false.
+  const withheldDetails = phase === "review" && record && record.gazettePublication !== "DoNotPublish" ? buildGazetteWithheld(record.gazetteWithheld) : null;
   const { errorId, heading, status } = pagePresentation(phase, content, error);
   res.status(status).render("deed-polls/gazette/batch", {
     en,
@@ -342,6 +355,7 @@ async function render(req: Request, res: Response, journey: GazetteJourney | nul
     page,
     record,
     directionNotice,
+    withheldDetails,
     // A Team leader sends batches but the recipient is the Delivery Manager's setting, behind MANAGE_PROCESS_CONFIG.
     showRecipientSettings: can(userFromRequest(req), MANAGE_PROCESS_CONFIG),
     selectedCount: content.countFor(journey?.selected.length ?? 0),

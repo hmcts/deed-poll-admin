@@ -112,6 +112,21 @@ describe("Gazette ready list", () => {
     expect(findGazetteReadyCases).toHaveBeenCalledOnce();
   });
 
+  it("should tag only Customise rows, in words, beside the Master tag", async () => {
+    vi.mocked(findGazetteReadyCases).mockResolvedValue({
+      ...PAGE,
+      cases: [
+        { ...RECORD, publicationChangesDirected: true, gazettePublication: "Customise" },
+        { ...RECORD, id: "case-2", displayReference: "SECOND", gazettePublication: "DoNotPublish" }
+      ]
+    } as never);
+    const { markup } = await render();
+    const rows = markup.split("<tr").filter((row) => row.includes("<td"));
+    expect(rows[0]).toMatch(/Master directed changes\s*<\/strong>\s*<strong class="govuk-tag govuk-tag--purple">\s*Customised publication\s*<\/strong>/);
+    expect(rows[1]).not.toContain("Customised publication");
+    expect(findGazetteReadyCases).toHaveBeenCalledOnce();
+  });
+
   it("should draw no tag when the flag is absent", async () => {
     const { markup } = await render();
     expect(markup).not.toContain("Master directed changes");

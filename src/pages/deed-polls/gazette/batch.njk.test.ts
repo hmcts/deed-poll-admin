@@ -57,6 +57,7 @@ const RECORD = {
   oldForename: "Former",
   oldMiddleName: "Old middle",
   oldSurname: "Name",
+  gazetteWithheld: [] as string[],
   notes: [],
   witnesses: [],
   documents: []
@@ -299,7 +300,11 @@ it.each([
   "CASE_RESERVED",
   "REQUEST_KEY_REUSED",
   "CONFIRMATION_EXPIRED",
-  "GAZETTE_UNAVAILABLE"
+  "GAZETTE_UNAVAILABLE",
+  // api's resend refusals: admin has no resend page, so they take the generic sentence rather than none.
+  "BATCH_NOT_SENT",
+  "FILES_UNAVAILABLE",
+  "RESEND_IN_PROGRESS"
 ] as const)("should show localised %s and never silently retry", async (code) => {
   const check = await confirmation();
   vi.mocked(sendGazetteSelection).mockRejectedValue(new GazetteRefusalError({ kind: "gazette-refusal", code, conflicts: [] }));
@@ -309,6 +314,9 @@ it.each([
   expect(result.markup.includes('value="again"')).toBe(code !== "REQUEST_KEY_REUSED");
   expect(sendGazetteSelection).toHaveBeenCalledTimes(1);
   expect(result.markup).toContain("/deed-polls/gazette/requests");
+  if (code === "BATCH_NOT_SENT" || code === "FILES_UNAVAILABLE" || code === "RESEND_IN_PROGRESS") {
+    expect(result.markup).toContain("Gazette sending is unavailable");
+  }
 });
 
 it("should preserve off-page selections when navigating and reviewing another application", async () => {
@@ -681,6 +689,96 @@ describe("the selection list's Master-directed tag", () => {
 
     const { markup } = await render();
 
+    const dom = new JSDOM(markup, { runScripts: "outside-only" });
+    dom.window.eval(axe.source);
+    const main = dom.window.document.getElementById("main-content");
+    if (!main) throw new Error("no main-content");
+    const results = await (dom.window as unknown as { axe: typeof axe }).axe.run(main, { rules: { "color-contrast": { enabled: false } } });
+    dom.window.close();
+    expect(results.violations.map((each) => each.id)).toEqual([]);
+  });
+});
+
+describe("the selection list's Customised publication tag", () => {
+  it("should tag only Customise rows, in words, beside the Master tag, with no extra reads", async () => {
+    vi.mocked(findGazetteReadyCases).mockResolvedValue({
+      cases: [
+        { ...RECORD, publicationChangesDirected: true, gazettePublication: "Customise" },
+        { ...RECORD, id: "case-2", displayReference: "SECOND", gazettePublication: "Publish" }
+      ],
+      page: 1,
+      size: 25,
+      total: 2,
+      totalPages: 1
+    } as never);
+
+    const list = await render();
+
+    const rows = list.markup.split("<tr").filter((row) => row.includes("<td"));
+    expect(rows[0]).toMatch(/Master directed changes\s*<\/strong>\s*<strong class="govuk-tag govuk-tag--purple">\s*Customised publication\s*<\/strong>/);
+    expect(rows[1]).not.toContain("Customised publication");
+    expect(findReferrals).not.toHaveBeenCalled();
+    expect(findDeedPoll).not.toHaveBeenCalled();
+  });
+});
+
+describe("the review's Gazette sheet panel", () => {
+  const review = async () => {
+    const list = await render();
+    return render({ journey: list.journey, action: `review:${ID}` });
+  };
+
+  it("should say everything will be published when api withholds nothing", async () => {
+    const { markup } = await review();
+
+    expect(markup).toContain('data-gazette-sheet="everything"');
+    expect(markup).toContain("Everything on the sheet will be published for this case.");
+  });
+
+  it("should draw no sheet panel when the case is now set to Do not publish", async () => {
+    vi.mocked(findDeedPoll).mockResolvedValue({ ...RECORD, gazettePublication: "DoNotPublish", gazetteWithheld: [] } as never);
+
+    const { markup } = await review();
+
+    expect(markup).not.toContain("data-gazette-sheet");
+    expect(markup).not.toContain("Everything on the sheet");
+  });
+
+  it("should list what api withholds by label, for a transgender minor with no Customise", async () => {
+    vi.mocked(findDeedPoll).mockResolvedValue({
+      ...RECORD,
+      type: "MinorTransgender",
+      gazetteWithheld: ["newForename", "newMiddleName", "oldForename", "oldMiddleName"]
+    } as never);
+
+    const { markup } = await review();
+
+    expect(markup).toContain('data-gazette-sheet="withheld"');
+    expect(markup).toContain("These details will be left blank on the Gazette sheet:");
+    for (const label of ["New forename", "New middle name", "Old forename", "Old middle name"]) expect(markup).toContain(`<li>${label}</li>`);
+    expect(markup).not.toContain("Everything on the sheet");
+  });
+
+  it("should draw a long list in full and make no read beyond the review's own", async () => {
+    vi.mocked(findDeedPoll).mockResolvedValue({
+      ...RECORD,
+      gazetteWithheld: ["maritalStatus", "nationality", "applicantPostcode", "representativeName", "representativePostcode", "applicantEmail"]
+    } as never);
+
+    const { markup } = await review();
+
+    expect((markup.match(/<li>/g) ?? []).length).toBeGreaterThanOrEqual(6);
+    expect(markup).toContain("<li>Marital status</li>");
+    expect(findReferrals).toHaveBeenCalledTimes(1);
+  });
+
+  it("should draw no panel on the selection list", async () => {
+    expect((await render()).markup).not.toContain("data-gazette-sheet");
+  });
+
+  it("should have no axe violations with the panel drawn", { timeout: 30_000 }, async () => {
+    vi.mocked(findDeedPoll).mockResolvedValue({ ...RECORD, gazetteWithheld: ["newForename"] } as never);
+    const { markup } = await review();
     const dom = new JSDOM(markup, { runScripts: "outside-only" });
     dom.window.eval(axe.source);
     const main = dom.window.document.getElementById("main-content");

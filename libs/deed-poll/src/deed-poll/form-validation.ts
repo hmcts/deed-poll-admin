@@ -1,5 +1,6 @@
 import type { FieldDef } from "./form-fields.js";
 import { fieldInputMessage, readDateInput, readFieldInput } from "./form-input.js";
+import { GAZETTE_DETAILS_EMPTY } from "./gazette-publication.js";
 
 /** One error, addressed to a field so the form can render it in place. */
 export interface FormError {
@@ -31,7 +32,9 @@ export interface FormError {
 export function collectFormErrors(body: Record<string, unknown>, fields: FieldDef[]): FormError[] {
   const position = new Map(fields.map((field, index) => [field.name, index]));
   const inputErrors = fields.filter((field) => field.kind !== "date" && !field.readOnly).flatMap((field) => invalidInput(field, body));
-  return [...collectDateErrors(body, fields), ...inputErrors].sort((a, b) => (position.get(a.field) ?? 0) - (position.get(b.field) ?? 0));
+  return [...collectDateErrors(body, fields), ...inputErrors, ...emptyCustomise(body, fields)].sort(
+    (a, b) => (position.get(a.field) ?? 0) - (position.get(b.field) ?? 0)
+  );
 }
 
 /**
@@ -48,6 +51,17 @@ export function collectFormErrors(body: Record<string, unknown>, fields: FieldDe
  */
 export function collectDateErrors(body: Record<string, unknown>, fields: FieldDef[]): FormError[] {
   return fields.filter((field) => field.kind === "date" && !field.readOnly).flatMap((field) => invalidDateInput(field, body));
+}
+
+/**
+ * The choice and its ticks are one decision: Customise with nothing ticked is refused on the ticks, in api's own
+ * sentence, before any write. Only when the ticks themselves read as valid, so a refused value is not also called empty.
+ */
+function emptyCustomise(body: Record<string, unknown>, fields: FieldDef[]): FormError[] {
+  const details = fields.find((field) => field.revealedBy !== undefined && field.kind === "multiselect");
+  if (!details?.revealedBy || body[details.revealedBy.field] !== details.revealedBy.value) return [];
+  const input = readFieldInput(details, body);
+  return input.kind === "valid" && Array.isArray(input.value) && input.value.length === 0 ? [{ field: details.name, message: GAZETTE_DETAILS_EMPTY }] : [];
 }
 
 function invalidInput(field: FieldDef, body: Record<string, unknown>): FormError[] {

@@ -179,7 +179,7 @@
             }
           },
           {
-            "description": "An order, as `field:asc|desc`. The direction may be omitted and defaults to ascending. Sortable fields are the columns the list shows: referencenumber, displayReference, dateOfApplication, inPerson, postCounter, feeReference, dateReceived, type, maritalStatus, minorDateOfBirth, ageOfMinor, ageOfMinorMonths, parents, privacy, state, currentReferralState, urgency, urgencyreason, onlineApplicationReference, retainPermanently, awaitingFurtherDocsInfo, newForename, newMiddleName, newSurname, oldForename, oldMiddleName, oldSurname, applicantBuildingNoName, applicantAddress1, applicantAddress2, applicantTownCity, applicantPostcode, applicantEmail, applicantTelephone, representativeName, representativeCompany, representativeEmail, representativeTelephone, representativeBuildingNoName, representativeAddress1, representativeAddress2, representativeTownCity, representativePostcode, nationality, nationalitySection, nationalitySectionOther, dateOfDeclaration, referToMasterChoice, dateReadyForMaster, dateReferred, referralNotes, masterName, masterDirections, masterDecision, masterDateOfDecision, dateDecisionDirectionsReceived, publishToLondonGazette, signatureRequestedDate, signatureReceivedDate, dateEnroled, dateNoticeSentToLondonGazette, dateReturned, returnReason, refundAmount, dateOfRefund, refundReference, awaitingConfirmationSince, createdOn, modifiedOn, createdBy, modifiedBy. Defaults to newest first, except on the `awaitingConfirmation` filter, which defaults to `awaitingConfirmationSince:asc` -- longest wait first.",
+            "description": "An order, as `field:asc|desc`. The direction may be omitted and defaults to ascending. Sortable fields are the columns the list shows: referencenumber, displayReference, dateOfApplication, inPerson, postCounter, feeReference, dateReceived, type, maritalStatus, minorDateOfBirth, ageOfMinor, ageOfMinorMonths, parents, privacy, state, currentReferralState, urgency, urgencyreason, onlineApplicationReference, retainPermanently, awaitingFurtherDocsInfo, newForename, newMiddleName, newSurname, oldForename, oldMiddleName, oldSurname, applicantBuildingNoName, applicantAddress1, applicantAddress2, applicantTownCity, applicantPostcode, applicantEmail, applicantTelephone, representativeName, representativeCompany, representativeEmail, representativeTelephone, representativeBuildingNoName, representativeAddress1, representativeAddress2, representativeTownCity, representativePostcode, nationality, nationalitySection, nationalitySectionOther, dateOfDeclaration, referToMasterChoice, dateReadyForMaster, dateReferred, referralNotes, masterName, masterDirections, masterDecision, masterDateOfDecision, dateDecisionDirectionsReceived, signatureRequestedDate, signatureReceivedDate, dateEnroled, dateNoticeSentToLondonGazette, dateReturned, returnReason, refundAmount, dateOfRefund, refundReference, publishToLondonGazette, awaitingConfirmationSince, createdOn, modifiedOn, createdBy, modifiedBy. Defaults to newest first, except on the `awaitingConfirmation` filter, which defaults to `awaitingConfirmationSince:asc` -- longest wait first.",
             "in": "query",
             "name": "sort",
             "required": false,
@@ -2906,7 +2906,7 @@
     },
     "/caseworker/process-settings": {
       "get": {
-        "description": "Requires caseworker-deedpoll-delivery-manager (MANAGE_PROCESS_CONFIG). Seeded with a processing window of 10080 minutes (7 days), a 48-hour reminder interval, a cap of 10 referrals sent per window across all Masters, and referral windows of 07:00-10:30 and 14:00-14:30 Europe/London, and a 14-day application deletion grace period, at revision 0 with null attribution.",
+        "description": "Requires caseworker-deedpoll-delivery-manager (MANAGE_PROCESS_CONFIG). Seeded with a processing window of 10080 minutes (7 days), a 48-hour reminder interval, a cap of 10 referrals sent per window across all Masters, and referral windows of 07:00-10:30 and 14:00-14:30 Europe/London, and a 14-day application deletion grace period and 30 days' draft retention, at revision 0 with null attribution.",
         "operationId": "getProcessSettings",
         "responses": {
           "200": {
@@ -2927,7 +2927,7 @@
         "tags": ["caseworker-process-settings-controller"]
       },
       "put": {
-        "description": "Requires caseworker-deedpoll-delivery-manager (MANAGE_PROCESS_CONFIG). Supply the revision read with the form; a stale revision returns 409 with no change, even when the value already matches. A change increments revision, records attribution and is audited. Saving the current values at the current revision is a no-op. referralClaimExpiryMinutes (the processing window: how long a Master has to give a direction before the referral is unassigned) and revision are required. The other settings are optional for one release: an absent one keeps its stored value, and each changed setting writes its own history row. Window times are HH:mm on the quarter hour, each window starting before it ends and the morning window ending before the afternoon one starts. A new processing window applies from the next sweep; saving it releases nothing itself, and raising it never restores a referral already released. A new deletionGraceDays applies only to application deletions confirmed after it; a request already confirmed keeps the date it was given.",
+        "description": "Requires caseworker-deedpoll-delivery-manager (MANAGE_PROCESS_CONFIG). Supply the revision read with the form; a stale revision returns 409 with no change, even when the value already matches. A change increments revision, records attribution and is audited. Saving the current values at the current revision is a no-op. referralClaimExpiryMinutes (the processing window: how long a Master has to give a direction before the referral is unassigned) and revision are required. The other settings are optional for one release: an absent one keeps its stored value, and each changed setting writes its own history row. Window times are HH:mm on the quarter hour, each window starting before it ends and the morning window ending before the afternoon one starts. A new processing window applies from the next sweep; saving it releases nothing itself, and raising it never restores a referral already released. A new deletionGraceDays applies only to application deletions confirmed after it; a request already confirmed keeps the date it was given. A new draftRetentionDays applies only to citizens' drafts saved after it.",
         "operationId": "updateProcessSettings",
         "requestBody": {
           "content": {
@@ -3318,6 +3318,263 @@
           }
         },
         "tags": ["caseworker-saved-query-controller"]
+      }
+    },
+    "/citizen/applications": {
+      "get": {
+        "operationId": "listCitizenApplications",
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ApplicationSummaryResponse"
+                  }
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "description": "No service token, no citizen bearer, or a bearer for another client."
+          },
+          "403": {
+            "description": "The calling service is not deed_poll_web."
+          },
+          "429": {
+            "description": "This caller has used this operation's allowance for the current window. Wait the number of seconds in Retry-After before trying again. Only refused when rate limiting is enforced. The body is the usual error object, in fixed wording.",
+            "headers": {
+              "Retry-After": {
+                "description": "Whole seconds until the window ends.",
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "CitizenAuthorization": [],
+            "ServiceAuthorization": []
+          }
+        ],
+        "summary": "The caller's drafts, newest first",
+        "tags": ["citizen-application-controller"]
+      },
+      "post": {
+        "description": "At most 10 drafts per citizen: an eleventh is 409 TOO_MANY_DRAFTS.",
+        "operationId": "createCitizenApplication",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateApplicationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationResponse"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "401": {
+            "description": "No service token, no citizen bearer, or a bearer for another client."
+          },
+          "403": {
+            "description": "The calling service is not deed_poll_web."
+          },
+          "429": {
+            "description": "This caller has used this operation's allowance for the current window. Wait the number of seconds in Retry-After before trying again. Only refused when rate limiting is enforced. The body is the usual error object, in fixed wording.",
+            "headers": {
+              "Retry-After": {
+                "description": "Whole seconds until the window ends.",
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "CitizenAuthorization": [],
+            "ServiceAuthorization": []
+          }
+        ],
+        "summary": "Start a draft application with its first page",
+        "tags": ["citizen-application-controller"]
+      }
+    },
+    "/citizen/applications/{id}": {
+      "delete": {
+        "operationId": "deleteCitizenApplication",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "No service token, no citizen bearer, or a bearer for another client."
+          },
+          "403": {
+            "description": "The calling service is not deed_poll_web."
+          },
+          "429": {
+            "description": "This caller has used this operation's allowance for the current window. Wait the number of seconds in Retry-After before trying again. Only refused when rate limiting is enforced. The body is the usual error object, in fixed wording.",
+            "headers": {
+              "Retry-After": {
+                "description": "Whole seconds until the window ends.",
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "CitizenAuthorization": [],
+            "ServiceAuthorization": []
+          }
+        ],
+        "summary": "Delete one of the caller's drafts",
+        "tags": ["citizen-application-controller"]
+      },
+      "get": {
+        "operationId": "getCitizenApplication",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "description": "No service token, no citizen bearer, or a bearer for another client."
+          },
+          "403": {
+            "description": "The calling service is not deed_poll_web."
+          },
+          "429": {
+            "description": "This caller has used this operation's allowance for the current window. Wait the number of seconds in Retry-After before trying again. Only refused when rate limiting is enforced. The body is the usual error object, in fixed wording.",
+            "headers": {
+              "Retry-After": {
+                "description": "Whole seconds until the window ends.",
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "CitizenAuthorization": [],
+            "ServiceAuthorization": []
+          }
+        ],
+        "summary": "One of the caller's drafts",
+        "tags": ["citizen-application-controller"]
+      },
+      "patch": {
+        "description": "A null answer removes its field. A stale revision is 409 STALE_REVISION.",
+        "operationId": "saveCitizenApplication",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveApplicationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "description": "No service token, no citizen bearer, or a bearer for another client."
+          },
+          "403": {
+            "description": "The calling service is not deed_poll_web."
+          },
+          "429": {
+            "description": "This caller has used this operation's allowance for the current window. Wait the number of seconds in Retry-After before trying again. Only refused when rate limiting is enforced. The body is the usual error object, in fixed wording.",
+            "headers": {
+              "Retry-After": {
+                "description": "Whole seconds until the window ends.",
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "CitizenAuthorization": [],
+            "ServiceAuthorization": []
+          }
+        ],
+        "summary": "Save one page of a draft",
+        "tags": ["citizen-application-controller"]
       }
     },
     "/judicial/referrals": {
@@ -3852,6 +4109,53 @@
           }
         }
       },
+      "ApplicationResponse": {
+        "type": "object",
+        "properties": {
+          "answers": {
+            "$ref": "#/components/schemas/JsonNode"
+          },
+          "citizenship": {
+            "$ref": "#/components/schemas/JsonNode"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "progress": {
+            "$ref": "#/components/schemas/JsonNode"
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "ApplicationSummaryResponse": {
+        "type": "object",
+        "properties": {
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "AssignReferralRequest": {
         "additionalProperties": true,
         "description": "Moves a referral already sent to a Master to another. Requires caseworker-deedpoll-team-leader or caseworker-deedpoll-delivery-manager (ALLOCATE_REFERRALS), while the referral is Claimed (sent, waiting for a direction), at any time, inside a referral window or not. It takes no place in any window and checks no cap: the referral keeps the window it was sent in. The Master it already has is a no-op that records nothing. Otherwise the referral's processing window and its reminders restart from now.",
@@ -4038,6 +4342,26 @@
           },
           "feeReference": {
             "type": "string"
+          },
+          "gazetteDetails": {
+            "type": "array",
+            "description": "The sheet columns a Customise case publishes, as option-set numbers; empty otherwise.",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          "gazettePublication": {
+            "type": "string",
+            "description": "What goes to the Gazette for this case: Publish, DoNotPublish, or Customise (only the ticked details). Derived from publishToLondonGazette, which stays for existing clients.",
+            "enum": ["Publish", "DoNotPublish", "Customise"]
+          },
+          "gazetteWithheld": {
+            "type": "array",
+            "description": "The case fields whose cells are blank on this case's Gazette sheet: the unticked details of a Customise case, and for a transgender minor the old and new forenames and middle names. Computed by the same rule the sheet uses; empty when nothing is withheld. It informs the reviewer and gates nothing.",
+            "items": {
+              "type": "string"
+            }
           },
           "iHaveSubscribed": {
             "type": "array",
@@ -4306,6 +4630,11 @@
           "displayReference": {
             "type": "string"
           },
+          "gazettePublication": {
+            "type": "string",
+            "description": "What goes to the Gazette for this case: Publish, DoNotPublish, or Customise.",
+            "enum": ["Publish", "DoNotPublish", "Customise"]
+          },
           "id": {
             "type": "string"
           },
@@ -4435,6 +4764,20 @@
           }
         }
       },
+      "CreateApplicationRequest": {
+        "type": "object",
+        "properties": {
+          "answers": {
+            "$ref": "#/components/schemas/JsonNode"
+          },
+          "citizenship": {
+            "$ref": "#/components/schemas/JsonNode"
+          },
+          "progress": {
+            "$ref": "#/components/schemas/JsonNode"
+          }
+        }
+      },
       "CreateBankHolidayRequest": {
         "additionalProperties": false,
         "properties": {
@@ -4538,6 +4881,17 @@
           },
           "feeReference": {
             "type": ["string", "null"]
+          },
+          "gazetteDetails": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          "gazettePublication": {
+            "type": "string",
+            "enum": ["Publish", "DoNotPublish", "Customise"]
           },
           "iHaveSubscribed": {
             "type": "array",
@@ -5629,6 +5983,7 @@
           }
         }
       },
+      "JsonNode": {},
       "JudicialApplicationView": {
         "type": "object",
         "properties": {
@@ -6536,6 +6891,13 @@
             "maximum": 90,
             "minimum": 1
           },
+          "draftRetentionDays": {
+            "type": "integer",
+            "format": "int32",
+            "description": "How long a citizen's saved draft application is kept after its last save, in days. A change applies only to drafts saved after it.",
+            "maximum": 90,
+            "minimum": 1
+          },
           "morningWindowEnd": {
             "type": "string",
             "description": "The morning referral window's end, Europe/London, HH:mm.",
@@ -6891,6 +7253,24 @@
         },
         "required": ["recipientRevision"]
       },
+      "SaveApplicationRequest": {
+        "type": "object",
+        "properties": {
+          "answers": {
+            "$ref": "#/components/schemas/JsonNode"
+          },
+          "citizenship": {
+            "$ref": "#/components/schemas/JsonNode"
+          },
+          "progress": {
+            "$ref": "#/components/schemas/JsonNode"
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "SavedCaseResponse": {
         "type": "object",
         "properties": {
@@ -7002,6 +7382,19 @@
           },
           "feeReference": {
             "type": "string"
+          },
+          "gazetteDetails": {
+            "type": "array",
+            "description": "The sheet columns a Customise case publishes, as option-set numbers; empty otherwise.",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          "gazettePublication": {
+            "type": "string",
+            "description": "What goes to the Gazette for this case: Publish, DoNotPublish, or Customise (only the ticked details). Derived from publishToLondonGazette, which stays for existing clients.",
+            "enum": ["Publish", "DoNotPublish", "Customise"]
           },
           "iHaveSubscribed": {
             "type": "array",
@@ -7419,6 +7812,17 @@
           "feeReference": {
             "type": ["string", "null"]
           },
+          "gazetteDetails": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          "gazettePublication": {
+            "type": "string",
+            "enum": ["Publish", "DoNotPublish", "Customise"]
+          },
           "iHaveSubscribed": {
             "type": "array",
             "items": {
@@ -7603,6 +8007,13 @@
       "UpdateGazetteSettingsRequest": {
         "additionalProperties": false,
         "properties": {
+          "draftRetentionDays": {
+            "type": "integer",
+            "format": "int32",
+            "description": "How long a citizen's saved draft application is kept after its last save, in whole days, from 1 to 90. A change applies only to drafts saved after it. Optional for one release; absent leaves it unchanged, null is refused.",
+            "maximum": 90,
+            "minimum": 1
+          },
           "recipientEmail": {
             "type": "string",
             "description": "One email address; outer whitespace is trimmed. Local part is at most 64 characters. Null and blank are refused.",
@@ -7822,6 +8233,18 @@
       }
     },
     "securitySchemes": {
+      "CitizenAuthorization": {
+        "bearerFormat": "JWT",
+        "description": "The citizen's own IDAM access token, issued to the deed-poll-web client. Its userinfo uid owns the drafts. A staff token is refused.",
+        "scheme": "bearer",
+        "type": "http"
+      },
+      "ServiceAuthorization": {
+        "description": "The calling service's S2S token, as 'Bearer <token>'. Only deed_poll_web is admitted; another service is 403.",
+        "in": "header",
+        "name": "ServiceAuthorization",
+        "type": "apiKey"
+      },
       "bearerAuth": {
         "bearerFormat": "JWT",
         "description": "A forwarded IDAM access token.",

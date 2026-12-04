@@ -108,9 +108,313 @@
         },
         "tags": ["caseworker-ccd-attempt-controller"]
       }
+    },
+    "/citizen/applications": {
+      "get": {
+        "operationId": "listCitizenApplications",
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ApplicationSummaryResponse"
+                  }
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "description": "No service token, no citizen bearer, or a bearer for another client."
+          },
+          "403": {
+            "description": "The calling service is not deed_poll_web."
+          },
+          "429": {
+            "description": "This caller has used this operation's allowance for the current window. Wait the number of seconds in Retry-After before trying again. Only refused when rate limiting is enforced. The body is the usual error object, in fixed wording.",
+            "headers": {
+              "Retry-After": {
+                "description": "Whole seconds until the window ends.",
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "CitizenAuthorization": [],
+            "ServiceAuthorization": []
+          }
+        ],
+        "summary": "The caller's drafts, newest first",
+        "tags": ["citizen-application-controller"]
+      },
+      "post": {
+        "description": "At most 10 drafts per citizen: an eleventh is 409 TOO_MANY_DRAFTS.",
+        "operationId": "createCitizenApplication",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateApplicationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationResponse"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "401": {
+            "description": "No service token, no citizen bearer, or a bearer for another client."
+          },
+          "403": {
+            "description": "The calling service is not deed_poll_web."
+          },
+          "429": {
+            "description": "This caller has used this operation's allowance for the current window. Wait the number of seconds in Retry-After before trying again. Only refused when rate limiting is enforced. The body is the usual error object, in fixed wording.",
+            "headers": {
+              "Retry-After": {
+                "description": "Whole seconds until the window ends.",
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "CitizenAuthorization": [],
+            "ServiceAuthorization": []
+          }
+        ],
+        "summary": "Start a draft application with its first page",
+        "tags": ["citizen-application-controller"]
+      }
+    },
+    "/citizen/applications/{id}": {
+      "delete": {
+        "operationId": "deleteCitizenApplication",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "No service token, no citizen bearer, or a bearer for another client."
+          },
+          "403": {
+            "description": "The calling service is not deed_poll_web."
+          },
+          "429": {
+            "description": "This caller has used this operation's allowance for the current window. Wait the number of seconds in Retry-After before trying again. Only refused when rate limiting is enforced. The body is the usual error object, in fixed wording.",
+            "headers": {
+              "Retry-After": {
+                "description": "Whole seconds until the window ends.",
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "CitizenAuthorization": [],
+            "ServiceAuthorization": []
+          }
+        ],
+        "summary": "Delete one of the caller's drafts",
+        "tags": ["citizen-application-controller"]
+      },
+      "get": {
+        "operationId": "getCitizenApplication",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "description": "No service token, no citizen bearer, or a bearer for another client."
+          },
+          "403": {
+            "description": "The calling service is not deed_poll_web."
+          },
+          "429": {
+            "description": "This caller has used this operation's allowance for the current window. Wait the number of seconds in Retry-After before trying again. Only refused when rate limiting is enforced. The body is the usual error object, in fixed wording.",
+            "headers": {
+              "Retry-After": {
+                "description": "Whole seconds until the window ends.",
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "CitizenAuthorization": [],
+            "ServiceAuthorization": []
+          }
+        ],
+        "summary": "One of the caller's drafts",
+        "tags": ["citizen-application-controller"]
+      },
+      "patch": {
+        "description": "A null answer removes its field. A stale revision is 409 STALE_REVISION.",
+        "operationId": "saveCitizenApplication",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveApplicationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "description": "No service token, no citizen bearer, or a bearer for another client."
+          },
+          "403": {
+            "description": "The calling service is not deed_poll_web."
+          },
+          "429": {
+            "description": "This caller has used this operation's allowance for the current window. Wait the number of seconds in Retry-After before trying again. Only refused when rate limiting is enforced. The body is the usual error object, in fixed wording.",
+            "headers": {
+              "Retry-After": {
+                "description": "Whole seconds until the window ends.",
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "CitizenAuthorization": [],
+            "ServiceAuthorization": []
+          }
+        ],
+        "summary": "Save one page of a draft",
+        "tags": ["citizen-application-controller"]
+      }
     }
   },
   "schemas": {
+    "ApplicationResponse": {
+      "type": "object",
+      "properties": {
+        "answers": {
+          "$ref": "#/components/schemas/JsonNode"
+        },
+        "citizenship": {
+          "$ref": "#/components/schemas/JsonNode"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "expires_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "progress": {
+          "$ref": "#/components/schemas/JsonNode"
+        },
+        "revision": {
+          "type": "integer",
+          "format": "int32"
+        }
+      }
+    },
+    "ApplicationSummaryResponse": {
+      "type": "object",
+      "properties": {
+        "expires_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
     "CcdAttemptCountResponse": {
       "type": "object",
       "properties": {
@@ -185,6 +489,39 @@
           "enum": ["Pending", "Claimed", "AwaitingConfirmation", "Linked", "NeedsRepair"]
         },
         "tries": {
+          "type": "integer",
+          "format": "int32"
+        }
+      }
+    },
+    "CreateApplicationRequest": {
+      "type": "object",
+      "properties": {
+        "answers": {
+          "$ref": "#/components/schemas/JsonNode"
+        },
+        "citizenship": {
+          "$ref": "#/components/schemas/JsonNode"
+        },
+        "progress": {
+          "$ref": "#/components/schemas/JsonNode"
+        }
+      }
+    },
+    "JsonNode": {},
+    "SaveApplicationRequest": {
+      "type": "object",
+      "properties": {
+        "answers": {
+          "$ref": "#/components/schemas/JsonNode"
+        },
+        "citizenship": {
+          "$ref": "#/components/schemas/JsonNode"
+        },
+        "progress": {
+          "$ref": "#/components/schemas/JsonNode"
+        },
+        "revision": {
           "type": "integer",
           "format": "int32"
         }

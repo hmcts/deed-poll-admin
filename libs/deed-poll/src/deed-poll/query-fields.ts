@@ -36,6 +36,8 @@ const OPERATORS_BY_KIND: Record<FieldKind, QueryOperator[]> = {
   date: ["is", "before", "after", "between", "isEmpty", "isNotEmpty"],
   number: ["is", "gt", "lt", "between", "isEmpty", "isNotEmpty"],
   enum: ["is", "isOneOf", "isEmpty", "isNotEmpty"],
+  // Radios over an option set, so it compares as an enum would; api answers no condition on the one field of this kind.
+  choice: ["is", "isOneOf", "isEmpty", "isNotEmpty"],
   multiselect: ["contains", "isEmpty", "isNotEmpty"],
   boolean: ["is"]
 };
@@ -88,7 +90,7 @@ export const OPERATOR_LABELS: Record<QueryOperator, string> = {
  * whole of the first part of this list and the drift guard is untouched.
  */
 export const QUERYABLE_FIELDS: FieldDef[] = [
-  ...CASE_FIELD_TABS.flatMap((tab) => tab.sections.flatMap((section) => section.fields)),
+  ...CASE_FIELD_TABS.flatMap((tab) => tab.sections.flatMap((section) => section.fields)).filter((field) => field.apiQueryable !== false),
   ...NON_FORM_QUERYABLE_FIELDS
 ];
 
