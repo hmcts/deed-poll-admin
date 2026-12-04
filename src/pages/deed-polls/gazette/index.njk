@@ -24,7 +24,7 @@
   {% else %}
     {% set rows = [] %}
     {% for c in cases %}
-      {% set referenceCell %}<a class="govuk-link" href="{{ c.id | casePath }}">{{ c.reference }}</a>{% if c.publicationChangesDirected %} {{ govukTag({ text: publicationChanges, classes: "govuk-tag--orange" }) }}{% endif %}{% endset %}
+      {% set referenceCell %}<a class="govuk-link" href="{{ c.id | casePath }}">{{ c.reference }}</a>{% if c.publicationChangesDirected %} {{ govukTag({ text: publicationChanges, classes: "govuk-tag--orange" }) }}{% endif %}{% if c.isCustomisedPublication %} {{ govukTag({ text: customisedPublication, classes: "govuk-tag--purple" }) }}{% endif %}{% endset %}
       {% set privacyCell %}
         {% if c.isPrivate %}{{ govukTag({ text: c.privacy, classes: "govuk-tag--red" }) }}{% else %}{{ c.privacy }}{% endif %}
       {% endset %}

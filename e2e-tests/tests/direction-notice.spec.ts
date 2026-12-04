@@ -110,7 +110,12 @@ async function directedCase(request: APIRequestContext, label: string): Promise<
   return { caseId, reference, master: (await directed.json()).decidedBy ?? master.judge };
 }
 
+// govuk-frontend sets aria-expanded on a radio that reveals a conditional panel, which axe reports as
+// aria-allowed-attr; the Enrolment tab's Customise radio does so. Waived by rule and element, as judicial.spec.ts does.
+const UPSTREAM_RADIO_REVEAL = ["aria-allowed-attr: #gazettePublication-3"];
+
 async function accessible(page: Page): Promise<void> {
   const results = await new AxeBuilder({ page }).withTags(WCAG).analyze();
-  expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`)).toEqual([]);
+  const found = results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`);
+  expect(found.filter((finding) => !UPSTREAM_RADIO_REVEAL.includes(finding))).toEqual([]);
 }

@@ -58,11 +58,44 @@ function bodyFor(tabId: string): Record<string, string> {
 function valueFor(field: FieldDef): string {
   if (field.kind === "number") return "1";
   if (field.kind === "boolean") return "true";
-  if ((field.kind === "multiselect" || field.kind === "enum") && field.enumSet) return enumOptions(field.enumSet)[0].value;
+  if ((field.kind === "multiselect" || field.kind === "enum" || field.kind === "choice") && field.enumSet) return enumOptions(field.enumSet)[0].value;
   return "value";
 }
 
 describe("case edit tab page", () => {
+  describe("Gazette publication choice", () => {
+    it.each(FORM_TABS.filter((t) => !t.subgrid).map((t) => t.id))("should not post publishToLondonGazette when saving the %s tab", async (tab) => {
+      vi.mocked(findDeedPoll).mockResolvedValue(found as never);
+      vi.mocked(updateDeedPoll).mockResolvedValue(found as never);
+
+      await POST(request(tab, { ...bodyFor(tab), publishToLondonGazette: "true" }), response());
+
+      const patch = vi.mocked(updateDeedPoll).mock.calls[0]?.[1] as Record<string, unknown> | undefined;
+      expect(patch).toBeDefined();
+      expect(patch).not.toHaveProperty("publishToLondonGazette");
+    });
+
+    it("should send the choice and the ticks as numbers on the Enrolment tab", async () => {
+      const res = response();
+
+      await POST(request("enrolment", { ...bodyFor("enrolment"), gazettePublication: "Customise", gazetteDetails: ["3", "7"] }), res);
+
+      expect(vi.mocked(updateDeedPoll).mock.calls[0][1]).toMatchObject({ gazettePublication: "Customise", gazetteDetails: [3, 7] });
+    });
+
+    it("should refuse Customise with nothing ticked before any write, redrawing the choice", async () => {
+      const res = response();
+
+      await POST(request("enrolment", { ...bodyFor("enrolment"), gazettePublication: "Customise", gazetteDetails: undefined }), res);
+
+      expect(updateDeedPoll).not.toHaveBeenCalled();
+      expect(res.status).toHaveBeenCalledWith(400);
+      expect(res.render.mock.calls[0][1].errors).toEqual([
+        { field: "gazetteDetails", message: "Tick at least one detail to publish, or choose Do not publish." }
+      ]);
+    });
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
     process.env.NODE_ENV = "test";

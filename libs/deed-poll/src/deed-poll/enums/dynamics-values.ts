@@ -243,6 +243,59 @@ export const AND_ALSO_MY_OLD_LABEL: Record<number, string> = {
 };
 
 /**
+ * What goes to the Gazette for a case (api#294): the radios' labels, in the business's words. The keys are api's
+ * `gazettePublication` members.
+ */
+export const GAZETTE_PUBLICATION_LABEL: Record<string, string> = {
+  Publish: "Publish in The Gazette",
+  DoNotPublish: "Do Not Publish in The Gazette",
+  Customise: "Customise publication in The Gazette"
+};
+
+/**
+ * The details a Customise case may publish, keyed by api's sheet-column code (1 to 27). The labels are admin's own short
+ * ones, read under the headings of `GAZETTE_DETAIL_GROUPS`.
+ */
+export const GAZETTE_DETAIL_LABEL: Record<number, string> = {
+  1: "Display reference",
+  2: "Date of application",
+  3: "Date enrolled",
+  4: "Type",
+  5: "New forename",
+  6: "New middle name",
+  7: "New surname",
+  8: "Old forename",
+  9: "Old middle name",
+  10: "Old surname",
+  11: "Marital status",
+  12: "Nationality",
+  13: "Section",
+  14: "Section (other)",
+  15: "Building number/name",
+  16: "Address line 1",
+  17: "Address line 2",
+  18: "Town/city",
+  19: "Postcode",
+  20: "Name",
+  21: "Company",
+  22: "Building number/name",
+  23: "Address line 1",
+  24: "Address line 2",
+  25: "Town/city",
+  26: "Postcode",
+  27: "Email"
+};
+
+/** The business's headings for the details, in the order the form lists them. `heading: null` is the ungrouped run. */
+export const GAZETTE_DETAIL_GROUPS: { heading: string | null; codes: number[] }[] = [
+  { heading: null, codes: [1, 2, 3, 4, 11] },
+  { heading: "Names", codes: [5, 6, 7, 8, 9, 10] },
+  { heading: "Applicant address and contact details", codes: [27, 15, 16, 17, 18, 19] },
+  { heading: "Nationality", codes: [12, 13, 14] },
+  { heading: "Representative address and contact details", codes: [20, 21, 22, 23, 24, 25, 26] }
+];
+
+/**
  * Aggregate of all label maps, keyed by a short set name the Nunjucks `label`
  * filter uses (e.g. `{{ case.type | label('type') }}`). Single source for the UI.
  */
@@ -261,7 +314,9 @@ export const LABELS = {
   currentReferralState: CURRENT_REFERRAL_STATE_LABEL,
   iShall: I_SHALL_LABEL,
   iHaveSubscribed: I_HAVE_SUBSCRIBED_LABEL,
-  andAlsoMyOld: AND_ALSO_MY_OLD_LABEL
+  andAlsoMyOld: AND_ALSO_MY_OLD_LABEL,
+  gazettePublication: GAZETTE_PUBLICATION_LABEL,
+  gazetteDetails: GAZETTE_DETAIL_LABEL
 } as const;
 
 /** Build a reverse map (Dynamics int -> enum member) for imports. */

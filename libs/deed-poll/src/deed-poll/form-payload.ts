@@ -49,6 +49,9 @@ export function buildUpdatePatch(body: Record<string, unknown>, fields: FieldDef
   const patch: Record<string, unknown> = {};
   for (const { field, input } of readings) {
     if (input.kind !== "valid" || (input.value === null && field.notNullable)) continue;
+    // Choice and ticks are one decision: ticks go only with the choice that uses them, since an unticked box is
+    // absent too and api clears them for any other choice.
+    if (field.revealedBy && body[field.revealedBy.field] !== field.revealedBy.value) continue;
     patch[field.name] = input.value;
   }
   return patch;

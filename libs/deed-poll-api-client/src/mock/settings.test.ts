@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { getGazetteSettings, updateGazetteSettings } from "../api/client.js";
+import { getGazetteSettings, updateGazetteSettings, updateProcessSettings } from "../api/client.js";
 import { GAZETTE_RECIPIENT_EMAIL_PATTERN } from "../api/wire.js";
 import { type RunningMockApi, startMockApi } from "./server.js";
 
@@ -89,5 +89,29 @@ describe("Gazette recipient settings adapter and mock", () => {
       ok: false,
       error: { kind: "unavailable" }
     });
+  });
+});
+
+describe("what the settings saves send", () => {
+  it("should never send draftRetentionDays, which api made optional and admin has no control for", async () => {
+    const bodies: unknown[] = [];
+    const real = globalThis.fetch;
+    globalThis.fetch = (async (input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => {
+      if (init?.method === "PUT") bodies.push(JSON.parse(String(init.body)));
+      return real(input, init);
+    }) as typeof fetch;
+
+    try {
+      const gazette = await updateGazetteSettings({ recipientEmail: "lg@example.com", revision: 0 }, config());
+      const process = await updateProcessSettings({ referralClaimExpiryMinutes: 10080, revision: 0 }, config());
+
+      expect(gazette.ok).toBe(true);
+      expect(process.ok).toBe(true);
+    } finally {
+      globalThis.fetch = real;
+    }
+
+    expect(bodies).toHaveLength(2);
+    for (const body of bodies) expect(Object.keys(body as object)).not.toContain("draftRetentionDays");
   });
 });

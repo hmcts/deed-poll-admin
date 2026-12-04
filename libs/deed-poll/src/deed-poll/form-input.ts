@@ -37,6 +37,8 @@ export function readFieldInput(field: FieldDef, body: Record<string, unknown>): 
       return readMultiselect(raw, field);
     case "enum":
       return readSelect(raw, field);
+    case "choice":
+      return readChoice(raw, field);
     default:
       return readTextInput(raw, field);
   }
@@ -76,6 +78,7 @@ export function fieldInputMessage(field: FieldDef, input?: FieldInput): string {
     case "multiselect":
       return `Select only options from the list for ${field.label}`;
     case "enum":
+    case "choice":
       return `Select an option from the list for ${field.label}`;
     default:
       return `Enter a single value for ${field.label}`;
@@ -102,6 +105,11 @@ function readSelect(raw: unknown, field: FieldDef): FieldInput {
   // api, and after its refusal the select could not redraw it.
   if (raw === "") return { kind: "valid", value: null };
   return optionValues(field).has(raw) ? { kind: "valid", value: raw } : { kind: "invalid" };
+}
+
+function readChoice(raw: unknown, field: FieldDef): FieldInput {
+  if (raw === undefined) return { kind: "absent" };
+  return typeof raw === "string" && optionValues(field).has(raw) ? { kind: "valid", value: raw } : { kind: "invalid" };
 }
 
 function readMultiselect(raw: unknown, field: FieldDef): FieldInput {

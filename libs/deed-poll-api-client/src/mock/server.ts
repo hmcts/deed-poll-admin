@@ -207,6 +207,7 @@ import {
   type MockNotification,
   type MockScenario
 } from "./fixtures.js";
+import { applyGazetteWrite, type GazetteWrite, gazettePublicationOf, gazetteWithheldFor, seededGazette } from "./gazette-publication.js";
 import { createGazetteRequests } from "./gazette-requests.js";
 import { isMiKpi, managementInformation } from "./management-information.js";
 import { createMasters } from "./masters.js";
@@ -365,6 +366,9 @@ const CASE_DEFAULTS = {
   migratedRecord: false,
   retainPermanently: false,
   publishToLondonGazette: true,
+  // api#294's stored half of the choice, beside the boolean: `gazettePublication` is derived from the three.
+  gazetteCustomised: false,
+  gazetteDetails: [] as number[],
   // Present and null rather than absent, because api publishes the column either way: a page reading it off a
   // case it has never referred should see the value api sends, not the one a missing JSON key produces.
   currentReferralState: null,
@@ -982,9 +986,17 @@ export function createMockApi(options: MockApiOptions = {}): MockApi {
     if (!parsed.success) return send(res, 400, fieldErrorsFrom(parsed.error.issues));
     if (MOCK_SCENARIOS[scenario].caseWrite === "reject") return send(res, 400, MOCK_WRITE_REJECTION);
 
-    const patch = parsed.data as Partial<MockCase>;
+    const { gazettePublication, gazetteDetails, ...rest } = parsed.data;
+    const patch = rest as Partial<MockCase>;
     const dateErrors = dateRuleErrors(patch);
     if (dateErrors.length > 0) return send(res, 400, { error: "Case dates are inconsistent", errors: dateErrors });
+
+    const gazette = applyGazetteWrite(
+      { publishToLondonGazette: true, gazetteCustomised: false, gazetteDetails: [] },
+      { gazettePublication, gazetteDetails, publishToLondonGazette: patch.publishToLondonGazette },
+      patch.type
+    );
+    if (!gazette.ok) return send(res, 400, { error: "Gazette publication is invalid", errors: gazette.errors });
 
     // api derives the year before it touches the counter, so a create with no Date Received consumes no
     // serial. The refusal is attributed to the field, which is what the new-case form renders it against.
@@ -1004,6 +1016,7 @@ export function createMockApi(options: MockApiOptions = {}): MockApi {
     const record: MockCase = {
       ...CASE_DEFAULTS,
       ...patch,
+      ...gazette.stored,
       id: randomUUID(),
       referencenumber: serial,
       displayReference: `${prefixFor(patch.type)}${year}-${String(serial).padStart(REFERENCE_SERIAL_DIGITS, "0")}`,
@@ -1035,7 +1048,14 @@ export function createMockApi(options: MockApiOptions = {}): MockApi {
     // pair is valid or not depending on the other, which it may never mention. Then gated, as api's
     // `applyGazetteGate` and `applyMinorGate` gate the merged record: admin leaves a field its rules hide out
     // of the patch (review finding R02), so this is what clears one.
-    const merged = writeGates({ ...record, ...(parsed.data as Partial<MockCase>) });
+    const { gazettePublication, gazetteDetails, ...rest } = parsed.data;
+    const gazette = applyGazetteWrite(
+      record,
+      { gazettePublication, gazetteDetails, publishToLondonGazette: rest.publishToLondonGazette },
+      rest.type ?? record.type
+    );
+    if (!gazette.ok) return send(res, 400, { error: "Gazette publication is invalid", errors: gazette.errors });
+    const merged = writeGates({ ...record, ...(rest as Partial<MockCase>), ...gazette.stored });
     const dateErrors = dateRuleErrors(merged);
     if (dateErrors.length > 0) return send(res, 400, { error: "Case dates are inconsistent", errors: dateErrors });
 
@@ -1233,8 +1253,17 @@ export function createMockApi(options: MockApiOptions = {}): MockApi {
     action: string | undefined
   ): Promise<void> {
     if (referralId === undefined) {
-      if (method === "GET")
-        return send(res, 200, [...record.referrals].sort((left, right) => right.createdOn.getTime() - left.createdOn.getTime()).map(toWireReferral));
+      if (method === "GET") {
+        // Newest first; two raised in one millisecond keep the later insertion first, as `newestFirst` does for notes.
+        const newest = record.referrals
+          .map((referral, at) => ({ referral, at }))
+          .sort((left, right) => right.referral.createdOn.getTime() - left.referral.createdOn.getTime() || right.at - left.at);
+        return send(
+          res,
+          200,
+          newest.map((entry) => toWireReferral(entry.referral))
+        );
+      }
       if (method === "POST") return createReferral(req, res, record);
       return send(res, 405, { error: `no such route: ${method} on referrals` });
     }
@@ -2193,7 +2222,12 @@ export function createMockApi(options: MockApiOptions = {}): MockApi {
       documents: [],
       referrals: [],
       notifications: [],
-      ...body
+      ...body,
+      // A seed that names the choice (or its stored half) gets the columns that follow it, with none of a write's
+      // refusals; any other seed keeps the boolean it was given, null included.
+      ...(body && ("gazettePublication" in body || "gazetteCustomised" in body || "gazetteDetails" in body)
+        ? seededGazette({ ...(body as GazetteWrite & { gazetteCustomised?: boolean }) }, body.type)
+        : {})
     };
     // A case seeded WITH referrals gets its column from them, for the reason every transition recomputes it:
     // the two disagreeing is the one thing a count over the column cannot be tested against. A case seeded
@@ -2764,7 +2798,8 @@ function toSummary(record: MockCase): unknown {
     // and never 1, and `null` for a case waiting for nothing, which is nearly every row. On EVERY row rather than
     // only the waiting tab's: which table shows it is the app's choice about space, not api's about availability.
     daysAwaitingConfirmation: daysBetween(record.awaitingConfirmationSince, new Date()),
-    publicationChangesDirected: publicationChangesDirected(record)
+    publicationChangesDirected: publicationChangesDirected(record),
+    gazettePublication: gazettePublicationOf(record)
   };
 }
 
@@ -2940,13 +2975,22 @@ function toSaved(record: MockCase): unknown {
   // only under `/caseworker/cases/{id}/referrals`, and what the case itself carries is `currentReferralState`.
   // The notifications are the same, under `/caseworker/cases/{id}/emails` — and there is no column on the case
   // saying an email has been sent, so nothing here is derived from them either.
-  const { notes: _notes, witnesses: _witnesses, documents: _documents, referrals: _referrals, notifications: _notifications, ...fields } = record;
+  const {
+    notes: _notes,
+    witnesses: _witnesses,
+    documents: _documents,
+    referrals: _referrals,
+    notifications: _notifications,
+    gazetteCustomised: _gazetteCustomised,
+    ...fields
+  } = record;
 
   return {
     ...isoDates(fields),
     daysReceivedToEnroled: daysBetween(record.dateReceived, record.dateEnroled),
     daysReceivedToReturned: daysBetween(record.dateReceived, record.dateReturned),
-    publicationChangesDirected: publicationChangesDirected(record)
+    publicationChangesDirected: publicationChangesDirected(record),
+    gazettePublication: gazettePublicationOf(record)
   };
 }
 
@@ -2960,6 +3004,7 @@ function toSaved(record: MockCase): unknown {
 function toDetail(record: MockCase): unknown {
   return {
     ...(toSaved(record) as object),
+    gazetteWithheld: gazetteWithheldFor(record.type, record),
     notes: record.notes.map(toWireNote),
     witnesses: record.witnesses.map(toWireWitness),
     documents: record.documents.map(toWireDocument)
@@ -4202,7 +4247,9 @@ export interface RunningMockApi extends MockApi {
  * always populates are tightened to non-null — a stored case with no `state` or no `createdOn` is not a
  * state api can be in, so the mock should not be able to represent one either.
  */
-export type MockCase = Omit<WireSavedCase, "daysReceivedToEnroled" | "daysReceivedToReturned" | "state" | "createdOn" | "modifiedOn"> & {
+export type MockCase = Omit<WireSavedCase, "daysReceivedToEnroled" | "daysReceivedToReturned" | "state" | "createdOn" | "modifiedOn" | "gazettePublication"> & {
+  /** Whether the publication is Customise; `gazettePublication` is derived from this and `publishToLondonGazette`. */
+  gazetteCustomised: boolean;
   state: CaseState;
   createdOn: Date;
   modifiedOn: Date;

@@ -93,7 +93,7 @@ pre-send phase that alone outlasts 30 s still ends on the gateway's page, having
 a 5 s floor nothing is sent: the confirm step or the recovery page re-renders with the same journey and key, saying
 nothing was sent or checked (`docs/plans/completed/20261021-r03b-gazette-send-deadline.md`).
 
-`yarn test:gazette` runs eleven browser journeys, the settings page's three included, against a fresh mock on 3216 and this app on 3316,
+`yarn test:gazette` runs twelve browser journeys, the settings page's three and the publication choice's one included, against a fresh mock on 3216 and this app on 3316,
 using Redis on 6316/database 1 and local IDAM on 5556. It is separate from `yarn test:e2e` because its
 empty-state check must never reset a shared developer mock. See README for prerequisites.
 The standalone mock resolves missing token roles from local IDAM userinfo (override with
@@ -1118,6 +1118,38 @@ both show the direction (plan `docs/plans/20261201-referral-direction-warning.md
   `yarn test:e2e`, because sending a referral to a Master moves the mock's clock into a window and may raise its cap.
   `DIRECTION_NOTICE_REDIS_URL` points the app at a Redis other than 6379.
 - **Welsh is pending**: `src/direction-notice` is on the extractor's `INCLUDE`, and its `cy` mirrors `en`.
+
+## Gazette publication choice
+
+A case's Gazette publication is a three-way choice, set on the Enrolment tab (plan
+`docs/plans/20261204-gazette-publication-choice.md`; api#294, merged as `31ec96b`, **deploy api first**). Facts that span
+several files:
+
+- **The form posts `gazettePublication` and `gazetteDetails`, never `publishToLondonGazette`.** api refuses a contradicting
+  pair with a 400, so the old "Publish to Gazette" tick-box is gone from the form (the retired Referral tab keeps the
+  field only in the catalogue). `publishToLondonGazette` stays in the wire types and the mock, and `getFieldRules`'s
+  publish argument is `gazettePublication !== "DoNotPublish"`. The choice is three radios under "Days received to
+  enrolled"; the details are checkboxes in a conditional reveal under Customise, all posting as `gazetteDetails` with
+  api's sheet-column codes (1 to 27) as values (`GAZETTE_DETAIL_LABEL`, `GAZETTE_DETAIL_GROUPS`).
+- **Choice and ticks are one decision, and a missing value is never "publish everything".** Customise with nothing ticked
+  is refused by `collectFormErrors` on `gazetteDetails` in api's sentence before any write. `gazettePublication`,
+  `gazetteDetails` and `gazetteWithheld` are strict on the case detail response, so a response without one is a contract
+  failure shown as "could not be loaded". On the summary `gazettePublication` is nullish and means no tag.
+- **The form offers only what the type can publish, and api stays authoritative.** A minor's list omits marital status and
+  the applicant's address; a transgender minor's also omits codes 5, 6, 8 and 9 with a sentence saying why.
+  `gazetteDetailGroups` restates api's `GazettePublicationRule` as presentation; api drops any other tick, and the review
+  shows api's own `gazetteWithheld`, never a rule computed here. Adult Transgender has no automatic rule: the caseworker
+  unticks the first names under Customise after the Master's direction.
+- **The lists show a "Customised publication" tag (purple) from the summary alone, beside "Master directed changes".** It
+  is drawn only when `gazettePublication` is `Customise`, so a transgender minor on plain Publish shows **no** tag on the
+  lists: the summary carries only the choice, and the per-case review is where that rule is visible.
+- **The review's "What will be published" panel adds no read.** It is drawn from `gazetteWithheld` on the case detail the
+  review already holds, labelled from the field catalogue (`buildGazetteWithheld`), for every reviewed case. It informs
+  and gates nothing: no check, no change to selection, confirmation or send.
+- **The spec refresh also carried api#292 and #293, which admin does not adopt.** The resend and citizen-draft operations
+  are never called or mocked; `draftRetentionDays` is optional on the settings requests and the settings save never sends
+  it. See `SPEC-PROVENANCE.md`.
+- **Welsh is pending**: the new page strings' `cy` mirrors `en`; field and option labels are English-only domain strings.
 
 ## Case creation
 

@@ -33,6 +33,11 @@ import { validateGazetteRecipientEmail } from "./gazette-recipient-email.js";
  * generated ones. `contract.test.ts` asserts every member against the spec, so a member added at either
  * end fails rather than going silently missing from a label map.
  */
+/**
+ * What goes to the Gazette for a case (api#294): everything on the sheet, nothing, or only the ticked details. api derives
+ * it from `publishToLondonGazette` and a stored customised flag, and a write sets both.
+ */
+export const GAZETTE_PUBLICATION = ["Publish", "DoNotPublish", "Customise"] as const;
 export const DEED_POLL_TYPE = ["Adult", "AdultTransgender", "Minor", "MinorTransgender", "DeedOfRelinquishment", "Unknown"] as const;
 export const DEED_POLL_STATE = [
   "Received",
@@ -254,6 +259,12 @@ const savedCaseSchema = z.object({
   referralNotes: z.string().nullish(),
   publishToLondonGazette: z.boolean(),
 
+  // Strict on both, because this is a privacy control: a response that left either out must be a contract failure,
+  // shown as "could not be loaded", and never read as "publish everything". `gazetteDetails` is the sheet columns a
+  // Customise case publishes, as api's option-set numbers (1 to 27), and is `[]` for the other two choices.
+  gazettePublication: z.enum(GAZETTE_PUBLICATION),
+  gazetteDetails: z.array(z.int()),
+
   // The state of the case's one referral that is not terminal, or null when it has none — api's own
   // denormalisation, never recomputed from the referrals here. Null is the ordinary value: most cases have
   // never been referred, and a case whose referral closed has none live either.
@@ -410,6 +421,12 @@ const caseDetailSchema = savedCaseSchema.extend({
    * parses as an ISO-8601 local date-time, so a re-serialised `Date` (`…Z`) would be refused and a rounded one stale.
    */
   lastChangedOn: z.string().nullish(),
+  /**
+   * The case fields whose cells are blank on this case's Gazette sheet, computed by api with the rule the sheet itself
+   * uses, so admin never restates it. Detail only, and strict for `gazettePublication`'s reason: a missing list must
+   * not read as "nothing withheld".
+   */
+  gazetteWithheld: z.array(z.string()),
   notes: z.array(noteSchema),
   witnesses: z.array(witnessSchema),
   documents: z.array(documentSchema)
@@ -437,7 +454,10 @@ const caseSummarySchema = z.object({
   // value exists.
   daysAwaitingConfirmation: z.int().nullish(),
   // The same value and rule as `savedCaseSchema`'s.
-  publicationChangesDirected: z.boolean().nullish()
+  publicationChangesDirected: z.boolean().nullish(),
+  // Nullish where the case's own responses are strict: on a row it is only a pointer to the review, which reads the
+  // detail, so an absent value means "no tag" and fails nothing.
+  gazettePublication: z.enum(GAZETTE_PUBLICATION).nullish()
 });
 
 /**
@@ -553,6 +573,10 @@ const caseWriteSchema = z.object({
   dateDecisionDirectionsReceived: wireDateTime.nullish(),
   referralNotes: z.string().nullish(),
   publishToLondonGazette: z.boolean().optional(),
+  // api refuses a `publishToLondonGazette` that contradicts `gazettePublication`, so the case form posts this and never
+  // the boolean beside it.
+  gazettePublication: z.enum(GAZETTE_PUBLICATION).optional(),
+  gazetteDetails: z.array(z.int()).optional(),
 
   returnReason: z.string().nullish(),
   refundAmount: z.number().nullish(),
@@ -1060,7 +1084,10 @@ const updateGazetteSettingsSchema = z
       .max(254)
       .superRefine(validateGazetteRecipientEmail)
       .refine((value) => value.indexOf("@") <= 64),
-    revision: z.number().int().nonnegative()
+    revision: z.number().int().nonnegative(),
+    // api's citizen-draft retention, optional for one release. Declared because the document does and the contract test
+    // compares the two; admin never sends it, and no form has a control for it (api: absent leaves it unchanged).
+    draftRetentionDays: z.number().int().min(1).max(90).optional()
   })
   .strict();
 
@@ -1097,6 +1124,8 @@ const processSettingsSchema = z.object({
   afternoonWindowStart: z.string().nullish(),
   afternoonWindowEnd: z.string().nullish(),
   deletionGraceDays: z.number().int(),
+  // api's citizen-draft retention. Read and ignored: nothing here shows or sets it.
+  draftRetentionDays: z.number().int().nullish(),
   revision: z.number().int().nonnegative(),
   updatedAt: wireDateTime.nullish(),
   updatedBy: z.string().nullish()
@@ -1467,7 +1496,11 @@ export const GAZETTE_REFUSAL_CODE = [
   "CASE_RESERVED",
   "REQUEST_KEY_REUSED",
   "CONFIRMATION_EXPIRED",
-  "GAZETTE_UNAVAILABLE"
+  "GAZETTE_UNAVAILABLE",
+  // api#292's resend refusals. Admin has no resend page, so a page that meets one takes its generic Gazette-refusal path.
+  "BATCH_NOT_SENT",
+  "FILES_UNAVAILABLE",
+  "RESEND_IN_PROGRESS"
 ] as const;
 /**
  * Why a document preview was not produced, in api's published order. Each arrives on one status only — 422 for the
@@ -1486,6 +1519,9 @@ const gazetteStatusSchema = z.object({
   adultCount: z.number().int().nonnegative().nullish(),
   minorCount: z.number().int().nonnegative().nullish(),
   sentAt: wireDateTime.nullish(),
+  // api#292's resend facts, read and ignored: admin has no resend page.
+  filesAvailableUntil: wireDateTime.nullish(),
+  resendCount: z.number().int().nonnegative().nullish(),
   failureCode: z.enum(["PREPARATION_FAILED", "CONFIGURATION_INVALID", "PROVIDER_REFUSED", "PRE_SEND_EXPIRED", "SEND_OUTCOME_UNKNOWN"]).nullish()
 });
 const gazettePagingShape = {
@@ -1896,6 +1932,9 @@ export const STRICT_RESPONSE_PROPERTIES: Readonly<Record<string, readonly string
     "migratedRecord",
     "retainPermanently",
     "publishToLondonGazette",
+    "gazettePublication",
+    "gazetteDetails",
+    "gazetteWithheld",
     "iShall",
     "iHaveSubscribed",
     "andAlsoMyOld",
@@ -1903,7 +1942,17 @@ export const STRICT_RESPONSE_PROPERTIES: Readonly<Record<string, readonly string
     "witnesses",
     "documents"
   ],
-  SavedCaseResponse: ["id", "migratedRecord", "retainPermanently", "publishToLondonGazette", "iShall", "iHaveSubscribed", "andAlsoMyOld"],
+  SavedCaseResponse: [
+    "id",
+    "migratedRecord",
+    "retainPermanently",
+    "publishToLondonGazette",
+    "gazettePublication",
+    "gazetteDetails",
+    "iShall",
+    "iHaveSubscribed",
+    "andAlsoMyOld"
+  ],
   NoteResponse: ["id", "note"],
   WitnessResponse: ["id", "declarant"],
   // `documentVersion` is a `long` on api's record (V51's NOT NULL column), so it cannot arrive null.

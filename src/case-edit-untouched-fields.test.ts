@@ -241,7 +241,7 @@ describe("case edit saves leave untouched fields alone", () => {
 
     it("should send no Gazette notice date on an unchanged Enrolment save when the case is not published", async () => {
       // Arrange
-      vi.mocked(findDeedPoll).mockResolvedValue({ ...STORED, ...STORED_HIDDEN, publishToLondonGazette: false } as never);
+      vi.mocked(findDeedPoll).mockResolvedValue({ ...STORED, ...STORED_HIDDEN, gazettePublication: "DoNotPublish" } as never);
       const shown = serialise((await supertest(app).get("/deed-polls/case-1/edit/enrolment")).text);
 
       // Act
@@ -486,6 +486,48 @@ describe("a save enforces the textarea limit the page advertises (R15)", () => {
     // Assert
     expect(saved.status).toBe(302);
     expect(vi.mocked(updateDeedPoll).mock.calls[0][1]).toEqual({ dateReturned: "2026-04-01T00:00:00.000Z", returnReason: "Synthetic reason & more" });
+  });
+});
+
+describe("the Gazette choice on the Enrolment tab round-trips", () => {
+  const CUSTOMISED = { ...STORED, dateEnroled: "2026-04-01T00:00:00.000Z", gazettePublication: "Customise", gazetteDetails: [1, 7, 27] };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    sessionUser = undefined;
+    vi.mocked(findDeedPoll).mockResolvedValue(CUSTOMISED as never);
+    vi.mocked(updateDeedPoll).mockResolvedValue(CUSTOMISED as never);
+    vi.mocked(findReferrals).mockResolvedValue([] as never);
+  });
+
+  it("should write the stored choice and ticks back exactly on an unchanged save, and never publishToLondonGazette", async () => {
+    // Arrange
+    const shown = serialise((await supertest(app).get("/deed-polls/case-1/edit/enrolment")).text);
+
+    // Act
+    const saved = await supertest(app).post("/deed-polls/case-1/edit/enrolment").type("form").send(shown.toString());
+
+    // Assert
+    expect(saved.status).toBe(302);
+    const patch = vi.mocked(updateDeedPoll).mock.calls[0][1];
+    expect(patch).toMatchObject({ gazettePublication: "Customise", gazetteDetails: [1, 7, 27] });
+    expect(patch).not.toHaveProperty("publishToLondonGazette");
+  });
+
+  it("should refuse an unticked Customise, redraw the choice as submitted and write nothing", async () => {
+    // Arrange
+    const shown = serialise((await supertest(app).get("/deed-polls/case-1/edit/enrolment")).text);
+    shown.delete("gazetteDetails");
+
+    // Act
+    const refused = await supertest(app).post("/deed-polls/case-1/edit/enrolment").type("form").send(shown.toString());
+
+    // Assert
+    expect(refused.status).toBe(400);
+    expect(updateDeedPoll).not.toHaveBeenCalled();
+    expect(refused.text).toContain("Tick at least one detail to publish, or choose Do not publish.");
+    expect(radioValues(refused.text, "gazettePublication")).toEqual(["Publish", "DoNotPublish", "Customise"]);
+    expect(refused.text).toMatch(/value="Customise"[^>]*checked/);
   });
 });
 

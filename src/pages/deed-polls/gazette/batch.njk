@@ -24,7 +24,7 @@
           {% for c in cases %}
             {% set choice %}{{ govukCheckboxes({ name: "caseIds", idPrefix: "select-" + loop.index, items: [{ value: c.id, text: select + " " + c.reference, checked: c.isSelected, disabled: not c.isReviewed }] }) }}{% endset %}
             {% set reviewButton %}{{ govukButton({ text: review + " " + c.reference, name: "action", value: "review:" + c.id, classes: "govuk-button--secondary" }) }}{% endset %}
-            {% set referenceCell %}{{ c.reference }}{% if c.publicationChangesDirected %} {{ govukTag({ text: publicationChanges, classes: "govuk-tag--orange" }) }}{% endif %}{% endset %}
+            {% set referenceCell %}{{ c.reference }}{% if c.publicationChangesDirected %} {{ govukTag({ text: publicationChanges, classes: "govuk-tag--orange" }) }}{% endif %}{% if c.isCustomisedPublication %} {{ govukTag({ text: customisedPublication, classes: "govuk-tag--purple" }) }}{% endif %}{% endset %}
             {% set rows = (rows.push([{ html: referenceCell }, { text: c.newForename + " " + c.newSurname }, { text: reviewed if c.isReviewed else unreviewed }, { html: choice }, { html: reviewButton }]), rows) %}
           {% endfor %}
           {% if rows.length %}{{ govukTable({ head: [{ text: reference }, { text: name }, { text: checklist }, { text: select }, { text: review }], rows: rows }) }}{% endif %}
@@ -43,6 +43,17 @@
         {# Above the checklist so the direction is read before the checks are ticked. Its links open a new tab, as the
            application link does, because leaving this page loses the visit's posted state. #}
         {{ drawDirectionNotice(directionNotice, true) }}
+        {% if withheldDetails %}
+          <div class="govuk-!-margin-bottom-6" data-gazette-sheet="{{ 'withheld' if withheldDetails.length else 'everything' }}">
+            <h2 class="govuk-heading-m">{{ sheetHeading }}</h2>
+            {% if withheldDetails.length %}
+              <p class="govuk-body">{{ sheetWithheld }}</p>
+              <ul class="govuk-list govuk-list--bullet">{% for label in withheldDetails %}<li>{{ label }}</li>{% endfor %}</ul>
+            {% else %}
+              <p class="govuk-body">{{ sheetEverything }}</p>
+            {% endif %}
+          </div>
+        {% endif %}
         {{ govukCheckboxes({ name: "checks", idPrefix: "checks", fieldset: { legend: { text: checklist } }, items: checks, errorMessage: { text: errorText } if errorText }) }}
         {{ govukButton({ text: saveReview, name: "action", value: "save" }) }}
         {{ govukButton({ text: back, name: "action", value: "back", classes: "govuk-button--secondary" }) }}
