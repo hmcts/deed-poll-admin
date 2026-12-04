@@ -143,7 +143,7 @@ async function refused(req: Request, res: Response, path: string, code: GazetteR
     }
   }
   const sentence = code in en ? (code as keyof typeof en) : "refused";
-  return stopped(res, path, sentence, 409);
+  return stopped(res, path, sentence, code === "GAZETTE_UNAVAILABLE" ? 503 : 409);
 }
 
 function readFailed(res: Response, path: string, error: unknown) {

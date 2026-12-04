@@ -188,7 +188,7 @@ not used as a default recipient. Saving settings sends no email. Deploy the API 
 and migrations (through API PR #93) before this admin version. The request list and
 detail pages show all five outcomes and paged frozen membership, including older batches
 above 100 references. Missing legacy facts stay unknown; failed reads are visibly unavailable.
-No status page offers a resend control. **Review and select applications** opens the
+A Sent batch whose spreadsheets are still kept links to a resend confirmation that shows the saved recipient and sends the email again, with the request page listing each resend; unknown outcomes offer only "Check this resend". Deploy api #292 and #295 first. **Review and select applications** opens the
 mandatory five-item checklist: complete it for each application, select the reviewed
 cases, check the API-confirmed recipient and adult/minor groups, then explicitly send.
 Reviewing one application shows the latest Master's direction above the checklist (or a migrated
@@ -252,7 +252,7 @@ the local IDAM simulator (`yarn idam:build` if its image is missing, then `docke
 and seed it with `yarn idam:users`. Then provide a separate Redis instance on port 6316 (for example,
 `docker run --rm -p 6316:6379 redis:8-alpine`). Run `yarn test:gazette` from this repository root.
 The suite starts/stops its own app on 3316 and fresh mock on 3216, uses Redis database 1, and refuses
-to reuse occupied app/mock ports. All eleven journeys, the three service settings journeys included (the referral-process save, the Masters and bank holidays, and the application deletion grace period), sign in through IDAM and include axe checks; the Delivery Manager
+to reuse occupied app/mock ports. All twelve journeys, the three service settings journeys included (the referral-process save, the Masters and bank holidays, and the application deletion grace period), sign in through IDAM and include axe checks; the Delivery Manager
 read and recipient-settings journeys also check Welsh. The dedicated config keeps the empty-state fixture, and the settings journey's
 referral-process save, out of the shared `yarn test:e2e` suite. It never resets an existing mock. These checks cover ready/history reads, recipient settings (including invalid and stale edits),
 all request outcomes and complete legacy membership, with Welsh and axe checks;

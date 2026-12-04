@@ -162,6 +162,37 @@ describe("resend outcomes", () => {
     expect(second[2]).not.toBe(first);
   });
 
+  it("should stop with no form when the changed recipient has been cleared", async () => {
+    const body = await confirmed();
+    vi.mocked(submitGazetteResend).mockRejectedValue(refusal("RECIPIENT_CHANGED"));
+    vi.mocked(findGazetteResendRecipient).mockResolvedValue({ recipientEmail: null, recipientRevision: 5 } as never);
+
+    const page = await call(body);
+
+    expect(page.res.status).toHaveBeenCalledWith(409);
+    expect(page.markup).not.toContain('name="journey"');
+  });
+
+  it("should say the service is unavailable with a 503 when the changed recipient cannot be re-read", async () => {
+    const body = await confirmed();
+    vi.mocked(submitGazetteResend).mockRejectedValue(refusal("RECIPIENT_CHANGED"));
+    vi.mocked(findGazetteResendRecipient).mockRejectedValue(new Error("down"));
+
+    const page = await call(body);
+
+    expect(page.res.status).toHaveBeenCalledWith(503);
+    expect(page.markup).not.toContain('name="journey"');
+  });
+
+  it("should answer 503 for GAZETTE_UNAVAILABLE and 409 for the other stopped refusals", async () => {
+    const body = await confirmed();
+    vi.mocked(submitGazetteResend).mockRejectedValue(refusal("GAZETTE_UNAVAILABLE"));
+    expect((await call(body)).res.status).toHaveBeenCalledWith(503);
+
+    vi.mocked(submitGazetteResend).mockRejectedValue(refusal("FILES_UNAVAILABLE"));
+    expect((await call(body)).res.status).toHaveBeenCalledWith(409);
+  });
+
   it.each([
     ["FILES_UNAVAILABLE", "no longer kept"],
     ["BATCH_NOT_SENT", "not a sent request"],
