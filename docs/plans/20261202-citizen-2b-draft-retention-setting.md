@@ -68,18 +68,18 @@ it off the Gazette one. Its document is **already generated** at `/tmp/gazette-r
 `a7d9362e00622c19bee6ca9269dc80d2ff26e0576e5f80f72c762984b530207d`), taken 2026-12-05 from api branch `fix/draft-retention-spec-body`, head
 `3893f8f4`, on master `0e7ee88b`. **#296 is unmerged**, so the source is a branch head: record that, and say to regenerate from its merge commit
 once it merges and note whether it is byte-identical. Do not run the api's build.
-- [ ] Refresh `libs/deed-poll-api-client/openapi.json` from that file (2-space JSON, then Biome, check it parses equal to the raw one) and record it in
+- [x] Refresh `libs/deed-poll-api-client/openapi.json` from that file (2-space JSON, then Biome, check it parses equal to the raw one) and record it in
   `SPEC-PROVENANCE.md` in the table's own style. Measured against the copy now on this branch the delta is exactly two schemas changed, nothing added or
   removed: `UpdateProcessSettingsRequest` gains optional `draftRetentionDays` (integer 1 to 90), and `UpdateGazetteSettingsRequest` loses it.
-- [ ] `libs/deed-poll-api-client/src/api/wire.ts`: take the field **off the Gazette update schema** (~L1090) and put it on the **process-settings update
+- [x] `libs/deed-poll-api-client/src/api/wire.ts`: take the field **off the Gazette update schema** (~L1090) and put it on the **process-settings update
   schema** as optional 1 to 90; add `minDraftRetentionDays: 1` and `maxDraftRetentionDays: 90` to `PROCESS_SETTINGS_LIMITS` and use them; keep the response
   schema's nullish field, and replace its "read and ignored" comment. Pin both bounds to `openapi.json` in `contract.test.ts` beside the deletion grace
   period's, and that the Gazette body no longer has the field.
-- [ ] The mock (`libs/deed-poll-api-client/src/mock/process-settings.ts`) holds it, default 30, returns it on the GET, and accepts and validates it
+- [x] The mock (`libs/deed-poll-api-client/src/mock/process-settings.ts`) holds it, default 30, returns it on the GET, and accepts and validates it
   (1 to 90) on the PUT when sent, leaving it alone when absent, as `deletionGraceDays` is. Find the exact lines by reading how `deletionGraceDays` is
   handled there. Its Gazette settings PUT must keep refusing the field.
-- [ ] The domain: `libs/deed-poll/src/settings/service.ts` (`findProcessSettings`, `saveProcessSettings`) carries it through, absent staying absent.
-- [ ] Tests beside each.
+- [x] The domain: `libs/deed-poll/src/settings/service.ts` (`findProcessSettings`, `saveProcessSettings`) carries it through, absent staying absent.
+- [x] Tests beside each.
 
 ### Task 2: The Drafts section
 - [ ] `saveDraftsSection` and the read side in `src/service-settings/page.ts`, the route

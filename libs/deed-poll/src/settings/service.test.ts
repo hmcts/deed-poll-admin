@@ -71,6 +71,24 @@ describe("settings/service", () => {
     expect(updateProcessSettings).toHaveBeenCalledWith(dto, expect.objectContaining(CALLER));
   });
 
+  it("should carry the draft retention through when it is named, and leave it out when it is not", async () => {
+    vi.mocked(updateProcessSettings).mockResolvedValue({ ok: true, data: SETTINGS });
+
+    await saveProcessSettings({ referralClaimExpiryMinutes: 10080, draftRetentionDays: 45, revision: 4 }, CALLER);
+    await saveProcessSettings({ referralClaimExpiryMinutes: 10080, revision: 4 }, CALLER);
+
+    expect(vi.mocked(updateProcessSettings).mock.calls[0][0]).toMatchObject({ draftRetentionDays: 45 });
+    expect(vi.mocked(updateProcessSettings).mock.calls[1][0]).not.toHaveProperty("draftRetentionDays");
+  });
+
+  it("should read settings from an api that does not carry draftRetentionDays as they are, absent", async () => {
+    vi.mocked(getProcessSettings).mockResolvedValue({ ok: true, data: SETTINGS });
+
+    const result = await findProcessSettings(CALLER);
+
+    expect(result.draftRetentionDays).toBeUndefined();
+  });
+
   it("should throw ForbiddenError when api answers 403", async () => {
     vi.mocked(getProcessSettings).mockResolvedValue({ ok: false, error: { kind: "forbidden", status: 403, message: "Forbidden" } });
 

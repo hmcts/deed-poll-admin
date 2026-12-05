@@ -8007,13 +8007,6 @@
       "UpdateGazetteSettingsRequest": {
         "additionalProperties": false,
         "properties": {
-          "draftRetentionDays": {
-            "type": "integer",
-            "format": "int32",
-            "description": "How long a citizen's saved draft application is kept after its last save, in whole days, from 1 to 90. A change applies only to drafts saved after it. Optional for one release; absent leaves it unchanged, null is refused.",
-            "maximum": 90,
-            "minimum": 1
-          },
           "recipientEmail": {
             "type": "string",
             "description": "One email address; outer whitespace is trimmed. Local part is at most 64 characters. Null and blank are refused.",
@@ -8085,6 +8078,13 @@
             "type": "integer",
             "format": "int32",
             "description": "How long a confirmed application deletion can still be restored by a Delivery Manager, in whole days, from 1 to 90. A change applies only to deletions confirmed after it. Optional; absent leaves it unchanged, null is refused.",
+            "maximum": 90,
+            "minimum": 1
+          },
+          "draftRetentionDays": {
+            "type": "integer",
+            "format": "int32",
+            "description": "How long a citizen's saved draft application is kept after its last save, in whole days, from 1 to 90. A change applies only to drafts saved after it. Optional for one release; absent leaves it unchanged, null is refused.",
             "maximum": 90,
             "minimum": 1
           },
