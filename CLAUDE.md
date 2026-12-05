@@ -882,9 +882,9 @@ files:
   lifetime, or at once on signing in again: a missing link straight after a deploy is that, not a failed deployment.
 - **One form, one Save and (where api keeps one) one revision per section.** The process section posts to
   `/deed-polls/settings` and the Gazette section to `/deed-polls/settings/gazette-recipient`, each with only its own
-  revision, so a conflict in one never touches the other's stored value. The Application deletion section is the
-  exception: it posts to `/deed-polls/settings/deletion` at the **process** section's revision, because the grace
-  period is a field of the same api row, so saving either of those two makes the other stale (a 409 and a reload
+  revision, so a conflict in one never touches the other's stored value. The Application deletion and Drafts sections are the
+  exceptions: they post to `/deed-polls/settings/deletion` and `/deed-polls/settings/drafts` at the **process** section's revision, because the grace
+  period and the retention period are fields of the same api row, so saving any of those three makes the others stale (a 409 and a reload
   sentence). `/deed-polls/settings/deletion` also answers a `GET` with a 302 to `#deletion`. The Masters and Bank holidays add forms post
   to `/deed-polls/settings/masters` and `/deed-polls/settings/bank-holidays` with no revision, since a new row has none. A browser submits only the form whose button was pressed, so unsaved edits in the other
   section are lost, and the intro says "Save each section before you change another". A refused Gazette save renders

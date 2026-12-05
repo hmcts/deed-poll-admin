@@ -188,6 +188,7 @@ test("Delivery Manager changes how long saved applications are kept on the Draft
   // Put the mock back so a rerun starts from api's seed.
   await days.fill("30");
   await page.getByRole("button", { name: "Save drafts", exact: true }).click();
+  await expect(page).toHaveURL("/deed-polls/settings?saved=drafts#drafts");
   await expect(days).toHaveValue("30");
 });
 
