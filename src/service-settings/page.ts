@@ -16,6 +16,7 @@ import {
   ConflictError,
   can,
   deletionSettingsFormSchema,
+  draftsSettingsFormSchema,
   ForbiddenError,
   findBankHolidays,
   findGazetteSettings,
@@ -44,6 +45,7 @@ export const SAVED = {
   process: { key: "process-settings", section: "process-settings" },
   gazette: { key: "gazette-recipient", section: "gazette-recipient" },
   deletion: { key: "deletion", section: "deletion" },
+  drafts: { key: "drafts", section: "drafts" },
   masterAdded: { key: "master-added", section: "masters" },
   masterChanged: { key: "master-changed", section: "masters" },
   bankHolidayAdded: { key: "bank-holiday-added", section: "bank-holidays" },
@@ -143,6 +145,41 @@ export async function saveDeletionSection(req: Request, res: Response) {
     throw error;
   }
   savedRedirect(res, SAVED.deletion);
+}
+
+/**
+ * The Drafts section: how long a citizen's saved application is kept. Built as the deletion section is, and at the same
+ * shared revision, so a save in another section makes this form stale and api answers 409.
+ */
+export async function saveDraftsSection(req: Request, res: Response) {
+  const content = contentFor(res);
+  const body = bodyOf(req);
+  const values = {
+    draftRetentionDays: textOf(body.draftRetentionDays),
+    referralClaimExpiryMinutes: textOf(body.referralClaimExpiryMinutes),
+    revision: textOf(body.revision)
+  };
+  const parsed = draftsSettingsFormSchema({ draftRetentionDays: content.draftRetentionDaysError, reload: content.draftsReload }).safeParse(body);
+  if (!parsed.success) {
+    const issue = (path: string) => parsed.error.issues.find((each) => each.path[0] === path)?.message;
+    const isReload = issue("revision") !== undefined || issue("referralClaimExpiryMinutes") !== undefined;
+    return render(req, res, 400, {
+      drafts: draftsFailure(values, { error: issue("draftRetentionDays"), reloadText: isReload ? content.draftsReload : undefined })
+    });
+  }
+  try {
+    await saveProcessSettings(parsed.data, callerFromRequest(req));
+  } catch (error) {
+    if (error instanceof ConflictError) return render(req, res, 409, { drafts: draftsFailure(values, { reloadText: content.draftsConflict }) });
+    if (error instanceof InvalidInputError) {
+      const fields = error.errors.map((each) => each.field);
+      const errors = fields.includes("draftRetentionDays") ? { draftRetentionDays: content.draftRetentionDaysError } : {};
+      const reloadText = refusalReloadText(fields, errors, { reload: content.draftsReload, refused: content.draftsRefused });
+      return render(req, res, 400, { drafts: draftsFailure(values, { error: errors.draftRetentionDays, reloadText }) });
+    }
+    throw error;
+  }
+  savedRedirect(res, SAVED.drafts);
 }
 
 export async function saveGazetteSection(req: Request, res: Response) {
@@ -291,6 +328,10 @@ function deletionFailure(values: DeletionValues, failure: { error?: string; relo
   return { isAvailable: true, values, ...(failure.error ? { error: failure.error } : {}), ...(failure.reloadText ? { reloadText: failure.reloadText } : {}) };
 }
 
+function draftsFailure(values: DraftsValues, failure: { error?: string; reloadText?: string }): DraftsForm {
+  return { isAvailable: true, values, ...(failure.error ? { error: failure.error } : {}), ...(failure.reloadText ? { reloadText: failure.reloadText } : {}) };
+}
+
 function gazetteFailure(values: GazetteValues, errors: SectionErrors & { emailError?: string }): GazetteForm {
   return { isAvailable: true, values, isUnset: false, ...errors };
 }
@@ -306,6 +347,7 @@ async function render(
   given: {
     process?: ProcessSection;
     deletion?: DeletionSection;
+    drafts?: DraftsSection;
     gazette?: GazetteSection;
     masterAdd?: AddForm<MasterAddValues, "name" | "email">;
     holidayAdd?: AddForm<HolidayAddValues, "date" | "name">;
@@ -324,6 +366,7 @@ async function render(
   ]);
   const process = given.process ?? storedProcess(settings, locale);
   const deletion = given.deletion ?? storedDeletion(settings);
+  const drafts = given.drafts ?? storedDrafts(settings);
   const masterAdd = given.masterAdd ?? { values: { name: "", email: "" }, errors: {} };
   const holidayAdd = given.holidayAdd ?? { values: { day: "", month: "", year: "", name: "" }, errors: {} };
   res.status(status).render("deed-polls/settings/index", {
@@ -331,6 +374,7 @@ async function render(
     cy,
     process,
     deletion,
+    drafts,
     gazette,
     masters,
     masterAdd,
@@ -339,7 +383,7 @@ async function render(
     savedSection: saved === SAVED.gazette.key && !holdsGazette ? undefined : saved,
     // IDAM checks its own access, so this is a link and never a permission. Per environment from the chart.
     idamUserDashboardUrl: config.get<string>("externalLinks.idamUserDashboard"),
-    errorList: errorList(process, deletion, gazette, masterAdd, holidayAdd)
+    errorList: errorList(process, deletion, drafts, gazette, masterAdd, holidayAdd)
   });
 }
 
@@ -373,6 +417,23 @@ function storedDeletion(settings: ProcessSettings | null): DeletionSection {
     isAvailable: true,
     values: {
       deletionGraceDays: String(settings.deletionGraceDays),
+      referralClaimExpiryMinutes: String(settings.referralClaimExpiryMinutes),
+      revision: String(settings.revision)
+    }
+  };
+}
+
+/**
+ * The retention period, with the processing window in api's minutes for the hidden control. An api that has not got the
+ * field yet answers without it, which is "not available yet" rather than a failure: admin may deploy before api.
+ */
+function storedDrafts(settings: ProcessSettings | null): DraftsSection {
+  if (!settings) return { isAvailable: false };
+  if (settings.draftRetentionDays === undefined || settings.draftRetentionDays === null) return { isAvailable: false, isNotAvailableYet: true };
+  return {
+    isAvailable: true,
+    values: {
+      draftRetentionDays: String(settings.draftRetentionDays),
       referralClaimExpiryMinutes: String(settings.referralClaimExpiryMinutes),
       revision: String(settings.revision)
     }
@@ -453,6 +514,7 @@ function attribution(settings: { updatedBy?: string | null; updatedAt?: Date | n
 function errorList(
   process: ProcessSection,
   deletion: DeletionSection,
+  drafts: DraftsSection,
   gazette: GazetteSection | undefined,
   masterAdd: AddForm<MasterAddValues, "name" | "email">,
   holidayAdd: AddForm<HolidayAddValues, "date" | "name">
@@ -462,6 +524,7 @@ function errorList(
       ? [...PROCESS_CONTROLS.map((name) => [process.errors[name], `#${name}`] as const), [process.reloadText, "#reload-process-settings"] as const]
       : []),
     ...(deletion.isAvailable ? [[deletion.error, "#deletionGraceDays"] as const, [deletion.reloadText, "#reload-deletion"] as const] : []),
+    ...(drafts.isAvailable ? [[drafts.error, "#draftRetentionDays"] as const, [drafts.reloadText, "#reload-drafts"] as const] : []),
     ...(gazette?.isAvailable ? [[gazette.emailError, "#recipientEmail"] as const, [gazette.reloadText, "#reload-gazette-recipient"] as const] : []),
     [masterAdd.errors.name, "#master-name"],
     [masterAdd.errors.email, "#master-email"],
@@ -493,6 +556,18 @@ interface DeletionForm {
 }
 
 type DeletionSection = { isAvailable: false } | DeletionForm;
+
+type DraftsValues = Record<"draftRetentionDays" | "referralClaimExpiryMinutes" | "revision", string>;
+
+/** `reloadText` set means the row must be read again before this section can save, so it has no Save. */
+interface DraftsForm {
+  isAvailable: true;
+  values: DraftsValues;
+  error?: string;
+  reloadText?: string;
+}
+
+type DraftsSection = { isAvailable: false; isNotAvailableYet?: true } | DraftsForm;
 
 interface GazetteValues {
   recipientEmail: string;

@@ -82,10 +82,10 @@ once it merges and note whether it is byte-identical. Do not run the api's build
 - [x] Tests beside each.
 
 ### Task 2: The Drafts section
-- [ ] `saveDraftsSection` and the read side in `src/service-settings/page.ts`, the route
+- [x] `saveDraftsSection` and the read side in `src/service-settings/page.ts`, the route
   `src/pages/deed-polls/settings/drafts.ts` (POST saves, GET redirects to `#drafts`), the form in `index.njk`, the copy
   in `content.ts`, the form schema in `libs/deed-poll/src/settings/schemas.ts`.
-- [ ] Tests as `deletion.test.ts` has: a valid save, out-of-range and non-numeric values, a stale revision, the field
+- [x] Tests as `deletion.test.ts` has: a valid save, out-of-range and non-numeric values, a stale revision, the field
   absent from the api.
 
 ### Task 3: e2e and docs
