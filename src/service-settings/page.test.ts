@@ -680,6 +680,18 @@ describe("Drafts section when api has no retention setting yet", () => {
     expect(model(res).drafts).toEqual({ isAvailable: false, isNotAvailableYet: true });
     expect(model(res).deletion.isAvailable).toBe(true);
   });
+
+  it("should say the setting is not available yet when api answers null", async () => {
+    // Arrange
+    vi.mocked(findProcessSettings).mockResolvedValue({ ...PROCESS, draftRetentionDays: null } as never);
+    const res = pageResponse();
+
+    // Act
+    await showSettings(request({}), res);
+
+    // Assert
+    expect(model(res).drafts).toEqual({ isAvailable: false, isNotAvailableYet: true });
+  });
 });
 
 describe("Gazette section POST", () => {
