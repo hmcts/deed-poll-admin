@@ -320,8 +320,8 @@ async function submit(req: Request, res: Response, journey: GazetteJourney) {
   }
 }
 
-// api's resend refusals (BATCH_NOT_SENT, FILES_UNAVAILABLE, RESEND_IN_PROGRESS) belong to a page admin does not have, so
-// one reaching this page takes the generic "sending is unavailable" sentence rather than inventing copy for it.
+// api's resend refusals (BATCH_NOT_SENT, FILES_UNAVAILABLE, RESEND_IN_PROGRESS) belong to the resend page
+// (requests/[batchId]/resend.ts), so one reaching a first send takes the generic "sending is unavailable" sentence.
 function pageCodeFor(code: GazetteRefusalError["refusal"]["code"]): keyof typeof en {
   return code in en ? (code as keyof typeof en) : "GAZETTE_UNAVAILABLE";
 }

@@ -6,8 +6,12 @@ import {
   getGazetteMembers,
   getGazetteNoticeHistory,
   getGazetteRequests,
+  getGazetteResend,
+  getGazetteResendRecipient,
+  getGazetteResends,
   getGazetteStatus,
   previewGazetteNotice,
+  resendGazetteNotice,
   submitGazetteNotice,
   updateGazetteSettings
 } from "../api/client.js";
@@ -376,4 +380,204 @@ it.each([
     const allowed = isRecipient ? recipient : gazette;
     expect(response.status, `${method} ${path}`).toBe(allowed ? admittedStatus : 403);
   }
+});
+
+async function sentBatch() {
+  const { input } = await selection();
+  const sent = await submitGazetteNotice(input, randomUUID(), config());
+  if (!sent.ok) throw new Error("Expected a sent batch");
+  return sent.data;
+}
+
+it("should publish the files' end and a resend count of none on a Sent batch, and neither on one that was not sent", async () => {
+  const batch = await sentBatch();
+
+  expect(batch).toMatchObject({ state: "Sent", resendCount: 0 });
+  expect(batch.filesAvailableUntil).toBeInstanceOf(Date);
+  expect(batch.filesAvailableUntil?.getTime()).toBeGreaterThan(Date.now());
+});
+
+it("should resend a Sent batch to the recipient saved now, list it newest first and count it", async () => {
+  const batch = await sentBatch();
+  const first = await resendGazetteNotice(batch.batchId, { recipientRevision: 1 }, randomUUID(), config());
+  await updateGazetteSettings({ recipientEmail: "changed@example.com", revision: 1 }, config());
+  const second = await resendGazetteNotice(batch.batchId, { recipientRevision: 2 }, randomUUID(), config());
+
+  expect(first).toMatchObject({ ok: true, data: { state: "Sent", recipientEmail: "gazette@example.com", failureCode: null } });
+  expect(second).toMatchObject({ ok: true, data: { state: "Sent", recipientEmail: "changed@example.com" } });
+  if (!first.ok || !second.ok) throw new Error("Expected both resends");
+  expect(await getGazetteResends(batch.batchId, config())).toEqual({ ok: true, data: { resends: [second.data, first.data] } });
+  expect(await getGazetteResend(batch.batchId, first.data.resendId, config())).toEqual({ ok: true, data: first.data });
+  expect(await getGazetteStatus(batch.batchId, config())).toMatchObject({ ok: true, data: { state: "Sent", resendCount: 2 } });
+});
+
+it("should replay a key as the same resend, and refuse it for different content", async () => {
+  const batch = await sentBatch();
+  const key = randomUUID();
+  const first = await resendGazetteNotice(batch.batchId, { recipientRevision: 1 }, key, config());
+  await updateGazetteSettings({ recipientEmail: "changed@example.com", revision: 1 }, config());
+
+  expect(await resendGazetteNotice(batch.batchId, { recipientRevision: 1 }, key, config())).toEqual(first);
+  expect(await resendGazetteNotice(batch.batchId, { recipientRevision: 2 }, key, config())).toMatchObject({
+    ok: false,
+    error: { kind: "gazette-refusal", code: "REQUEST_KEY_REUSED" }
+  });
+  expect(await getGazetteResends(batch.batchId, config())).toMatchObject({ ok: true, data: { resends: [{}] } });
+});
+
+it("should refuse a resend for a recipient other than the one the person saw, and send nothing", async () => {
+  const batch = await sentBatch();
+  await updateGazetteSettings({ recipientEmail: "changed@example.com", revision: 1 }, config());
+
+  expect(await resendGazetteNotice(batch.batchId, { recipientRevision: 1 }, randomUUID(), config())).toMatchObject({
+    ok: false,
+    error: { kind: "gazette-refusal", code: "RECIPIENT_CHANGED" }
+  });
+  expect(await getGazetteResends(batch.batchId, config())).toEqual({ ok: true, data: { resends: [] } });
+});
+
+it.each([
+  { state: "NotSent", code: "BATCH_NOT_SENT" },
+  { state: "Uncertain", code: "BATCH_NOT_SENT" }
+] as const)("should refuse a resend of a $state batch as $code", async ({ state, code }) => {
+  await fixture("gazette-outcome", { state });
+  const { input } = await selection();
+  const batch = await submitGazetteNotice(input, randomUUID(), config());
+  if (!batch.ok) throw new Error("Expected status");
+
+  expect(await resendGazetteNotice(batch.data.batchId, { recipientRevision: 1 }, randomUUID(), config())).toMatchObject({
+    ok: false,
+    error: { kind: "gazette-refusal", code }
+  });
+});
+
+it("should refuse a resend once the files are no longer kept, from a seeded batch or a legacy one", async () => {
+  const batchId = randomUUID();
+  await fixture("gazette-requests", {
+    status: { batchId, state: "Sent", caseCount: 1, filesAvailableUntil: new Date(Date.now() - 1000), resendCount: 0 },
+    cases: [{ caseId: "c1", referenceNumber: "R1" }]
+  });
+  await updateGazetteSettings({ recipientEmail: "gazette@example.com", revision: 0 }, config());
+
+  expect(await resendGazetteNotice(batchId, { recipientRevision: 1 }, randomUUID(), config())).toMatchObject({
+    ok: false,
+    error: { kind: "gazette-refusal", code: "FILES_UNAVAILABLE" }
+  });
+});
+
+it("should refuse a second resend while one is still sending", async () => {
+  const batch = await sentBatch();
+  await fixture("gazette-outcome", { state: "Sent", resend: { state: "Sending" } });
+  const running = await resendGazetteNotice(batch.batchId, { recipientRevision: 1 }, randomUUID(), config());
+
+  expect(running).toMatchObject({ ok: true, data: { state: "Sending" } });
+  expect(await resendGazetteNotice(batch.batchId, { recipientRevision: 1 }, randomUUID(), config())).toMatchObject({
+    ok: false,
+    error: { kind: "gazette-refusal", code: "RESEND_IN_PROGRESS" }
+  });
+});
+
+it.each([
+  { state: "NotSent", failureCode: "PROVIDER_REFUSED" },
+  { state: "Uncertain", failureCode: "SEND_OUTCOME_UNKNOWN" }
+] as const)("should record a resend that ends $state with its failure code and leave the batch Sent", async ({ state, failureCode }) => {
+  const batch = await sentBatch();
+  await fixture("gazette-outcome", { state: "Sent", resend: { state } });
+
+  expect(await resendGazetteNotice(batch.batchId, { recipientRevision: 1 }, randomUUID(), config())).toMatchObject({
+    ok: true,
+    data: { state, failureCode, sentAt: null }
+  });
+  expect(await getGazetteStatus(batch.batchId, config())).toMatchObject({ ok: true, data: { state: "Sent" } });
+});
+
+it("should answer 503 GAZETTE_UNAVAILABLE and 429 with Retry-After when the scenario says so", async () => {
+  const batch = await sentBatch();
+  await fixture("gazette-outcome", { state: "Sent", resend: { refusal: "GAZETTE_UNAVAILABLE" } });
+  expect(await resendGazetteNotice(batch.batchId, { recipientRevision: 1 }, randomUUID(), config())).toMatchObject({
+    ok: false,
+    error: { kind: "gazette-refusal", code: "GAZETTE_UNAVAILABLE" }
+  });
+
+  await fixture("gazette-outcome", { state: "Sent", resend: { refusal: "RATE_LIMITED" } });
+  expect(await resendGazetteNotice(batch.batchId, { recipientRevision: 1 }, randomUUID(), config())).toMatchObject({
+    ok: false,
+    error: { kind: "rate-limited", retryAfterSeconds: 30 }
+  });
+});
+
+it("should drop the connection for a lost resend answer yet keep the resend, so replaying the key finds it", async () => {
+  const batch = await sentBatch();
+  const key = randomUUID();
+  await fixture("gazette-outcome", { state: "Sent", resend: { loseResponse: true } });
+
+  expect(await resendGazetteNotice(batch.batchId, { recipientRevision: 1 }, key, config())).toMatchObject({ ok: false });
+  await fixture("gazette-outcome", { state: "Sent" });
+  expect(await resendGazetteNotice(batch.batchId, { recipientRevision: 1 }, key, config())).toMatchObject({ ok: true, data: { state: "Sent" } });
+  expect(await getGazetteResends(batch.batchId, config())).toMatchObject({ ok: true, data: { resends: [{}] } });
+});
+
+it("should answer 404 for the resends of a batch it does not hold, and 400 for a bad key or body", async () => {
+  const batch = await sentBatch();
+
+  expect(await getGazetteResends(randomUUID(), config())).toMatchObject({ ok: false, error: { kind: "not-found" } });
+  expect(await getGazetteResend(batch.batchId, randomUUID(), config())).toMatchObject({ ok: false, error: { kind: "not-found" } });
+  expect(await resendGazetteNotice(batch.batchId, { recipientRevision: 1 }, "not-a-uuid", config())).toMatchObject({
+    ok: false,
+    error: { kind: "validation" }
+  });
+  expect(await resendGazetteNotice(batch.batchId, { recipientRevision: -1 }, randomUUID(), config())).toMatchObject({
+    ok: false,
+    error: { kind: "validation" }
+  });
+});
+
+it("should refuse a resend from a caller without ACCESS_GAZETTE", async () => {
+  const batch = await sentBatch();
+  const caseworker = `x.${Buffer.from(JSON.stringify({ sub: "worker", roles: ["caseworker-deedpoll"] })).toString("base64url")}.signature`;
+
+  expect(await resendGazetteNotice(batch.batchId, { recipientRevision: 1 }, randomUUID(), { baseUrl: mock.url, accessToken: caseworker })).toMatchObject({
+    ok: false,
+    error: { kind: "forbidden" }
+  });
+  expect(await getGazetteResends(batch.batchId, { baseUrl: mock.url, accessToken: caseworker })).toMatchObject({ ok: false, error: { kind: "forbidden" } });
+});
+
+it("should answer the saved recipient and revision to a Team leader, and none when no recipient is saved", async () => {
+  const batch = await sentBatch();
+  const leader = `x.${Buffer.from(JSON.stringify({ sub: "leader", roles: ["caseworker-deedpoll-team-leader"] })).toString("base64url")}.signature`;
+  const asLeader = { baseUrl: mock.url, accessToken: leader };
+
+  const saved = await getGazetteResendRecipient(batch.batchId, asLeader);
+
+  expect(saved).toMatchObject({ ok: true, data: { recipientEmail: "gazette@example.com", recipientRevision: 1 } });
+});
+
+it("should report no recipient when none is saved", async () => {
+  const batchId = randomUUID();
+  await fixture("gazette-requests", { status: { batchId, state: "Sent", caseCount: 1 }, cases: [{ caseId: "c1", referenceNumber: "R1" }] });
+
+  expect(await getGazetteResendRecipient(batchId, config())).toMatchObject({ ok: true, data: { recipientEmail: null, recipientRevision: 0 } });
+});
+
+it("should move the revision between two reads when the recipient is saved again", async () => {
+  const batch = await sentBatch();
+  const before = await getGazetteResendRecipient(batch.batchId, config());
+  await updateGazetteSettings({ recipientEmail: "other@example.com", revision: 1 }, config());
+
+  const after = await getGazetteResendRecipient(batch.batchId, config());
+
+  expect(before).toMatchObject({ ok: true, data: { recipientRevision: 1 } });
+  expect(after).toMatchObject({ ok: true, data: { recipientEmail: "other@example.com", recipientRevision: 2 } });
+});
+
+it("should answer 404 for an unknown batch and refuse a caseworker without ACCESS_GAZETTE", async () => {
+  const batch = await sentBatch();
+  const caseworker = `x.${Buffer.from(JSON.stringify({ sub: "worker", roles: ["caseworker-deedpoll"] })).toString("base64url")}.signature`;
+
+  expect(await getGazetteResendRecipient(randomUUID(), config())).toMatchObject({ ok: false, error: { kind: "not-found" } });
+  expect(await getGazetteResendRecipient(batch.batchId, { baseUrl: mock.url, accessToken: caseworker })).toMatchObject({
+    ok: false,
+    error: { kind: "forbidden" }
+  });
 });

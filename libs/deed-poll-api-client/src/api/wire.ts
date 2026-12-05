@@ -1497,7 +1497,6 @@ export const GAZETTE_REFUSAL_CODE = [
   "REQUEST_KEY_REUSED",
   "CONFIRMATION_EXPIRED",
   "GAZETTE_UNAVAILABLE",
-  // api#292's resend refusals. Admin has no resend page, so a page that meets one takes its generic Gazette-refusal path.
   "BATCH_NOT_SENT",
   "FILES_UNAVAILABLE",
   "RESEND_IN_PROGRESS"
@@ -1508,6 +1507,7 @@ export const GAZETTE_REFUSAL_CODE = [
  */
 export const DOCUMENT_PREVIEW_ERROR_CODE = ["PREVIEW_INVALID_DOCUMENT", "PREVIEW_LIMIT_EXCEEDED", "PREVIEW_UNAVAILABLE", "PREVIEW_BUSY"] as const;
 const gazetteMemberSchema = z.object({ caseId: z.string(), referenceNumber: z.string() });
+const gazetteFailureCode = z.enum(["PREPARATION_FAILED", "CONFIGURATION_INVALID", "PROVIDER_REFUSED", "PRE_SEND_EXPIRED", "SEND_OUTCOME_UNKNOWN"]);
 const gazetteStatusSchema = z.object({
   batchId: z.uuid(),
   state: z.enum(GAZETTE_REQUEST_STATE),
@@ -1519,11 +1519,25 @@ const gazetteStatusSchema = z.object({
   adultCount: z.number().int().nonnegative().nullish(),
   minorCount: z.number().int().nonnegative().nullish(),
   sentAt: wireDateTime.nullish(),
-  // api#292's resend facts, read and ignored: admin has no resend page.
+  failureCode: gazetteFailureCode.nullish(),
+  // When the stored spreadsheets are deleted; a resend is offered only before it. Absent on an older api.
   filesAvailableUntil: wireDateTime.nullish(),
-  resendCount: z.number().int().nonnegative().nullish(),
-  failureCode: z.enum(["PREPARATION_FAILED", "CONFIGURATION_INVALID", "PROVIDER_REFUSED", "PRE_SEND_EXPIRED", "SEND_OUTCOME_UNKNOWN"]).nullish()
+  resendCount: z.number().int().nonnegative().optional()
 });
+/** One resend of a Sent batch: its own state and failure code, and the recipient it was addressed to. */
+const gazetteResendSchema = z.object({
+  resendId: z.uuid(),
+  state: z.enum(GAZETTE_REQUEST_STATE),
+  submittedAt: wireDateTime,
+  submittedBy: z.string(),
+  recipientEmail: z.string(),
+  sentAt: wireDateTime.nullish(),
+  failureCode: gazetteFailureCode.nullish()
+});
+const gazetteResendsSchema = z.object({ resends: z.array(gazetteResendSchema) });
+/** The recipient a resend goes to and the revision to send back; null when none is saved. Readable by Team leaders. */
+const gazetteResendRecipientSchema = z.object({ recipientEmail: z.string().nullable(), recipientRevision: z.number().int().nonnegative() });
+const resendGazetteSchema = z.object({ recipientRevision: z.number().int().nonnegative() }).strict();
 const gazettePagingShape = {
   page: z.number().int().positive(),
   size: z.number().int().positive(),
@@ -1731,6 +1745,10 @@ export const WIRE_SCHEMAS = {
   SubmitGazetteRequest: submitGazetteSchema,
   Conflict: gazetteConflictSchema,
   GazetteError: gazetteErrorSchema,
+  GazetteResendResponse: gazetteResendSchema,
+  GazetteResendsResponse: gazetteResendsSchema,
+  GazetteResendRecipientResponse: gazetteResendRecipientSchema,
+  ResendGazetteRequest: resendGazetteSchema,
   DocumentPreviewError: documentPreviewErrorSchema,
   CreateDeletionRequest: createDeletionRequestSchema,
   DeletionAdmissionResponse: deletionAdmissionSchema,
@@ -1849,12 +1867,16 @@ export const STRICT_RESPONSE_PROPERTIES: Readonly<Record<string, readonly string
   FieldError: ["field", "message"],
   CallerAccessResponse: ["staff", "judicial", "capabilities"],
   GazetteMemberResponse: ["caseId", "referenceNumber"],
-  GazetteStatusResponse: ["batchId", "state", "caseCount"],
+  GazetteStatusResponse: ["batchId", "state", "caseCount", "resendCount"],
   GazetteRequestsResponse: ["page", "size", "total", "totalPages", "requests"],
   GazetteMembersResponse: ["page", "size", "total", "totalPages", "cases"],
   GazettePreviewResponse: ["recipientEmail", "recipientRevision", "caseCount", "adultCount", "minorCount", "cases", "selectionFingerprint", "expiresAt"],
   Conflict: ["caseId", "reason"],
   GazetteError: ["code", "error", "conflicts"],
+  GazetteResendResponse: ["resendId", "state", "submittedAt", "submittedBy", "recipientEmail"],
+  GazetteResendsResponse: ["resends"],
+  // Api's record is built from the saved settings, whose revision is a primitive and whose address is `null` when unset.
+  GazetteResendRecipientResponse: ["recipientRevision"],
   // Both are required in api's record and the code is an enum, so neither can arrive null.
   DocumentPreviewError: ["code", "error"],
   // Application deletion (api#175). Every field but `completedAt` and `failure` is a NOT NULL column of the request,
@@ -2075,6 +2097,10 @@ export type WireGazetteRequests = z.infer<typeof gazetteRequestsSchema>;
 export type WireGazetteMembers = z.infer<typeof gazetteMembersSchema>;
 export type WirePreviewGazette = z.input<typeof previewGazetteSchema>;
 export type WireSubmitGazette = z.input<typeof submitGazetteSchema>;
+export type WireGazetteResend = z.infer<typeof gazetteResendSchema>;
+export type WireGazetteResends = z.infer<typeof gazetteResendsSchema>;
+export type WireGazetteResendRecipient = z.infer<typeof gazetteResendRecipientSchema>;
+export type WireResendGazette = z.input<typeof resendGazetteSchema>;
 export type WireGazetteError = z.infer<typeof gazetteErrorSchema>;
 export type WireDocumentPreviewError = z.infer<typeof documentPreviewErrorSchema>;
 /** `z.input` for the write, as `WireCaseWrite` is. */

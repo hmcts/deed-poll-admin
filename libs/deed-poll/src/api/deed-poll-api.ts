@@ -128,6 +128,25 @@ export async function callGazetteApi<T>(caller: Caller, call: (config: ApiConfig
 }
 
 /**
+ * A Gazette resend: `callGazetteApi`'s evidence rule (a published refusal says nothing was admitted; a timeout, a
+ * transport failure, a 5xx or an unreadable 202 leave the outcome unknown), with one difference. A 429 is
+ * `TooManyRequestsError`, not an unknown outcome, because the page that raises it keeps the sealed key and body: pressing
+ * the same request again after the wait is what the page offers, and api's idempotency makes that safe whether or not
+ * an earlier attempt was admitted. No new key is ever minted for it.
+ */
+export async function callGazetteResendApi<T>(caller: Caller, call: (config: ApiConfig) => Promise<GazetteApiResult<T>>, limit: CallLimit = {}): Promise<T> {
+  const config = apiConfig(caller);
+  const timeoutMs = shortest(config.timeoutMs, limit.timeoutMs);
+  const result = await call({ ...config, timeoutMs });
+  if (result.ok) return result.data;
+  if (result.error.kind === "gazette-refusal") throw new GazetteRefusalError(result.error);
+  if (result.error.kind === "unauthorized") throw new UnauthorizedError("Authentication required");
+  if (result.error.kind === "forbidden") throw new ForbiddenError("Gazette access refused");
+  if (result.error.kind === "rate-limited") throw new TooManyRequestsError("Gazette resend rate limited", result.error.retryAfterSeconds ?? null);
+  throw new GazetteOutcomeUnknownError();
+}
+
+/**
  * A document preview: `callApi`'s mapping, plus api's four preview refusals as one typed error.
  *
  * A refusal is a normal viewer state, not a fault: the preview was not produced and the original download still

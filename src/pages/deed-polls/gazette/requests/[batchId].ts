@@ -2,6 +2,7 @@ import {
   buildPaging,
   ForbiddenError,
   findGazetteMembers,
+  findGazetteResends,
   findGazetteStatus,
   formatTimestamp,
   NotFoundError,
@@ -46,6 +47,20 @@ const en = {
   firstPage: "Go to the first page",
   unavailable: "The request status could not be loaded. The email may have been sent. Do not start another send. Refresh the status or contact support.",
   membersUnavailable: "Application references could not be loaded. Refresh the status to try again.",
+  resentSent: "The email has been sent again.",
+  resentPreparing: "The resend is being prepared. Refresh the status to check progress.",
+  resentSending: "The resend is being sent. Refresh the status to check progress.",
+  resentNotSent: "The resend was not sent. See the resend history below.",
+  resentUncertain: "The resend may have been sent. Do not resend again. Contact support to investigate.",
+  resend: "Resend this email",
+  keptUntilFor: (date: string) => `The spreadsheets are kept until ${date}.`,
+  filesGone: "The spreadsheets are no longer kept, so this email cannot be resent here.",
+  resendsHeading: "Resends",
+  resendsUnavailable: "The resend history could not be loaded. Refresh the status to try again.",
+  resendDate: "Date",
+  resendBy: "Sent by",
+  resendRecipient: "Recipient",
+  resendStatus: "Status",
   pagingLabel: "Pages of application references",
   pagingSummaryFor: (first: number, last: number, total: number) => `${first} to ${last} of ${total} applications`
 };
@@ -84,6 +99,20 @@ const cy = {
   unavailable:
     "Ni ellid llwytho statws y cais. Efallai fod yr e-bost wedi’i anfon. Peidiwch â dechrau anfon eto. Adnewyddwch y statws neu cysylltwch â’r gwasanaeth cymorth.",
   membersUnavailable: "Ni ellid llwytho cyfeirnodau ceisiadau. Adnewyddwch y statws i roi cynnig arall arni.",
+  resentSent: "The email has been sent again.",
+  resentPreparing: "The resend is being prepared. Refresh the status to check progress.",
+  resentSending: "The resend is being sent. Refresh the status to check progress.",
+  resentNotSent: "The resend was not sent. See the resend history below.",
+  resentUncertain: "The resend may have been sent. Do not resend again. Contact support to investigate.",
+  resend: "Ailanfon’r e-bost hwn",
+  keptUntilFor: (date: string) => `Cedwir’r taenlenni tan ${date}.`,
+  filesGone: "Nid yw’r taenlenni’n cael eu cadw mwyach, felly ni ellir ailanfon yr e-bost hwn yma.",
+  resendsHeading: "Ailanfon",
+  resendsUnavailable: "Ni ellid llwytho’r hanes ailanfon. Adnewyddwch y statws i roi cynnig arall arni.",
+  resendDate: "Dyddiad",
+  resendBy: "Anfonwyd gan",
+  resendRecipient: "Derbynnydd",
+  resendStatus: "Statws",
   pagingLabel: "Tudalennau cyfeirnodau ceisiadau",
   pagingSummaryFor: (first: number, last: number, total: number) => `${first} i ${last} o ${total} o geisiadau`
 };
@@ -119,6 +148,9 @@ export const GET = async (req: Request, res: Response) => {
   ];
   // Membership is additive: its failure must not turn a known outcome into an unknown one.
   if (membersResult.status === "rejected") console.error("Gazette request membership unavailable");
+  const resentBanner = resentSentence(req.query.resent, content);
+  const resendOffer = buildResendOffer(status, content);
+  const resends = await readResends(batchId, status, content, caller);
   const members = membersResult.status === "fulfilled" ? membersResult.value : null;
   const paging = members ? buildPaging(members, (page) => `${path}?page=${page}`) : null;
   res.render("deed-polls/gazette/requests/[batchId]", {
@@ -127,6 +159,10 @@ export const GET = async (req: Request, res: Response) => {
     rows,
     explanation: explanations[status.state],
     hasMissingDetails: status.submittedAt == null || status.recipientEmail == null,
+    resentBanner,
+    resendOffer,
+    resendHref: `${path}/resend`,
+    resends,
     members,
     paging,
     path,
@@ -134,3 +170,47 @@ export const GET = async (req: Request, res: Response) => {
     pagingSummary: paging && paging.first !== 0 ? content.pagingSummaryFor(paging.first, paging.last, paging.total) : ""
   });
 };
+
+// Only a state the resend itself can report picks a sentence, so the query cannot carry text onto the page.
+function resentSentence(value: unknown, content: typeof en): string | null {
+  const sentences: Record<string, string> = {
+    Sent: content.resentSent,
+    Preparing: content.resentPreparing,
+    Sending: content.resentSending,
+    NotSent: content.resentNotSent,
+    Uncertain: content.resentUncertain
+  };
+  return typeof value === "string" && Object.hasOwn(sentences, value) ? sentences[value] : null;
+}
+
+// A resend is offered only for a Sent batch whose stored spreadsheets are still kept; every other state keeps its own sentence.
+function buildResendOffer(status: GazetteStatus, content: typeof en) {
+  if (status.state !== "Sent") return null;
+  if (status.filesAvailableUntil && status.filesAvailableUntil.getTime() > Date.now()) {
+    return { canResend: true, sentence: content.keptUntilFor(formatTimestamp(status.filesAvailableUntil)) };
+  }
+  return { canResend: false, sentence: content.filesGone };
+}
+
+// Additive: a failed read is its own state, never an empty history.
+async function readResends(batchId: string, status: GazetteStatus, content: typeof en, caller: ReturnType<typeof callerFromRequest>) {
+  if (status.state !== "Sent" || !status.resendCount) return null;
+  try {
+    const { resends } = await findGazetteResends(batchId, caller);
+    const ordered = [...resends].sort((a, b) => b.submittedAt.getTime() - a.submittedAt.getTime());
+    return {
+      failed: false,
+      rows: ordered.map((resend) => [
+        { text: formatTimestamp(resend.submittedAt) },
+        { text: resend.submittedBy },
+        { text: resend.recipientEmail },
+        { text: content[resend.state] }
+      ])
+    };
+  } catch {
+    console.error("Gazette resend history unavailable");
+    return { failed: true, rows: [] };
+  }
+}
+
+type GazetteStatus = Awaited<ReturnType<typeof findGazetteStatus>>;

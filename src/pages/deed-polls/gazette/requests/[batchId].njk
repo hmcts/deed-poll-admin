@@ -1,15 +1,29 @@
 {% extends "layouts/app-full-width.njk" %}
 {% from "govuk/components/summary-list/macro.njk" import govukSummaryList %}
 {% from "govuk/components/table/macro.njk" import govukTable %}
+{% from "govuk/components/notification-banner/macro.njk" import govukNotificationBanner %}
 {% from "govuk/components/pagination/macro.njk" import govukPagination %}
 {% block content %}
   <p class="govuk-body"><a class="govuk-link" href="/deed-polls/gazette/requests">{{ back }}</a></p>
+  {% if resentBanner %}{{ govukNotificationBanner({ text: resentBanner, type: "success" if resentBanner == resentSent else "important" }) }}{% endif %}
   <h1 class="govuk-heading-xl">{{ heading }}</h1>
   {% if isUnavailable %}
     <p class="govuk-body">{{ unavailable }}</p>
   {% else %}
     <p class="govuk-body">{{ explanation }}</p>
     {{ govukSummaryList({ rows: rows }) }}
+    {% if resendOffer %}
+      <p class="govuk-body">{{ resendOffer.sentence }}</p>
+      {% if resendOffer.canResend %}<p class="govuk-body"><a class="govuk-link" href="{{ resendHref }}">{{ resend }}</a></p>{% endif %}
+    {% endif %}
+    {% if resends %}
+      <h2 class="govuk-heading-m">{{ resendsHeading }}</h2>
+      {% if resends.failed %}
+        <p class="govuk-body">{{ resendsUnavailable }}</p>
+      {% else %}
+        {{ govukTable({ head: [{ text: resendDate }, { text: resendBy }, { text: resendRecipient }, { text: resendStatus }], rows: resends.rows, caption: resendsHeading, captionClasses: "govuk-visually-hidden" }) }}
+      {% endif %}
+    {% endif %}
     {% if hasMissingDetails %}<p class="govuk-body">{{ legacy }}</p>{% endif %}
     <h2 class="govuk-heading-m">{{ membersHeading }}</h2>
     <p class="govuk-body">{{ frozen }}</p>
