@@ -46,6 +46,7 @@ describe("process settings adapter and mock", () => {
         afternoonWindowStart: "14:00",
         afternoonWindowEnd: "14:30",
         deletionGraceDays: 14,
+        draftRetentionDays: 30,
         revision: 0,
         updatedAt: null,
         updatedBy: null
@@ -102,6 +103,32 @@ describe("process settings adapter and mock", () => {
     expect(result).toMatchObject({ ok: true, data: { referralClaimExpiryMinutes: 2880, deletionGraceDays: 14 } });
   });
 
+  it("should send the draft retention with only the processing window and revision, and persist it", async () => {
+    // Act
+    const result = await updateProcessSettings({ draftRetentionDays: 60, referralClaimExpiryMinutes: 10080, revision: 0 }, config());
+
+    // Assert
+    expect(result).toMatchObject({ ok: true, data: { draftRetentionDays: 60, deletionGraceDays: 14, revision: 1 } });
+    expect(await getProcessSettings(config())).toEqual(result);
+  });
+
+  it("should leave the draft retention alone when a save does not name it", async () => {
+    // Act
+    const result = await updateProcessSettings({ referralClaimExpiryMinutes: 2880, revision: 0 }, config());
+
+    // Assert
+    expect(result).toMatchObject({ ok: true, data: { referralClaimExpiryMinutes: 2880, draftRetentionDays: 30 } });
+  });
+
+  it.each([0, 91, 1.5])("should refuse a draft retention of %s with 400 and change nothing", async (days) => {
+    // Act
+    const result = await updateProcessSettings({ draftRetentionDays: days, referralClaimExpiryMinutes: 10080, revision: 0 } as never, config());
+
+    // Assert
+    expect(result).toMatchObject({ ok: false, error: { kind: "validation" } });
+    expect(await getProcessSettings(config())).toMatchObject({ ok: true, data: { draftRetentionDays: 30, revision: 0 } });
+  });
+
   it("should keep a setting the adapter leaves out at its stored value", async () => {
     // Act
     const result = await updateProcessSettings({ referralClaimExpiryMinutes: 2880, windowCap: 3, revision: 0 }, config());
@@ -129,6 +156,7 @@ describe("process settings adapter and mock", () => {
         afternoonWindowStart: "14:00",
         afternoonWindowEnd: "14:30",
         deletionGraceDays: 14,
+        draftRetentionDays: 30,
         revision: 0,
         updatedAt: null,
         updatedBy: null

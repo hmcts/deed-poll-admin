@@ -486,6 +486,21 @@ describe("openapi.json and the wire schemas", () => {
       expect(write.safeParse({ referralClaimExpiryMinutes: 10080, deletionGraceDays: 90, revision: 0 }).success).toBe(true);
     });
 
+    it("should publish draftRetentionDays on the process settings only, never on the Gazette body", () => {
+      for (const name of ["ProcessSettingsResponse", "UpdateProcessSettingsRequest"]) {
+        expect(schemas[name].properties?.draftRetentionDays, name).toMatchObject({
+          type: "integer",
+          minimum: PROCESS_SETTINGS_LIMITS.minDraftRetentionDays,
+          maximum: PROCESS_SETTINGS_LIMITS.maxDraftRetentionDays
+        });
+      }
+      expect(schemas.UpdateGazetteSettingsRequest.properties?.draftRetentionDays).toBeUndefined();
+      const write = WIRE_SCHEMAS.UpdateProcessSettingsRequest;
+      for (const days of [0, 91, 1.5])
+        expect(write.safeParse({ referralClaimExpiryMinutes: 10080, draftRetentionDays: days, revision: 0 }).success).toBe(false);
+      expect(write.safeParse({ referralClaimExpiryMinutes: 10080, draftRetentionDays: 90, revision: 0 }).success).toBe(true);
+    });
+
     it("should grant the capability by name and keep it last", () => {
       expect(CAPABILITY.at(-1)).toBe("DELETE_APPLICATION");
     });

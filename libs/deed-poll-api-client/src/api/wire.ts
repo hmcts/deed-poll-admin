@@ -1084,10 +1084,7 @@ const updateGazetteSettingsSchema = z
       .max(254)
       .superRefine(validateGazetteRecipientEmail)
       .refine((value) => value.indexOf("@") <= 64),
-    revision: z.number().int().nonnegative(),
-    // api's citizen-draft retention, optional for one release. Declared because the document does and the contract test
-    // compares the two; admin never sends it, and no form has a control for it (api: absent leaves it unchanged).
-    draftRetentionDays: z.number().int().min(1).max(90).optional()
+    revision: z.number().int().nonnegative()
   })
   .strict();
 
@@ -1104,7 +1101,9 @@ export const PROCESS_SETTINGS_LIMITS = {
   minWindowCap: 1,
   maxWindowCap: 100,
   minDeletionGraceDays: 1,
-  maxDeletionGraceDays: 90
+  maxDeletionGraceDays: 90,
+  minDraftRetentionDays: 1,
+  maxDraftRetentionDays: 90
 } as const;
 
 /** A referral window time, Europe/London, `HH:mm` on the quarter hour. Pinned to the spec's pattern. */
@@ -1124,7 +1123,8 @@ const processSettingsSchema = z.object({
   afternoonWindowStart: z.string().nullish(),
   afternoonWindowEnd: z.string().nullish(),
   deletionGraceDays: z.number().int(),
-  // api's citizen-draft retention. Read and ignored: nothing here shows or sets it.
+  // api's citizen-draft retention. Nullish so admin can deploy before api carries it; the Drafts section says "not
+  // available yet" when it is absent.
   draftRetentionDays: z.number().int().nullish(),
   revision: z.number().int().nonnegative(),
   updatedAt: wireDateTime.nullish(),
@@ -1151,6 +1151,7 @@ const updateProcessSettingsSchema = z
     afternoonWindowStart: windowTime.optional(),
     afternoonWindowEnd: windowTime.optional(),
     deletionGraceDays: z.number().int().min(PROCESS_SETTINGS_LIMITS.minDeletionGraceDays).max(PROCESS_SETTINGS_LIMITS.maxDeletionGraceDays).optional(),
+    draftRetentionDays: z.number().int().min(PROCESS_SETTINGS_LIMITS.minDraftRetentionDays).max(PROCESS_SETTINGS_LIMITS.maxDraftRetentionDays).optional(),
     revision: z.number().int().nonnegative()
   })
   .strict();

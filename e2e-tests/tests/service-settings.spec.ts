@@ -18,6 +18,7 @@ test("Delivery Manager opens the settings from the case list and changes the ref
     "Masters",
     "Bank holidays",
     "Application deletion",
+    "Drafts",
     "Staff and access"
   ]);
   await expect(page.getByRole("tab", { name: "Referral process", exact: true })).toHaveAttribute("aria-selected", "true");
@@ -160,6 +161,35 @@ test("Delivery Manager changes the application deletion grace period on its own 
   await page.getByRole("tab", { name: "Referral process", exact: true }).click();
   await expect(page.getByLabel("Processing window", { exact: true })).toHaveValue(processingWindow);
   await accessible(page);
+});
+
+test("Delivery Manager changes how long saved applications are kept on the Drafts tab", async ({ page }) => {
+  await signInAsDeliveryManager(page);
+  await page.goto("/deed-polls/settings");
+  await page.getByRole("tab", { name: "Drafts", exact: true }).click();
+  const days = page.getByLabel("Keep saved applications for", { exact: true });
+  await expect(days).toHaveValue("30");
+  await accessible(page);
+
+  await days.fill("91");
+  await page.getByRole("button", { name: "Save drafts", exact: true }).click();
+  await expect(page).toHaveURL("/deed-polls/settings/drafts#drafts");
+  await expect(page.getByRole("link", { name: "Enter how long to keep saved applications as a whole number of days from 1 to 90", exact: true })).toBeVisible();
+  await expect(days).toHaveValue("91");
+  await accessible(page);
+
+  await days.fill("45");
+  await page.getByRole("button", { name: "Save drafts", exact: true }).click();
+  await expect(page).toHaveURL("/deed-polls/settings?saved=drafts#drafts");
+  await expect(page.getByText("Drafts saved.", { exact: true })).toBeVisible();
+  await expect(days).toHaveValue("45");
+  await accessible(page);
+
+  // Put the mock back so a rerun starts from api's seed.
+  await days.fill("30");
+  await page.getByRole("button", { name: "Save drafts", exact: true }).click();
+  await expect(page).toHaveURL("/deed-polls/settings?saved=drafts#drafts");
+  await expect(days).toHaveValue("30");
 });
 
 async function accessible(page: Page): Promise<void> {

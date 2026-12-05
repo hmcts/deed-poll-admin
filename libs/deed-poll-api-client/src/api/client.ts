@@ -399,6 +399,7 @@ export function updateProcessSettings(input: UpdateProcessSettings, config: ApiC
     afternoonWindowStart: input.afternoonWindowStart,
     afternoonWindowEnd: input.afternoonWindowEnd,
     deletionGraceDays: input.deletionGraceDays,
+    draftRetentionDays: input.draftRetentionDays,
     revision: input.revision
   });
 }

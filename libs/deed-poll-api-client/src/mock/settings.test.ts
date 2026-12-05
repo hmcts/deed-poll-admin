@@ -93,25 +93,15 @@ describe("Gazette recipient settings adapter and mock", () => {
 });
 
 describe("what the settings saves send", () => {
-  it("should never send draftRetentionDays, which api made optional and admin has no control for", async () => {
-    const bodies: unknown[] = [];
-    const real = globalThis.fetch;
-    globalThis.fetch = (async (input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => {
-      if (init?.method === "PUT") bodies.push(JSON.parse(String(init.body)));
-      return real(input, init);
-    }) as typeof fetch;
+  it("should refuse draftRetentionDays on the Gazette settings body, which api's PUT does not accept", async () => {
+    // Act
+    const response = await fetch(`${mock.url}/caseworker/gazette-settings`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${DELIVERY_MANAGER}` },
+      body: JSON.stringify({ recipientEmail: "lg@example.com", revision: 0, draftRetentionDays: 30 })
+    });
 
-    try {
-      const gazette = await updateGazetteSettings({ recipientEmail: "lg@example.com", revision: 0 }, config());
-      const process = await updateProcessSettings({ referralClaimExpiryMinutes: 10080, revision: 0 }, config());
-
-      expect(gazette.ok).toBe(true);
-      expect(process.ok).toBe(true);
-    } finally {
-      globalThis.fetch = real;
-    }
-
-    expect(bodies).toHaveLength(2);
-    for (const body of bodies) expect(Object.keys(body as object)).not.toContain("draftRetentionDays");
+    // Assert
+    expect(response.status).toBe(400);
   });
 });

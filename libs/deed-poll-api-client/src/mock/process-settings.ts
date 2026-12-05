@@ -19,6 +19,12 @@ const OPTIONAL_INTS = {
     min: PROCESS_SETTINGS_LIMITS.minDeletionGraceDays,
     max: PROCESS_SETTINGS_LIMITS.maxDeletionGraceDays,
     message: `Enter a deletion grace period from ${PROCESS_SETTINGS_LIMITS.minDeletionGraceDays} to ${PROCESS_SETTINGS_LIMITS.maxDeletionGraceDays} days, in whole days.`
+  },
+  // api's citizen-draft retention, optional on the PUT as the others are: absent leaves it alone.
+  draftRetentionDays: {
+    min: PROCESS_SETTINGS_LIMITS.minDraftRetentionDays,
+    max: PROCESS_SETTINGS_LIMITS.maxDraftRetentionDays,
+    message: `Enter a draft retention period from ${PROCESS_SETTINGS_LIMITS.minDraftRetentionDays} to ${PROCESS_SETTINGS_LIMITS.maxDraftRetentionDays} days, in whole days.`
   }
 } as const;
 const KEYS = new Set<string>([PROCESSING_WINDOW, REVISION, ...Object.keys(OPTIONAL_INTS), ...WINDOW_TIMES]);
@@ -62,7 +68,7 @@ export function createProcessSettings() {
 
 /**
  * api's seeded row: seven days, 48 hours, ten per window, 07:00-10:30 and 14:00-14:30 Europe/London, and V50's
- * 14-day deletion grace period.
+ * 14-day deletion grace period and a 30-day draft retention.
  */
 function seeded(): WireProcessSettings {
   return {
@@ -74,6 +80,7 @@ function seeded(): WireProcessSettings {
     afternoonWindowStart: "14:00",
     afternoonWindowEnd: "14:30",
     deletionGraceDays: 14,
+    draftRetentionDays: 30,
     revision: 0,
     updatedAt: null,
     updatedBy: null

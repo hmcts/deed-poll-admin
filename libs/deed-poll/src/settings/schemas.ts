@@ -66,6 +66,18 @@ export function deletionSettingsFormSchema(messages: DeletionSettingsFormMessage
   });
 }
 
+/**
+ * Reads the Drafts section into api's `UpdateProcessSettingsRequest`, built as the deletion section is: one control,
+ * with the stored processing window carried back at the same revision because api requires it on every PUT.
+ */
+export function draftsSettingsFormSchema(messages: DraftsSettingsFormMessages) {
+  return z.object({
+    draftRetentionDays: wholeNumber(PROCESS_SETTINGS_LIMITS.minDraftRetentionDays, PROCESS_SETTINGS_LIMITS.maxDraftRetentionDays, messages.draftRetentionDays),
+    referralClaimExpiryMinutes: z.string({ error: messages.reload }).regex(STORED_MINUTES, messages.reload).transform(Number),
+    revision: settingsRevision(messages.reload)
+  });
+}
+
 /** Reads "Add a Master" into api's `CreateMasterRequest`. A new Master is available, which is api's default. */
 export function masterFormSchema(messages: MasterFormMessages) {
   return z.object({ name: masterName(messages.name), email: masterEmail(messages.email) });
@@ -160,6 +172,11 @@ export interface ProcessSettingsFormMessages {
 
 export interface DeletionSettingsFormMessages {
   deletionGraceDays: string;
+  reload: string;
+}
+
+export interface DraftsSettingsFormMessages {
+  draftRetentionDays: string;
   reload: string;
 }
 

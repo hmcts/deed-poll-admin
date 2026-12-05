@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   bankHolidayFormSchema,
   deletionSettingsFormSchema,
+  draftsSettingsFormSchema,
   masterChangeFormSchema,
   masterFormSchema,
   PROCESSING_DAYS_LIMITS,
@@ -300,5 +301,47 @@ describe("bankHolidayFormSchema", () => {
 
   it.each(["", "  ", "n".repeat(201), undefined])("should refuse name %j as the name's error", (name) => {
     expect(holidayIssues({ ...HOLIDAY, name })).toEqual([{ path: "name", message: "name" }]);
+  });
+});
+
+describe("draftsSettingsFormSchema", () => {
+  const drafts = draftsSettingsFormSchema({ draftRetentionDays: "retention", reload: "reload" });
+  const VALID_DRAFTS = { draftRetentionDays: "14", referralClaimExpiryMinutes: "10080", revision: "3" };
+  const draftsIssues = (body: Record<string, unknown>) => {
+    const result = drafts.safeParse(body);
+    return result.success ? [] : result.error.issues.map((issue) => ({ path: issue.path.join("."), message: issue.message }));
+  };
+
+  it("should read the retention period, the stored processing window and the revision, and nothing else", () => {
+    // Arrange
+    const body = { ...VALID_DRAFTS, draftRetentionDays: " 21 ", windowCap: "99", reminderIntervalHours: "1", updatedBy: "forged" };
+
+    // Act
+    const result = drafts.parse(body);
+
+    // Assert
+    expect(result).toEqual({ draftRetentionDays: 21, referralClaimExpiryMinutes: 10080, revision: 3 });
+  });
+
+  it.each([
+    [String(PROCESS_SETTINGS_LIMITS.minDraftRetentionDays), 1],
+    [String(PROCESS_SETTINGS_LIMITS.maxDraftRetentionDays), 90]
+  ])("should accept the retention period %j at api's bound", (value, days) => {
+    expect(drafts.parse({ ...VALID_DRAFTS, draftRetentionDays: value }).draftRetentionDays).toBe(days);
+  });
+
+  it.each(["", " ", "0", "91", "+2", "-1", "2.0", "1.5", "1e1", "0x2", "１４", "12345", ["14"], { value: "14" }, undefined])(
+    "should refuse retention period %j as its own control's error",
+    (value) => {
+      expect(draftsIssues({ ...VALID_DRAFTS, draftRetentionDays: value })).toEqual([{ path: "draftRetentionDays", message: "retention" }]);
+    }
+  );
+
+  it.each([undefined, "", "-1", "1.5", "1e4", ["10080"]])("should refuse a stored processing window %j as a reload", (value) => {
+    expect(draftsIssues({ ...VALID_DRAFTS, referralClaimExpiryMinutes: value })).toEqual([{ path: "referralClaimExpiryMinutes", message: "reload" }]);
+  });
+
+  it.each([undefined, "", "-1", "01", "2147483648", ["0"]])("should refuse revision %j as a reload", (revision) => {
+    expect(draftsIssues({ ...VALID_DRAFTS, revision })).toEqual([{ path: "revision", message: "reload" }]);
   });
 });
