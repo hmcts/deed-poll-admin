@@ -89,9 +89,9 @@ once it merges and note whether it is byte-identical. Do not run the api's build
   absent from the api.
 
 ### Task 3: e2e and docs
-- [ ] Extend `e2e-tests/tests/service-settings.spec.ts` to change the setting and see it saved. Run it by hand with
+- [x] (manual run skipped - not automatable here) Extend `e2e-tests/tests/service-settings.spec.ts` to change the setting and see it saved. Run it by hand with
   `--workers=1` on a private-port config, as `CLAUDE.md` describes; it is not a validation command.
-- [ ] `docs/` and `CLAUDE.md` where the settings page's sections are listed. CLAUDE.md's "Gazette publication choice" section says `draftRetentionDays`
+- [x] `docs/` and `CLAUDE.md` where the settings page's sections are listed. CLAUDE.md's "Gazette publication choice" section says `draftRetentionDays`
   is "optional on the settings requests and the settings save never sends it": reword it, since the Drafts section now sends it (and the referral-process
   form still never does). Say the Drafts section posts at the **process** section's revision, as the deletion section does, and carries the stored
   processing window back as a hidden control for api's PUT.

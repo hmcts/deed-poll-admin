@@ -863,7 +863,7 @@ span several files:
 `/deed-polls/settings` is where a Delivery Manager changes the service's process values while it runs (plan
 `docs/plans/20261026-dm-settings-page.md`, extended for item D by `docs/plans/completed/20261028-da1-settings-contract-mock-and-page.md`).
 It holds, in order, the referral process, the London Gazette recipient, the Masters, the bank holidays, the application
-deletion grace period (see "Application deletion" below) and a link to XUI staff administration, each its own GOV.UK tab as on the case page (Steve, 2026-10-29). Add no field or placeholder
+deletion grace period (see "Application deletion" below), the citizen draft retention period (Drafts) and a link to XUI staff administration, each its own GOV.UK tab as on the case page (Steve, 2026-10-29). Add no field or placeholder
 for a value api has not made a setting. **Each tab panel's id is that section's fragment, and every form's `action`
 carries it** (`/deed-polls/settings/masters#masters`): a refused save renders at the POST address, and without the
 fragment it opened on the first tab with its error in a hidden panel, where the error summary's link could not reach
@@ -1147,8 +1147,10 @@ several files:
   review already holds, labelled from the field catalogue (`buildGazetteWithheld`), for every reviewed case. It informs
   and gates nothing: no check, no change to selection, confirmation or send.
 - **The spec refresh also carried api#292 and #293, which admin does not adopt.** The resend and citizen-draft operations
-  are never called or mocked; `draftRetentionDays` is optional on the settings requests and the settings save never sends
-  it. See `SPEC-PROVENANCE.md`.
+  are never called or mocked. `draftRetentionDays` is optional on `UpdateProcessSettingsRequest` (api#296 moved it off the
+  Gazette body) and is sent only by the settings page's Drafts section, which posts to `/deed-polls/settings/drafts` at the
+  **process** section's revision, as the deletion section does, and carries the stored processing window back as a hidden
+  control for api's PUT. The referral-process form never sends it. See `SPEC-PROVENANCE.md`.
 - **Welsh is pending**: the new page strings' `cy` mirrors `en`; field and option labels are English-only domain strings.
 
 ## Case creation
