@@ -93,7 +93,7 @@ pre-send phase that alone outlasts 30 s still ends on the gateway's page, having
 a 5 s floor nothing is sent: the confirm step or the recovery page re-renders with the same journey and key, saying
 nothing was sent or checked (`docs/plans/completed/20261021-r03b-gazette-send-deadline.md`).
 
-`yarn test:gazette` runs thirteen browser journeys, the settings page's three, the publication choice's one and the resend's one included, against a fresh mock on 3216 and this app on 3316,
+`yarn test:gazette` runs fourteen browser journeys, the settings page's four, the publication choice's one and the resend's one included, against a fresh mock on 3216 and this app on 3316,
 using Redis on 6316/database 1 and local IDAM on 5556. It is separate from `yarn test:e2e` because its
 empty-state check must never reset a shared developer mock. See README for prerequisites.
 The standalone mock resolves missing token roles from local IDAM userinfo (override with
@@ -863,7 +863,7 @@ span several files:
 `/deed-polls/settings` is where a Delivery Manager changes the service's process values while it runs (plan
 `docs/plans/20261026-dm-settings-page.md`, extended for item D by `docs/plans/completed/20261028-da1-settings-contract-mock-and-page.md`).
 It holds, in order, the referral process, the London Gazette recipient, the Masters, the bank holidays, the application
-deletion grace period (see "Application deletion" below) and a link to XUI staff administration, each its own GOV.UK tab as on the case page (Steve, 2026-10-29). Add no field or placeholder
+deletion grace period (see "Application deletion" below), the citizen draft retention period (Drafts) and a link to XUI staff administration, each its own GOV.UK tab as on the case page (Steve, 2026-10-29). Add no field or placeholder
 for a value api has not made a setting. **Each tab panel's id is that section's fragment, and every form's `action`
 carries it** (`/deed-polls/settings/masters#masters`): a refused save renders at the POST address, and without the
 fragment it opened on the first tab with its error in a hidden panel, where the error summary's link could not reach
@@ -882,9 +882,9 @@ files:
   lifetime, or at once on signing in again: a missing link straight after a deploy is that, not a failed deployment.
 - **One form, one Save and (where api keeps one) one revision per section.** The process section posts to
   `/deed-polls/settings` and the Gazette section to `/deed-polls/settings/gazette-recipient`, each with only its own
-  revision, so a conflict in one never touches the other's stored value. The Application deletion section is the
-  exception: it posts to `/deed-polls/settings/deletion` at the **process** section's revision, because the grace
-  period is a field of the same api row, so saving either of those two makes the other stale (a 409 and a reload
+  revision, so a conflict in one never touches the other's stored value. The Application deletion and Drafts sections are the
+  exceptions: they post to `/deed-polls/settings/deletion` and `/deed-polls/settings/drafts` at the **process** section's revision, because the grace
+  period and the retention period are fields of the same api row, so saving any of those three makes the others stale (a 409 and a reload
   sentence). `/deed-polls/settings/deletion` also answers a `GET` with a 302 to `#deletion`. The Masters and Bank holidays add forms post
   to `/deed-polls/settings/masters` and `/deed-polls/settings/bank-holidays` with no revision, since a new row has none. A browser submits only the form whose button was pressed, so unsaved edits in the other
   section are lost, and the intro says "Save each section before you change another". A refused Gazette save renders
@@ -929,6 +929,9 @@ files:
   only for `prod`, and preview pins AAT's. A non-production environment must never name the production dashboard;
   `src/deployment-chart.test.ts` renders every environment through `helm template` to prove it, and **those render
   tests skip without `helm`**. IDAM checks its own access, which the copy says.
+- **The Drafts section is the deletion section's twin.** It posts to `/deed-polls/settings/drafts` at the **process** section's revision, carries the
+  stored processing window back as a hidden control, and a `GET` there is a 302 to `#drafts`. When api omits `draftRetentionDays` (null or absent)
+  the tab says the setting is not available yet, with no form, rather than failing the page. The mock seeds it at 30. Its `cy` mirrors `en` pending translation.
 - **The mock starts the referral process at api's seed** (10,080 minutes, 48 hours, 10, 07:00–10:30 and 14:00–14:30),
   revision 0, with no attribution, no Masters, and api's V42 bank holidays (24 dates, 2026–2028), and resets all of it
   with its other fixtures. That is the state in which the section says the process has never been changed. The mock
@@ -1147,8 +1150,10 @@ several files:
   review already holds, labelled from the field catalogue (`buildGazetteWithheld`), for every reviewed case. It informs
   and gates nothing: no check, no change to selection, confirmation or send.
 - **The spec refresh also carried api#292 and #293, which admin does not adopt.** The resend and citizen-draft operations
-  are never called or mocked; `draftRetentionDays` is optional on the settings requests and the settings save never sends
-  it. See `SPEC-PROVENANCE.md`.
+  are never called or mocked. `draftRetentionDays` is optional on `UpdateProcessSettingsRequest` (api#296 moved it off the
+  Gazette body) and is sent only by the settings page's Drafts section, which posts to `/deed-polls/settings/drafts` at the
+  **process** section's revision, as the deletion section does, and carries the stored processing window back as a hidden
+  control for api's PUT. The referral-process form never sends it. See `SPEC-PROVENANCE.md`.
 - **Welsh is pending**: the new page strings' `cy` mirrors `en`; field and option labels are English-only domain strings.
 
 ## Case creation

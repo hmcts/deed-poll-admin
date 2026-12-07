@@ -60,6 +60,7 @@
       "process-settings": processSaved,
       "gazette-recipient": gazetteSaved,
       "deletion": deletionSaved,
+      "drafts": draftsSaved,
       "master-added": masterAdded,
       "master-changed": masterChanged,
       "bank-holiday-added": bankHolidayAdded,
@@ -235,6 +236,31 @@
         <p class="govuk-body">{{ deletionUnavailable }}</p>
       {% endif %}
     {% endcall %}{% endset %}
+    {% set draftsPanel %}{% call panelColumn() %}
+      <h2 class="govuk-heading-m">{{ draftsHeading }}</h2>
+      {% if drafts.isAvailable %}
+        <p class="govuk-body">{{ draftsIntro }}</p>
+        <form method="post" action="/deed-polls/settings/drafts#drafts" novalidate>
+          <input type="hidden" name="revision" value="{{ drafts.values.revision }}">
+          <input type="hidden" name="referralClaimExpiryMinutes" value="{{ drafts.values.referralClaimExpiryMinutes }}">
+          {{ govukInput({
+            id: "draftRetentionDays", name: "draftRetentionDays", inputmode: "numeric", spellcheck: false, classes: "govuk-input--width-3",
+            label: { text: draftRetentionDaysLabel, classes: "govuk-label--s" }, hint: { text: draftRetentionDaysHint },
+            value: drafts.values.draftRetentionDays, suffix: { text: daysSuffix },
+            errorMessage: { text: drafts.error } if drafts.error
+          }) }}
+          {% if not drafts.reloadText %}{{ govukButton({ text: draftsSave }) }}{% endif %}
+        </form>
+        {% if drafts.reloadText %}
+          {# The form posts elsewhere, so this link is a plain reload of the page on this tab. #}
+          <p class="govuk-body"><a id="reload-drafts" class="govuk-link" href="/deed-polls/settings#drafts">{{ draftsReloadLink }}</a></p>
+        {% endif %}
+      {% elif drafts.isNotAvailableYet %}
+        <p class="govuk-body">{{ draftsNotAvailableYet }}</p>
+      {% else %}
+        <p class="govuk-body">{{ draftsUnavailable }}</p>
+      {% endif %}
+    {% endcall %}{% endset %}
     {% set staffPanel %}{% call panelColumn() %}
       <h2 class="govuk-heading-m">{{ staffHeading }}</h2>
       <p class="govuk-body">{{ staffIntro }}</p>
@@ -254,6 +280,7 @@
       { label: mastersHeading, id: "masters", panel: { html: mastersPanel } },
       { label: bankHolidaysHeading, id: "bank-holidays", panel: { html: bankHolidaysPanel } },
       { label: deletionHeading, id: "deletion", panel: { html: deletionPanel } },
+      { label: draftsHeading, id: "drafts", panel: { html: draftsPanel } },
       { label: staffHeading, id: "staff-and-access", panel: { html: staffPanel } }
     ), tabItems) %}
     {{ govukTabs({ items: tabItems, classes: "app-case-tabs" }) }}

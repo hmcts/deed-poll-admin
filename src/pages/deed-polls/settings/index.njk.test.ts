@@ -19,6 +19,7 @@ import { pageRequest, pageResponse, withoutSignOutForm } from "../../../express-
 import { addPathFilters } from "../../../path-filters.js";
 import { POST as postBankHoliday } from "./bank-holidays/index.js";
 import { POST as postDeletion } from "./deletion.js";
+import { POST as postDrafts } from "./drafts.js";
 import { POST as postGazette } from "./gazette-recipient.js";
 import { GET, POST as postProcess } from "./index.js";
 import { POST as postMaster } from "./masters/index.js";
@@ -55,6 +56,7 @@ const PROCESS = {
   afternoonWindowStart: "14:00",
   afternoonWindowEnd: "14:30",
   deletionGraceDays: 14,
+  draftRetentionDays: 30,
   revision: 4,
   updatedBy: "<Dee>",
   updatedAt: new Date("2026-10-20T09:30:00Z")
@@ -131,6 +133,7 @@ describe("service settings page", () => {
       ["masters", "Masters"],
       ["bank-holidays", "Bank holidays"],
       ["deletion", "Application deletion"],
+      ["drafts", "Drafts"],
       ["staff-and-access", "Staff and access"]
     ]);
     for (const [id] of tabs) expect(markup).toMatch(new RegExp(`class="govuk-tabs__panel[^"]*" id="${id}"`));
@@ -152,7 +155,8 @@ describe("service settings page", () => {
       "/deed-polls/settings/gazette-recipient#gazette-recipient",
       "/deed-polls/settings/masters#masters",
       "/deed-polls/settings/bank-holidays#bank-holidays",
-      "/deed-polls/settings/deletion#deletion"
+      "/deed-polls/settings/deletion#deletion",
+      "/deed-polls/settings/drafts#drafts"
     ]);
     for (const action of actions) {
       const id = action.slice(action.indexOf("#") + 1);
@@ -693,5 +697,88 @@ describe("service settings page: Application deletion", () => {
     const { markup } = await render(GET, { query: { saved: "deletion" } });
 
     expect(markup).toContain("Application deletion saved.");
+  });
+});
+
+describe("service settings page: Drafts", () => {
+  const DRAFTS_BODY = { draftRetentionDays: "45", referralClaimExpiryMinutes: "10080", revision: "4" };
+  const DRAFTS_ACTION = "/deed-polls/settings/drafts#drafts";
+
+  it("should draw the retention period in days with the hidden revision and stored processing window", async () => {
+    // Arrange, Act
+    const { markup } = await render(GET);
+
+    // Assert
+    const drafts = form(markup, DRAFTS_ACTION);
+    expect(markup).toContain('<h2 class="govuk-heading-m">Drafts</h2>');
+    expect(drafts).toMatch(/id="draftRetentionDays"[^>]*value="30"/);
+    expect(drafts).toContain("No application is kept more than 90 days after it was started.");
+    expect(drafts).toContain('<input type="hidden" name="revision" value="4">');
+    expect(drafts).toContain('<input type="hidden" name="referralClaimExpiryMinutes" value="10080">');
+    expect(drafts).toContain("Save drafts");
+    expect([...drafts.matchAll(/name="([^"]+)"/g)].map(([, name]) => name)).toEqual(["revision", "referralClaimExpiryMinutes", "draftRetentionDays"]);
+  });
+
+  it("should keep the referral process form free of the retention period", async () => {
+    const { markup } = await render(GET);
+
+    expect(form(markup, "/deed-polls/settings#process-settings")).not.toContain("draftRetentionDays");
+  });
+
+  it.each(["en", "cy"])("should redraw a refused retention period as typed with a summary link that resolves (%s)", async (locale) => {
+    // Arrange
+    const body = { ...DRAFTS_BODY, draftRetentionDays: "<91>" };
+
+    // Act
+    const { res, markup } = await render(postDrafts, { body, locale });
+
+    // Assert
+    expect(res.status).toHaveBeenCalledWith(400);
+    expect(form(markup, DRAFTS_ACTION)).toContain('value="&lt;91&gt;"');
+    expect(markup).toContain("Enter how long to keep saved applications as a whole number of days from 1 to 90");
+    expectSummaryLinksResolve(markup);
+  });
+
+  it("should drop the Save and link to a reload on api's 409, keeping the original revision", async () => {
+    // Arrange
+    vi.mocked(saveProcessSettings).mockRejectedValue(new ConflictError("api prose"));
+
+    // Act
+    const { res, markup } = await render(postDrafts, { body: DRAFTS_BODY });
+
+    // Assert
+    expect(res.status).toHaveBeenCalledWith(409);
+    const drafts = form(markup, DRAFTS_ACTION);
+    expect(drafts).toContain('value="45"');
+    expect(drafts).toContain('<input type="hidden" name="revision" value="4">');
+    expect(drafts).not.toContain("Save drafts");
+    expect(markup).toContain('id="reload-drafts"');
+    expect(markup).not.toContain("api prose");
+    expectSummaryLinksResolve(markup);
+  });
+
+  it("should say the setting is not available yet, with no form, when api has no retention field", async () => {
+    const { draftRetentionDays: _days, ...withoutField } = PROCESS;
+    vi.mocked(findProcessSettings).mockResolvedValue(withoutField as never);
+
+    const { markup } = await render(GET);
+
+    expect(markup).toContain("The drafts setting is not available yet.");
+    expect(form(markup, DRAFTS_ACTION)).toBe("");
+  });
+
+  it("should say the section could not be loaded, with no form, when the read fails", async () => {
+    vi.mocked(findProcessSettings).mockRejectedValue(new Error("down"));
+
+    const { markup } = await render(GET);
+
+    expect(markup).toContain("The drafts setting could not be loaded. Try again later.");
+    expect(form(markup, DRAFTS_ACTION)).toBe("");
+  });
+
+  it("should show the saved banner", async () => {
+    const { markup } = await render(GET, { query: { saved: "drafts" } });
+
+    expect(markup).toContain("Drafts saved.");
   });
 });

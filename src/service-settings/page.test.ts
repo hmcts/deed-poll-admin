@@ -15,7 +15,15 @@ import {
 } from "@hmcts/deed-poll";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { pageRequest, pageResponse } from "../express-doubles.js";
-import { addBankHolidaySection, addMasterSection, saveDeletionSection, saveGazetteSection, saveProcessSection, showSettings } from "./page.js";
+import {
+  addBankHolidaySection,
+  addMasterSection,
+  saveDeletionSection,
+  saveDraftsSection,
+  saveGazetteSection,
+  saveProcessSection,
+  showSettings
+} from "./page.js";
 
 vi.mock("@hmcts/deed-poll", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@hmcts/deed-poll")>()),
@@ -39,6 +47,7 @@ const PROCESS = {
   afternoonWindowStart: "14:00",
   afternoonWindowEnd: "14:30",
   deletionGraceDays: 14,
+  draftRetentionDays: 30,
   revision: 4,
   updatedBy: "Dee Manager",
   updatedAt: new Date("2026-10-20T09:30:00Z")
@@ -106,6 +115,10 @@ describe("service settings GET", () => {
     expect(model(res).deletion).toEqual({
       isAvailable: true,
       values: { deletionGraceDays: "14", referralClaimExpiryMinutes: "10080", revision: "4" }
+    });
+    expect(model(res).drafts).toEqual({
+      isAvailable: true,
+      values: { draftRetentionDays: "30", referralClaimExpiryMinutes: "10080", revision: "4" }
     });
     expect(model(res).gazette).toMatchObject({ isAvailable: true, values: { recipientEmail: "lg@example.com", revision: "2" }, isUnset: false });
     expect(model(res).errorList).toEqual([]);
@@ -181,6 +194,7 @@ describe("service settings GET", () => {
     expect(model(res).savedSection).toBe("process-settings");
     expect(model(res).process).toEqual({ isAvailable: false });
     expect(model(res).deletion).toEqual({ isAvailable: false });
+    expect(model(res).drafts).toEqual({ isAvailable: false });
     expect(model(res).gazette.isAvailable).toBe(true);
     expect(findProcessSettings).toHaveBeenCalledTimes(1);
   });
@@ -508,6 +522,176 @@ describe("Application deletion section POST", () => {
       expect(res.render).not.toHaveBeenCalled();
     }
   );
+});
+
+describe("Drafts section POST", () => {
+  const body = { draftRetentionDays: " 21 ", referralClaimExpiryMinutes: "10080", revision: "4" };
+  const RETENTION_ERROR = "Enter how long to keep saved applications as a whole number of days from 1 to 90";
+
+  it("should send only the retention period, the stored processing window and the original revision, and redirect to the tab", async () => {
+    // Arrange
+    const res = pageResponse();
+
+    // Act
+    await saveDraftsSection(request({ body: { ...body, windowCap: "99", updatedBy: "forged" } }), res);
+
+    // Assert
+    expect(saveProcessSettings).toHaveBeenCalledExactlyOnceWith({ draftRetentionDays: 21, referralClaimExpiryMinutes: 10080, revision: 4 }, CALLER);
+    expect(res.redirect).toHaveBeenCalledWith(303, "/deed-polls/settings?saved=drafts#drafts");
+    expect(findProcessSettings).not.toHaveBeenCalled();
+  });
+
+  it.each(["", "0", "91", "+2", "2.0", "1e1"])("should refuse retention period %j with no write, keeping the typed text", async (draftRetentionDays) => {
+    // Arrange
+    const res = pageResponse();
+    const input = { ...body, draftRetentionDays };
+
+    // Act
+    await saveDraftsSection(request({ body: input }), res);
+
+    // Assert
+    expect(saveProcessSettings).not.toHaveBeenCalled();
+    expect(res.status).toHaveBeenCalledWith(400);
+    expect(model(res).drafts).toEqual({ isAvailable: true, values: input, error: RETENTION_ERROR });
+    expect(model(res).errorList).toEqual([{ text: RETENTION_ERROR, href: "#draftRetentionDays" }]);
+  });
+
+  it("should refuse an absent retention period, and redraw a repeated one empty", async () => {
+    const absent = pageResponse();
+    const repeated = pageResponse();
+    const { draftRetentionDays: _days, ...withoutDays } = body;
+
+    await saveDraftsSection(request({ body: withoutDays }), absent);
+    await saveDraftsSection(request({ body: { ...body, draftRetentionDays: ["1", "2"] } }), repeated);
+
+    expect(saveProcessSettings).not.toHaveBeenCalled();
+    expect(model(absent).drafts).toMatchObject({ values: { draftRetentionDays: "" }, error: RETENTION_ERROR });
+    expect(model(repeated).drafts).toMatchObject({ values: { draftRetentionDays: "" }, error: RETENTION_ERROR });
+  });
+
+  it.each([
+    ["a missing revision", { revision: undefined }],
+    ["a forged processing window", { referralClaimExpiryMinutes: "1e4" }]
+  ])("should require a reload for %s rather than read a fresh one", async (_name, change) => {
+    // Arrange
+    const res = pageResponse();
+
+    // Act
+    await saveDraftsSection(request({ body: { ...body, ...change } }), res);
+
+    // Assert
+    expect(saveProcessSettings).not.toHaveBeenCalled();
+    expect(model(res).drafts.reloadText).toBe("Reload the settings before saving");
+    expect(model(res).errorList).toEqual([{ text: "Reload the settings before saving", href: "#reload-drafts" }]);
+  });
+
+  it("should redraw the section from the body and re-read the row only for the referral process", async () => {
+    // Arrange
+    const res = pageResponse();
+
+    // Act
+    await saveDraftsSection(request({ body: { ...body, draftRetentionDays: "0" } }), res);
+
+    // Assert
+    expect(findProcessSettings).toHaveBeenCalledExactlyOnceWith(CALLER);
+    expect(model(res).process).toMatchObject({ isAvailable: true, values: STORED_VALUES });
+    expect(model(res).drafts.values.draftRetentionDays).toBe("0");
+  });
+
+  it("should keep the typed text and original revision on api's 409, and require a reload", async () => {
+    // Arrange
+    vi.mocked(saveProcessSettings).mockRejectedValue(new ConflictError("private prose"));
+    const res = pageResponse();
+
+    // Act
+    await saveDraftsSection(request({ body }), res);
+
+    // Assert
+    expect(res.status).toHaveBeenCalledWith(409);
+    expect(model(res).drafts).toEqual({ isAvailable: true, values: body, reloadText: expect.stringContaining("have changed") });
+    expect(model(res).errorList).toEqual([{ text: expect.stringContaining("have changed"), href: "#reload-drafts" }]);
+    expect(saveProcessSettings).toHaveBeenCalledTimes(1);
+    expect(res.redirect).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [[{ field: "draftRetentionDays", message: "x" }], { error: "Enter how long to keep saved applications as a whole number of days from 1 to 90" }],
+    [[{ field: "revision", message: "x" }], { reloadText: "Reload the settings before saving" }],
+    [[{ field: "referralClaimExpiryMinutes", message: "x" }], { reloadText: "The retention period could not be saved. Reload the settings and try again." }],
+    [[], { reloadText: "The retention period could not be saved. Reload the settings and try again." }]
+  ])("should map api's 400 naming %j", async (errors, expected) => {
+    // Arrange
+    vi.mocked(saveProcessSettings).mockRejectedValue(new InvalidInputError("private prose", errors));
+    const res = pageResponse();
+
+    // Act
+    await saveDraftsSection(request({ body }), res);
+
+    // Assert
+    expect(res.status).toHaveBeenCalledWith(400);
+    expect(model(res).drafts).toEqual({ isAvailable: true, values: body, ...expected });
+  });
+
+  it("should degrade the referral process with no form when its read fails after a refusal", async () => {
+    vi.mocked(findProcessSettings).mockRejectedValue(new Error("down"));
+    vi.mocked(saveProcessSettings).mockRejectedValue(new ConflictError("x"));
+    const res = pageResponse();
+
+    await saveDraftsSection(request({ body }), res);
+
+    expect(model(res).process).toEqual({ isAvailable: false });
+    expect(model(res).drafts.isAvailable).toBe(true);
+    expect(model(res).errorList).toHaveLength(1);
+  });
+
+  it("should use the Welsh content's messages for a Welsh request", async () => {
+    const res = pageResponse();
+    res.locals.locale = "cy";
+
+    await saveDraftsSection(request({ body: { ...body, draftRetentionDays: "x" } }), res);
+
+    expect(model(res).drafts.error).toBe(RETENTION_ERROR);
+  });
+
+  it.each([new Error("unavailable"), new ForbiddenError("forbidden"), new UnauthorizedError("unauthorized")])(
+    "should propagate $name unchanged without rendering",
+    async (error) => {
+      vi.mocked(saveProcessSettings).mockRejectedValue(error);
+      const res = pageResponse();
+
+      await expect(saveDraftsSection(request({ body }), res)).rejects.toBe(error);
+
+      expect(res.render).not.toHaveBeenCalled();
+    }
+  );
+});
+
+describe("Drafts section when api has no retention setting yet", () => {
+  it("should say the setting is not available yet, with no form, and leave the other sections alone", async () => {
+    // Arrange
+    const { draftRetentionDays: _days, ...withoutField } = PROCESS;
+    vi.mocked(findProcessSettings).mockResolvedValue(withoutField as never);
+    const res = pageResponse();
+
+    // Act
+    await showSettings(request({}), res);
+
+    // Assert
+    expect(model(res).drafts).toEqual({ isAvailable: false, isNotAvailableYet: true });
+    expect(model(res).deletion.isAvailable).toBe(true);
+  });
+
+  it("should say the setting is not available yet when api answers null", async () => {
+    // Arrange
+    vi.mocked(findProcessSettings).mockResolvedValue({ ...PROCESS, draftRetentionDays: null } as never);
+    const res = pageResponse();
+
+    // Act
+    await showSettings(request({}), res);
+
+    // Assert
+    expect(model(res).drafts).toEqual({ isAvailable: false, isNotAvailableYet: true });
+  });
 });
 
 describe("Gazette section POST", () => {
