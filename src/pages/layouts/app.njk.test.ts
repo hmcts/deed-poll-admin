@@ -100,6 +100,27 @@ describe("the app layout", () => {
     });
   });
 
+  describe.each(APP_LAYOUTS)("the Guidance link in %s", (layout) => {
+    it("should draw a Guidance link inside the account navigation, before sign-out, when locals carry one", () => {
+      const html = environment.render(layout, { ...en, guidanceLink: { href: "/guidance", text: "Guidance", isCurrent: false } });
+      const nav = html.slice(html.indexOf('<nav aria-label="Account"'), html.indexOf("</nav>"));
+
+      expect(nav).toContain('<a class="govuk-service-navigation__link" href="/guidance">Guidance</a>');
+      expect(nav.indexOf('href="/guidance"')).toBeLessThan(nav.indexOf('action="/logout"'));
+    });
+
+    it("should mark the link as the current page on a guidance page", () => {
+      const html = environment.render(layout, { ...en, guidanceLink: { href: "/guidance", text: "Guidance", isCurrent: true } });
+
+      expect(html).toContain("govuk-service-navigation__item govuk-service-navigation__item--active");
+      expect(html).toContain('href="/guidance" aria-current="page">Guidance</a>');
+    });
+
+    it("should draw no Guidance link when locals carry none", () => {
+      expect(environment.render(layout, en)).not.toContain('href="/guidance"');
+    });
+  });
+
   it("should be what every page template extends, including ones added after this test was written", () => {
     const templates = pageTemplates();
 

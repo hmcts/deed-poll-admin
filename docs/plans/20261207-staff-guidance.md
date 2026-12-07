@@ -204,10 +204,10 @@ advisory.
 
 **Files to read first:** `src/pages/layouts/app.njk`, `src/pages/layouts/account-navigation.njk`, `src/app.test.ts`, `src/pages/switch-persona.njk` and its `.njk.test.ts` (the pattern for a template test). **Create:** `src/pages/guidance/index.njk`, `index.ts`, `[slug].njk`, `[slug].ts` and their tests, `src/guidance/render.ts`. **Edit:** `account-navigation.njk`, `src/app.test.ts`.
 
-- [ ] Failing template tests (`*.njk.test.ts` pattern) for the list and a guide: blocks render escaped, the banner shows,
-      restricted slug 404s, judge sees only the Master list, a user with no access never reaches it.
-- [ ] Add the "Guidance" nav link; add the area to `app.test.ts`'s gate inventory.
-- [ ] axe check in the template tests as the other pages do.
+- [x] Failing template tests (`*.njk.test.ts` pattern) for the list and a guide: blocks render escaped, the banner shows,
+      restricted slug 404s, judge sees only the Master list, a user with no access never reaches it (`src/pages/guidance/guidance.njk.test.ts`, driven by fixture guides; no access is `requireAnyAccess`, pinned in `require-role.test.ts`). Also pinned: the Welsh exclusion (`welsh-extractor.test.ts`).
+- [x] Add the "Guidance" nav link; add the area to `app.test.ts`'s gate inventory. The link comes from `guidanceNavigationLocals()` (`src/guidance/navigation.ts`) and is drawn only when the user has a guide to read, so it appears once Tasks 3 and 4 ship content.
+- [x] axe check in the template tests as the other pages do (all validation green, 2026-12-07; app now 205/4087, other packages unchanged).
 
 ### Task 3: Caseworker content (pages 1 to 10)
 

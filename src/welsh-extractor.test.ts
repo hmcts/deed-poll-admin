@@ -51,3 +51,19 @@ function keysOf(content: Record<string, unknown>, prefix = ""): string[] {
     typeof value === "object" && value !== null ? keysOf(value as Record<string, unknown>, `${prefix}${key}.`) : [`${prefix}${key}`]
   );
 }
+
+/**
+ * Staff guidance is English only (Steve, 2026-12-07; plan `docs/plans/20261207-staff-guidance.md`, decision 3), so its
+ * directories are kept off `INCLUDE` deliberately and no translator is billed for them. Adding one is a decision to
+ * translate the guidance, not a fix for a forgotten area.
+ */
+describe("the Welsh string extractor and staff guidance", () => {
+  it("should leave the guidance pages and content off INCLUDE, and say why beside it", () => {
+    const source = readFileSync(path.join(ROOT, "scripts/extract-welsh-strings.mjs"), "utf8");
+    const include = source.slice(source.indexOf("const INCLUDE = ["), source.indexOf("];", source.indexOf("const INCLUDE = [")));
+
+    expect(include).toContain("src/pages/deed-polls");
+    expect(include).not.toMatch(/guidance/);
+    expect(source).toContain("plan `docs/plans/20261207-staff-guidance.md`, decision 3");
+  });
+});

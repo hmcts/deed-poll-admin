@@ -32,6 +32,7 @@ import { sessionLifetime } from "./auth/session-lifetime.js";
 import { assertIdamSettings, idamSettings } from "./auth/settings.js";
 import { PDFJS_ASSET_MOUNT, pdfjsDevelopmentAssets } from "./document-viewer/pdfjs-assets.js";
 import { domainErrorHandler } from "./errors.js";
+import { guidanceNavigationLocals } from "./guidance/navigation.js";
 import { addPathFilters } from "./path-filters.js";
 import { permissionsPolicy } from "./permissions-policy.js";
 import { createRateLimiter, rateLimitSettings } from "./rate-limit/limiter.js";
@@ -264,6 +265,9 @@ export async function createApp(): Promise<Express> {
   // in the exception list records. The strip needs only a settled session, so there is nothing to gain by
   // waiting for the role decision.
   app.use(personaSwitcherLocals());
+  // The account navigation's Guidance link, for a user with a guide to read. After requireAnyAccess, so it reads the
+  // settled `/me` answer. See ./guidance/navigation.ts.
+  app.use(guidanceNavigationLocals());
 
   // The judicial area is gated on the role for the whole prefix rather than page by page, so a judicial
   // page added later is covered by where it lives. Additive to `requireAuth` above and mounted after it:
