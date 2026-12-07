@@ -1,0 +1,267 @@
+# Plan: staff guidance and job cards in the admin app
+
+**Status (2026-12-07): plan only, nothing implemented.** Run through ralphex from fresh `origin/master`. Admin only: no api, web or flux change.
+Content drafts and the business job cards live in the workspace repo's `.context/deed-poll-admin/job-cards/` (not committed).
+
+## Review feedback (Pip, 2026-12-07)
+
+Reviewed against deed-poll-admin `e37d115`, deed-poll-api `8b981bbd`, and the documentation repo. Its verification
+report reflects an older October snapshot, so the pinned code is the authority for current behaviour.
+
+**Strengths:** The typed, escaped content model, per-guide access filtering, contextual links, and explicit rendering and
+access tests fit the admin app. The existing `requireAnyAccess()`, `staffAccess()` and capability model support the
+proposed role split. Code also confirms the four Gazette workbook groups, the send-time notice date, the "Enrolled Deed"
+document type, and the private default for a new transgender-minor application.
+
+**Resolve before implementation or operational use:**
+
+- **State wording:** Page 1's “A later date always wins” and page 3's “latest date” are inaccurate. Admin
+  `deriveState()` uses a fixed priority cascade, not chronological comparison. Explain that order instead. Replace
+  “application is closed” with “application is returned.”
+- **Release dependencies:** Page 2 describes paid citizen submissions and paper-case creation. At the pinned API commit,
+  citizen endpoints create and save drafts, not submitted applications; production case creation is disabled pending
+  reference-range work, which this plan lists as out of scope. Gate these instructions to AAT until the corresponding
+  flows are available. The Scotland-born citizen validation is not verifiable in the admin/API sources: API draft
+  validation explicitly leaves journey rules to the web app until submission. Confirm it against the deployed citizen
+  service before stating it as fact.
+- **Unavailable emails:** The API distinguishes case applicability from Notify-template provisioning, and the admin
+  displays a reason for unsendable templates. Page 3 should tell staff to check that reason rather than assume the case
+  is not in Awaiting further docs.
+- **Configurable periods:** The Master deadline defaults to seven days but is configurable from 1–30 days; direct staff
+  to the deadline shown in the app. Gazette retention defaults to 90 days and is configured through
+  `GAZETTE_FILE_RETENTION_DAYS` (1–365), not by a Delivery Manager; remove that claim from page 12.
+- **Page 14 access:** It combines document deletion for any staff member with application deletion for Delivery Managers
+  only. The proposed `requires?` gate applies to a whole guide, so it cannot gate just one part. Split the guidance or
+  define block-level access.
+- **Deletion status:** Passing the grace period ends the restore window; it does not guarantee deletion is complete.
+  The API considers only `Completed` deleted, and the cleanup worker is off by default unless enabled for the
+  deployment. Say that staff cannot restore after the window and must check the deletion status for completion.
+- **Policy sign-off:** B1 says the unconfirmed document and return rules will be shown as current policy, although this
+  section says unresolved content must not be stated as fact. The additional referral criteria on page 5 are also not
+  enforced by code (the API documents all minors as a policy referral, but does not validate the other criteria).
+  Obtain business approval or make the provisional AAT status unmistakable. Page 2 also links to a “not yet written”
+  return guide even though page 8 is drafted.
+
+## Response to review (Birch, 2026-12-07)
+
+Each point was checked against admin `e37d115` and api `8b981bbd`. All were accepted; the drafts and this plan are changed.
+
+| Finding | Check | Change |
+|---|---|---|
+| State wording ("later date wins") | Right: `deriveState` is a fixed cascade. | Page 1 now gives the order; "closed" became "returned"; page 3 says a later recorded step blocks the state. |
+| Release dependencies | Right: api has citizen draft endpoints only (`deedpoll_citizen_application`), no submission; prod case creation is off. The web repo has no Scotland rule I can find. | Guides carry a per-guide `availability` note (see Development Approach 10): the citizen-route and paper-creation instructions are marked "AAT only until released". The Scotland statement is worded "should be stopped by the online service" and listed as B12 to verify against the deployed web app. |
+| Unavailable emails | Right: Emails section lists `unsendable` with a reason. | Page 3 says to read the reason, which may be state or provisioning. |
+| Configurable periods | Right: Master deadline is a setting (1 to 30 days); Gazette retention is an environment variable, not a Delivery Manager setting. | Pages 11, 12 and 16 reworded. |
+| Page 14 access | Right: `requires?` gates a whole guide. | Split into 14a (all staff) and 14b (`DELETE_APPLICATION`). Plan Task 4 updated. |
+| Deletion status | Right: only `Completed` is deleted; the cleanup worker is off by default. | 14b says to check the status page. |
+| Policy sign-off | Right: B1 contradicted "must not state as fact", and page 5's criteria are not enforced (only policy). Page 2 pointed at an unwritten guide. | Guides with unconfirmed rules get a visible "Provisional" tag (Development Approach 11). Page 5 says the service does not check them. Page 2 now points to page 8. |
+
+I did not challenge any finding. The one thing I added: the same limit applies to any future guide, so the rule "one guide, one access rule" is now written into Development Approach 12.
+
+## Overview
+
+The Power App's job card (v0.4) and user guide (V0.3) taught caseworkers how to move an application from one state to the
+next. This plan puts that guidance in the new admin app, rewritten for how the new system works, and shows each user the
+guidance for **their role** and **the activity in front of them**, for example the referral guidance on the Referrals
+section of a case.
+
+Delivered:
+
+1. A **Guidance** area: `/guidance` (the list, grouped by task, showing only what the user may see) and `/guidance/<slug>`
+   (one guide). A "Guidance" link in the account navigation.
+2. **Contextual links** from the places where the task is done, to the guide for that task.
+3. A **"What next?"** panel on the case page: the guide for the case's current derived state.
+4. The guides themselves: Caseworker 1 to 10, Team leader and Delivery Manager 11 to 15, Master 16 to 19 (the drafts).
+
+## Decisions already made (Steve, 2026-12-07, do not reopen)
+
+1. **Wording is proposed by us and tested with users in AAT.** The first build ships the drafts; the AAT feedback is a
+   later content-only change (Task 8 is its template).
+2. **Developers maintain the pages.** Content is typed English source in the repo, changed by pull request. No editor, no
+   database.
+3. **English only.** Staff guidance is not translated. This is the second exception to "every page has `en`/`cy`" (the
+   first is the persona switcher's `COPY` const, whose comment says not to copy it "for anything a caseworker sees";
+   this plan replaces that sentence with a pointer to this decision, in `CLAUDE.md`).
+4. **A Guidance area plus contextual links**, to be judged on how it feels in use.
+5. **Applications arrive through the citizen route; paper applications remain.** Guides show both where they differ.
+6. No new AM roles; access uses the existing `GET /me` capabilities.
+
+## Context: facts the content depends on (verified in code 2026-12-07, admin `e37d115`, api `8b981bbd`)
+
+- **Sending an email never sets a date.** *Chase missing documents* is offered only once the case is in Awaiting further
+  docs, so staff set **Awaiting further docs/info** first (General section, Application tab), then send. *Forms for
+  completion* is offered only while **Signature requested date** is empty, so staff send, then record the date.
+- **The Referral to Master tab is retired.** `/deed-polls/<id>/edit/referral` redirects to `#referrals`. Raising a referral
+  does not write `dateReferred`, `dateReadyForMaster`, `masterName` or any flat column, and nothing in the UI can set the
+  first two, so **a case does not move to Ready for Master or Referred to Master** from the live referral flow; the
+  referral's own status, shown beside the case Status, is what staff read. (Finding for Steve: the MI stage
+  `RECEIVED_TO_READY_FOR_MASTER` reads those dates, so check it is not expected to fill for new cases.)
+- Withdraw is possible while a referral is Open or Claimed (not Decided); confirmation response options are "The applicant
+  wants to proceed" / "does not want to proceed", unamendable once recorded.
+- Gazette batch: four password-protected workbooks (adult/minor × referred/not referred), files kept 90 days; a send
+  sets each case's notice-sent date, a resend does not.
+- Deleted-application grace period defaults to 14 days (1 to 90, Delivery Manager setting).
+- Notes: 2,000 characters. Privacy: Team leader and Delivery Manager only; a new minor-transgender application is private.
+- Document type for the scanned sealed deed: "Enrolled Deed".
+- The business's enrolment job card (12-07) is the authority for page 9: see `job-cards/comparison-enrolment-card.md`. It still says a referral moves a case to "awaiting to be referred" and "referred to Master", which the code does not do; guides do not repeat that.
+
+## Open business questions (content must not state these as fact; each guide uses the wording in brackets)
+
+| # | Question | Guide wording until answered |
+|---|---|---|
+| B1 | Document lists and "return, do not ask" reasons (copied from job card v0.4) | Shown with the Provisional tag until the owner confirms |
+| B2 | How applicants are told of a defective return (template to be created, separate api plan) | "Ask your Team leader" |
+| B3 | How Masters are chosen now there is no rota | Page 11 says the business decides |
+| B4 | Refund route for paper applications | Page 8 omits the paper refund sentence |
+| B5 | Retention, sampling and deletion rules | Page 13/14 say these are set by the business |
+| B6 | Gazette accepts four workbooks instead of three reports | Page 12 states the four workbooks |
+| B7 | Should an email send also set its date? (api change if yes) | Pages 3 and 4 state the current order |
+| B8 | **Answered 12-07:** scans are uploaded as PDF files; certificate type "Enrolled Deed" | Page 9 as written |
+| B9 | **Answered 12-07:** letter copy uploaded as a PDF; no specific type | Page 9 as written |
+| B10 | **Answered 12-07:** expedited = Urgency Urgent | Page 9 as written |
+| B11 | **Answered 12-07:** the service should generate the three cover letters (separate plan) | Page 9 says made outside the service for now |
+| B12 | **Answered 12-07, to verify against the deployed web app:** the citizen service stops Scotland-born applications | Pages 2 and 9: the check is for paper applications only; refund by hand |
+
+Any text marked `[CONFIRM]` in the drafts is removed or replaced by the bracketed wording before it goes into a content
+file. A test (Task 1) fails if `[CONFIRM]` appears in shipped content.
+
+## Development Approach
+
+1. **Content is data.** `src/guidance/content/*.ts`, one file per audience, exporting `Guide` objects:
+   `{ slug, title, summary, audience, requires?, contexts, order, blocks }`.
+   - `audience`: `"staff"` or `"judicial"`. `requires?`: a `Capability` from `libs/deed-poll/src/auth/capabilities.ts`
+     (for example `ACCESS_GAZETTE`, `ALLOCATE_REFERRALS`, `MANAGE_PROCESS_CONFIG`). A guide is visible when the user
+     holds the audience and the capability. Use `can(user, capability)` and `staffAccess(user)`; never read a role string.
+   - `contexts`: the places that link to it (`"case-documents"`, `"case-emails"`, `"case-referrals"`, `"referral-queue"`,
+     `"gazette"`, `"settings"`, `"my-referrals"`, `"direction"`, and so on), a closed union type.
+   - `blocks`: a closed union (`heading`, `paragraph`, `list`, `steps`, `table`, `callout`) rendered by one Nunjucks
+     partial. **No raw HTML and no `| safe`.** Everything is escaped like any other `{{ }}`.
+2. **Registry** `src/guidance/registry.ts`: `guidesFor(user)`, `guideFor(user, slug)`, `guidesForContext(user, context)`,
+   all filtering by access. Invalid content (duplicate slug, unknown context, a table row of the wrong width) fails a
+   unit test, not production.
+3. **Pages** under `src/pages/guidance/`: `index.njk`/`index.ts` and `[slug].njk`/`[slug].ts`. Both extend
+   `layouts/app.njk`. They sit behind the global `requireAnyAccess()`; the registry does the per-guide filtering, and a
+   slug the user may not see is a **404**, so the existence of a restricted guide is not disclosed. They read nothing from
+   api and carry no case data.
+4. **Contextual link** partial `src/pages/layouts/guidance-link.njk`: "Help with this" (hidden when
+   `guidesForContext` returns nothing for the user). Placed beside the heading of: the Application, Documents, Emails,
+   Signature, Referrals, Enrolment, Return and Refund and Notes sections of the case page; the referral raise form and
+   referral detail; the referral queue; the Gazette list, batch review and requests; Service settings; My referrals and
+   the direction form (judicial).
+5. **"What next?" panel** `src/guidance/next-step.ts`: a pure function from the case's derived state, whether it has a live
+   referral, and `awaitingConfirmationSince`, to a guide slug. Table-tested over **all eight states**; Returned with an
+   awaiting-confirmation date maps to the applicant-response guide. The panel appears once on the case page, above the
+   tabs, and only when the user may see the guide.
+6. **English-only mechanics.** `src/pages/guidance/` and `src/guidance/` are **not** added to `INCLUDE` in
+   `scripts/extract-welsh-strings.mjs`, so no Welsh is requested. A test asserts the exclusion is deliberate (it names this
+   plan). The chrome text on these pages is English too. `CLAUDE.md` is amended in the same task.
+7. **Every non-public page needs a capability gate** (CLAUDE.md "Personas and role gating"): `app.test.ts` reads
+   `src/pages/` off the filesystem. `/guidance` needs an explicit entry in that test's list as an area gated by
+   `requireAnyAccess()` with per-guide filtering, and the plan's Task 2 adds it.
+8. **Under review banner.** Each guide shows "This guidance is being tested with caseworkers. Tell your Team leader if
+   something does not match what you do." from a single constant, `GUIDANCE_UNDER_REVIEW`, removed after AAT sign-off.
+10. **Availability.** A guide or block that depends on an unreleased flow (citizen submission, production paper-case creation)
+    carries `availability: "aat-only"`; the registry hides it when `ENVIRONMENT_NAME` is a production environment, using the
+    same allowlist style as `plain-http.ts` (never `!== "production"`). Test both directions.
+11. **Provisional guides.** A guide with `provisional: true` shows a visible "Provisional: not yet approved by the business"
+    tag in the list and on the page. Set on every guide that contains a B1, B5 or B6 rule until the owner signs off.
+12. **One guide, one access rule.** Pages 14a and 14b are separate guides for this reason.
+9. No names, email addresses or case data in content; a unit test scans content for `@` and for the staff-name list kept
+   outside the repo is **not** used (that list must not enter the repo): the test checks only for `@` and `http`.
+
+## Validation Commands
+
+Run from the repository root before implementation and after each task:
+
+```bash
+yarn install --immutable
+yarn format
+yarn lint
+yarn build
+REDIS_URL=redis://127.0.0.1:6379 yarn turbo test test:app --concurrency=1 --force
+yarn welsh:check
+yarn npm audit --recursive --environment production
+```
+
+Never quote bare `yarn test`. Record per-package test counts from the turbo output. Run the new e2e journey on a private-port
+config, never against servers on 3000/3200. Run every build and test command in the foreground. Never move `dist` aside.
+Check `yarn lint`'s exit code. If `yarn npm audit` reports `SELF_SIGNED_CERT_IN_CHAIN`, that is network interception, not an
+advisory.
+
+## Implementation Steps
+
+### Task 1: The content model and registry
+
+**Files:** `src/guidance/types.ts`, `registry.ts`, `content/` (empty index), tests.
+
+- [ ] Record the baseline (counts) on current master.
+- [ ] Failing tests first: registry filters by audience and capability (Caseworker, Team leader, Delivery Manager, judge,
+      a user with neither); unknown slug is undefined; `guidesForContext` ordering; content validation (unique slugs, known
+      contexts, table widths, no `[CONFIRM]`, no `@`, no `http`).
+- [ ] Implement, then run all Validation Commands.
+
+### Task 2: The Guidance pages and navigation
+
+**Files:** `src/pages/guidance/*`, `src/pages/layouts/account-navigation.njk`, `src/app.test.ts`, `src/guidance/render.ts`.
+
+- [ ] Failing template tests (`*.njk.test.ts` pattern) for the list and a guide: blocks render escaped, the banner shows,
+      restricted slug 404s, judge sees only the Master list, a user with no access never reaches it.
+- [ ] Add the "Guidance" nav link; add the area to `app.test.ts`'s gate inventory.
+- [ ] axe check in the template tests as the other pages do.
+
+### Task 3: Caseworker content (pages 1 to 10)
+
+**Files:** `src/guidance/content/caseworker.ts` and test.
+
+- [ ] Transcribe the agreed draft wording, applying the B1 to B7 wording table. Each guide gets its contexts.
+- [ ] Test: every page number in the draft has a guide; every `steps` block has at least two steps.
+
+### Task 4: Team leader, Delivery Manager and Master content (pages 11 to 19)
+
+**Files:** `src/guidance/content/team-leader.ts`, `delivery-manager.ts`, `master.ts` and tests.
+
+- [ ] Team leader pages carry `requires` (`ALLOCATE_REFERRALS` for page 11, `ACCESS_GAZETTE` for 12, MI/privacy as in the
+      capability table for 13, `DELETE_APPLICATION` for 14b (application deletion; 14a has no `requires`), `MANAGE_PROCESS_CONFIG` for 15).
+      Check each against the capability table in `CLAUDE.md`, not against this plan.
+- [ ] Master pages: `audience: "judicial"` only. A staff user with the judicial role also sees them; a staff-only user does not.
+
+### Task 5: Contextual links
+
+**Files:** `guidance-link.njk`, the case page template and its sections, the queue, Gazette, settings and judicial templates,
+their tests.
+
+- [ ] Failing tests: the link appears for the right role on each section and is absent when the user may not see the guide
+      (a Caseworker on the Gazette pages is already refused, so this covers the case page and settings link).
+- [ ] The link text includes the section name for the accessible name ("Help with documents"), not "Help" alone.
+
+### Task 6: "What next?" panel
+
+**Files:** `src/guidance/next-step.ts`, the case page template, tests.
+
+- [ ] Table test over all eight states plus live referral and awaiting-confirmation combinations.
+- [ ] Panel absent when no guide applies or the user may not see it.
+
+### Task 7: Journeys, documentation and final verification
+
+**Files:** `e2e-tests/tests/guidance.spec.ts`, `CLAUDE.md`, `docs/`.
+
+- [ ] Journey (private-port config): a Caseworker opens a case, follows the link on Referrals, reads the guide; a Caseworker
+      cannot open a Team leader guide (404); a Team leader sees the Gazette guide from the Gazette page; a judge sees only the
+      Master guides. axe on each page.
+- [ ] `CLAUDE.md`: a Guidance section (where content lives, how to add a guide, access rules, English-only decision with date,
+      and the replaced sentence in the persona switcher note). Update `docs/` if a how-to for editing guidance fits there.
+- [ ] Full Validation Commands, record counts, move this plan to `docs/plans/completed/` only after merge.
+
+### Task 8 (later, content only): Apply AAT feedback
+
+Template task, written when the feedback arrives. Edit `src/guidance/content/*.ts`; no machinery changes. Remove the under-review
+banner constant after sign-off. Answers to B1 to B7 replace the bracketed wording.
+
+## Out of scope (separate work)
+
+- Generating the three enrolment cover letters (adult, child, child transgender) in the service (Steve, 12-07): own api and admin plan; guides change when it ships.
+- The defective-return email template (api `EmailTemplate`, Notify, admin Emails tab): own api plan, then admin.
+- Whether an email send should set its date (api change, business decision B7).
+- Production paper-application creation (depends on the reference range work, api#181/admin#428).
+- Welsh translation of staff guidance, and any editing interface.
+- Screenshots in guides (none until the wording settles).
