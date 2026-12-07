@@ -179,9 +179,9 @@ yarn format
 yarn lint
 yarn build
 REDIS_URL=redis://127.0.0.1:6379 yarn turbo test test:app --concurrency=1 --force
-yarn welsh:check
-yarn npm audit --recursive --environment production
 ```
+
+**Not in this list, on purpose.** `yarn welsh:check` exits 1 on master by design (it counts untranslated strings), so it would fail every task; Task 2's test pins the deliberate exclusion of the guidance pages instead. `yarn npm audit --recursive --environment production` is run **once, in Task 7**, not after every task: a new upstream advisory published mid-run would otherwise fail unrelated tasks. If it is red then, record the advisory ids and stop; clearing an advisory is a separate change.
 
 Never quote bare `yarn test`. Record per-package test counts from the turbo output. Run the new e2e journey on a private-port
 config, never against servers on 3000/3200. Check free memory before a full `turbo test`. Run every build and test command in the foreground. Never move `dist` aside.
@@ -249,7 +249,7 @@ advisory.
       Master guides. axe on each page.
 - [ ] `CLAUDE.md`: a Guidance section (where content lives, how to add a guide, access rules, English-only decision with date,
       and the replaced sentence in the persona switcher note). Update `docs/` if a how-to for editing guidance fits there.
-- [ ] Full Validation Commands, record counts, move this plan to `docs/plans/completed/` only after merge.
+- [ ] Run `yarn npm audit --recursive --environment production`; if red, record the advisory ids in the PR and stop (do not accept advisories in this branch). Then the full Validation Commands, record counts, move this plan to `docs/plans/completed/` only after merge.
 
 ### Task 8 (later, content only): Apply AAT feedback
 
