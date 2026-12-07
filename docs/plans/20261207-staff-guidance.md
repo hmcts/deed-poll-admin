@@ -192,13 +192,13 @@ advisory.
 
 ### Task 1: The content model and registry
 
-**Files to read first:** `libs/deed-poll/src/auth/capabilities.ts` (`can`, `staffAccess`), `src/auth/require-role.ts`, `src/auth/current-user.ts`. **Create:** `src/guidance/types.ts`, `src/guidance/registry.ts`, `src/guidance/content/index.ts` (empty list), and their `.test.ts` files.
+**Files to read first:** `libs/deed-poll/src/auth/capabilities.ts` (`can`, `staffAccess`), `src/auth/require-role.ts`, `src/auth/current-user.ts`. **Create:** `src/guidance/types.ts` (built as `src/guidance/guide.ts`, because CLAUDE.md forbids a `types.ts`; it holds the model and `contentProblems`), `src/guidance/registry.ts`, `src/guidance/content/index.ts` (empty list), and their `.test.ts` files.
 
-- [ ] Run every Validation Command on a clean checkout of master first and record the per-package counts. **If any is red before you change anything, stop and report it; do not start the task.**
-- [ ] Failing tests first: registry filters by audience and capability (Caseworker, Team leader, Delivery Manager, judge,
+- [x] Run every Validation Command on a clean checkout of master first and record the per-package counts (2026-12-07, `e93137c`, all green; test files/tests: app 201/3999, deed-poll 85/2066, api-client 27/1769, starter 13/136, cloud-native-platform 13/156, simple-router 4/45, session-postgres 2/85, session-redis 1/7). **If any is red before you change anything, stop and report it; do not start the task.**
+- [x] Failing tests first: registry filters by audience and capability (Caseworker, Team leader, Delivery Manager, judge,
       a user with neither); unknown slug is undefined; `guidesForContext` ordering; content validation (unique slugs, known
       contexts, table widths, no `[CONFIRM]`, no `@`, no `http`).
-- [ ] Implement, then run all Validation Commands.
+- [x] Implement, then run all Validation Commands (all green; app now 203/4051, other packages unchanged).
 
 ### Task 2: The Guidance pages and navigation
 
