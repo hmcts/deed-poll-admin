@@ -184,7 +184,7 @@ yarn npm audit --recursive --environment production
 ```
 
 Never quote bare `yarn test`. Record per-package test counts from the turbo output. Run the new e2e journey on a private-port
-config, never against servers on 3000/3200. Run every build and test command in the foreground. Never move `dist` aside.
+config, never against servers on 3000/3200. Check free memory before a full `turbo test`. Run every build and test command in the foreground. Never move `dist` aside.
 Check `yarn lint`'s exit code. If `yarn npm audit` reports `SELF_SIGNED_CERT_IN_CHAIN`, that is network interception, not an
 advisory.
 
@@ -192,9 +192,9 @@ advisory.
 
 ### Task 1: The content model and registry
 
-**Files:** `src/guidance/types.ts`, `registry.ts`, `content/` (empty index), tests.
+**Files to read first:** `libs/deed-poll/src/auth/capabilities.ts` (`can`, `staffAccess`), `src/auth/require-role.ts`, `src/auth/current-user.ts`. **Create:** `src/guidance/types.ts`, `src/guidance/registry.ts`, `src/guidance/content/index.ts` (empty list), and their `.test.ts` files.
 
-- [ ] Record the baseline (counts) on current master.
+- [ ] Run every Validation Command on a clean checkout of master first and record the per-package counts. **If any is red before you change anything, stop and report it; do not start the task.**
 - [ ] Failing tests first: registry filters by audience and capability (Caseworker, Team leader, Delivery Manager, judge,
       a user with neither); unknown slug is undefined; `guidesForContext` ordering; content validation (unique slugs, known
       contexts, table widths, no `[CONFIRM]`, no `@`, no `http`).
@@ -202,7 +202,7 @@ advisory.
 
 ### Task 2: The Guidance pages and navigation
 
-**Files:** `src/pages/guidance/*`, `src/pages/layouts/account-navigation.njk`, `src/app.test.ts`, `src/guidance/render.ts`.
+**Files to read first:** `src/pages/layouts/app.njk`, `src/pages/layouts/account-navigation.njk`, `src/app.test.ts`, `src/pages/switch-persona.njk` and its `.njk.test.ts` (the pattern for a template test). **Create:** `src/pages/guidance/index.njk`, `index.ts`, `[slug].njk`, `[slug].ts` and their tests, `src/guidance/render.ts`. **Edit:** `account-navigation.njk`, `src/app.test.ts`.
 
 - [ ] Failing template tests (`*.njk.test.ts` pattern) for the list and a guide: blocks render escaped, the banner shows,
       restricted slug 404s, judge sees only the Master list, a user with no access never reaches it.
@@ -211,14 +211,14 @@ advisory.
 
 ### Task 3: Caseworker content (pages 1 to 10)
 
-**Files:** `src/guidance/content/caseworker.ts` and test.
+**Files to read first:** the drafts `proposed-wording-caseworker-1.md` and `-2.md` in the workspace repo's `.context/deed-poll-admin/job-cards/` (if unavailable, stop and ask: the wording is not in this repo). **Create:** `src/guidance/content/caseworker.ts` and its test; register it in `content/index.ts`.
 
 - [ ] Transcribe the agreed draft wording, applying the B1 to B7 wording table. Each guide gets its contexts.
 - [ ] Test: every page number in the draft has a guide; every `steps` block has at least two steps.
 
 ### Task 4: Team leader, Delivery Manager and Master content (pages 11 to 19)
 
-**Files:** `src/guidance/content/team-leader.ts`, `delivery-manager.ts`, `master.ts` and tests.
+**Files to read first:** `proposed-wording-team-leader-delivery-manager.md` and `proposed-wording-master.md` (same folder), and the capability table in this repo's `CLAUDE.md`. **Create:** `src/guidance/content/team-leader.ts`, `delivery-manager.ts`, `master.ts` and tests; register them in `content/index.ts`.
 
 - [ ] Team leader pages carry `requires` (`ALLOCATE_REFERRALS` for page 11, `ACCESS_GAZETTE` for 12, MI/privacy as in the
       capability table for 13, `DELETE_APPLICATION` for 14b (application deletion; 14a has no `requires`), `MANAGE_PROCESS_CONFIG` for 15).
@@ -227,8 +227,7 @@ advisory.
 
 ### Task 5: Contextual links
 
-**Files:** `guidance-link.njk`, the case page template and its sections, the queue, Gazette, settings and judicial templates,
-their tests.
+**Create:** `src/pages/layouts/guidance-link.njk`. **Edit (and their tests):** `src/pages/deed-polls/detail.njk`, `referral-form.njk`, `referral-detail.njk`, `referrals/index.njk`, `gazette/index.njk`, `gazette/batch.njk`, `gazette/requests/index.njk`, `settings/index.njk`, `src/pages/judicial/referrals/mine.njk`, `referral.njk`, `direction-form.njk`. Read each template's header comment before editing it.
 
 - [ ] Failing tests: the link appears for the right role on each section and is absent when the user may not see the guide
       (a Caseworker on the Gazette pages is already refused, so this covers the case page and settings link).
@@ -236,14 +235,14 @@ their tests.
 
 ### Task 6: "What next?" panel
 
-**Files:** `src/guidance/next-step.ts`, the case page template, tests.
+**Files to read first:** `libs/deed-poll/src/deed-poll/case-state.ts` (the eight states) and how `src/pages/deed-polls/[id].ts` builds the case page. **Create:** `src/guidance/next-step.ts` and its test. **Edit:** `src/pages/deed-polls/[id].ts`, `detail.njk` and their tests.
 
 - [ ] Table test over all eight states plus live referral and awaiting-confirmation combinations.
 - [ ] Panel absent when no guide applies or the user may not see it.
 
 ### Task 7: Journeys, documentation and final verification
 
-**Files:** `e2e-tests/tests/guidance.spec.ts`, `CLAUDE.md`, `docs/`.
+**Files to read first:** `e2e-tests/tests/staff-roles.spec.ts`, `judicial.spec.ts` and the config they use. **Create:** `e2e-tests/tests/guidance.spec.ts`. **Edit:** `CLAUDE.md`. Admin e2e is not in the pipeline: run it by hand on a private-port config and say so in the PR.
 
 - [ ] Journey (private-port config): a Caseworker opens a case, follows the link on Referrals, reads the guide; a Caseworker
       cannot open a Team leader guide (404); a Team leader sees the Gazette guide from the Gazette page; a judge sees only the
