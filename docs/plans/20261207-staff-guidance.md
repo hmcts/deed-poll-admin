@@ -244,12 +244,15 @@ advisory.
 
 **Files to read first:** `e2e-tests/tests/staff-roles.spec.ts`, `judicial.spec.ts` and the config they use. **Create:** `e2e-tests/tests/guidance.spec.ts`. **Edit:** `CLAUDE.md`. Admin e2e is not in the pipeline: run it by hand on a private-port config and say so in the PR.
 
-- [ ] Journey (private-port config): a Caseworker opens a case, follows the link on Referrals, reads the guide; a Caseworker
+- [x] Journey (private-port config): a Caseworker opens a case, follows the link on Referrals, reads the guide; a Caseworker
       cannot open a Team leader guide (404); a Team leader sees the Gazette guide from the Gazette page; a judge sees only the
-      Master guides. axe on each page.
-- [ ] `CLAUDE.md`: a Guidance section (where content lives, how to add a guide, access rules, English-only decision with date,
-      and the replaced sentence in the persona switcher note). Update `docs/` if a how-to for editing guidance fits there.
-- [ ] Run `yarn npm audit --recursive --environment production`; if red, record the advisory ids in the PR and stop (do not accept advisories in this branch). Then the full Validation Commands, record counts, move this plan to `docs/plans/completed/` only after merge.
+      Master guides. axe on each page. (`yarn test:guidance`, `e2e-tests/playwright.guidance.config.ts`: mock 3224, app 3324, Redis
+      database 10; out of `yarn test:e2e`. Run by hand 2026-12-08: 3 passed. The 404 view draws no account navigation, so the
+      caseworker's journey follows the Guidance link before the refusal.)
+- [x] `CLAUDE.md`: a Guidance section (where content lives, how to add a guide, access rules, English-only decision with date,
+      and the replaced sentence in the persona switcher note). Update `docs/` if a how-to for editing guidance fits there. ("Staff
+      guidance" section before "Case creation"; README lists the suite. `docs/` has no how-to tree, so the recipe stays in CLAUDE.md.)
+- [x] Run `yarn npm audit --recursive --environment production`; if red, record the advisory ids in the PR and stop (do not accept advisories in this branch). Then the full Validation Commands, record counts, move this plan to `docs/plans/completed/` only after merge. (2026-12-08: **red**, exit 1, two high `tar` 7.5.22 advisories via `node-gyp@11.4.2`: 1251785 / GHSA-5qxq-cgm8-6j7r and 1251786 / GHSA-343g-5v7x-x325. Pre-existing: this branch changes no dependency against `origin/master`. Not cleared here; put both ids in the PR. Validation Commands all green: app 211/4206, deed-poll 85/2066, api-client 27/1769, starter 13/136, cloud-native-platform 13/156, simple-router 4/45, session-postgres 2/85, session-redis 1/7. The move to `completed/` waits for the merge.)
 
 ### Task 8 (later, content only): Apply AAT feedback
 

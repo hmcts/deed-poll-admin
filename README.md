@@ -301,6 +301,11 @@ For the direction notice journeys (`yarn test:direction-notice`), prepare the sa
 because sending a referral to a Master moves the mock's referral clock. Its two journeys show the Master's publication
 warning on the Enrolment tab (caseworker) and in the Gazette batch review (Team leader), with axe over each.
 
+For the staff guidance journeys (`yarn test:guidance`), prepare the same way. The suite starts its own app on 3324 and a
+fresh mock on 3224 and uses Redis database 10 (on 6379 unless `GUIDANCE_REDIS_URL` names another). Its three journeys
+follow a case's Referrals help to its guide and refuse a Team leader guide to a caseworker (404), reach the Gazette guide
+from the Gazette page (Team leader), and show a judge only the Master guides, with axe over each page.
+
 There are no database commands: this repo has no database.
 
 ### The document viewer
