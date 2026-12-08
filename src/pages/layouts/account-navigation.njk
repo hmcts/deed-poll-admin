@@ -4,7 +4,7 @@
   trigger. The button is styled as the navigation link by `app-service-navigation__button`
   (`src/assets/css/components/_service-navigation.scss`).
 
-  `guidanceLink` is put on `res.locals` by `guidanceNavigationLocals()` (`src/guidance/navigation.ts`) only for a user
+  `guidanceNav` is put on `res.locals` by `guidanceNavigationLocals()` (`src/guidance/navigation.ts`) only for a user
   with a guide to read; it is English only, like the guidance itself (plan `docs/plans/20261207-staff-guidance.md`).
 #}
 <div class="govuk-service-navigation" data-module="govuk-service-navigation">
@@ -12,9 +12,9 @@
     <div class="govuk-service-navigation__container">
       <nav aria-label="{{ accountNavigation }}" class="govuk-service-navigation__wrapper">
         <ul class="govuk-service-navigation__list" id="navigation">
-          {% if guidanceLink %}
-          <li class="govuk-service-navigation__item{% if guidanceLink.isCurrent %} govuk-service-navigation__item--active{% endif %}">
-            <a class="govuk-service-navigation__link" href="{{ guidanceLink.href }}"{% if guidanceLink.isCurrent %} aria-current="page"{% endif %}>{{ guidanceLink.text }}</a>
+          {% if guidanceNav %}
+          <li class="govuk-service-navigation__item{% if guidanceNav.isCurrent %} govuk-service-navigation__item--active{% endif %}">
+            <a class="govuk-service-navigation__link" href="{{ guidanceNav.href }}"{% if guidanceNav.isCurrent %} aria-current="page"{% endif %}>{{ guidanceNav.text }}</a>
           </li>
           {% endif %}
           <li class="govuk-service-navigation__item">

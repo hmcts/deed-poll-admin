@@ -18,7 +18,7 @@ export function guidanceNavigationLocals(): RequestHandler {
     if (guides.length > 0) {
       res.locals.guidanceHelp = guidanceHelpView(guides);
       const isCurrent = req.path === GUIDANCE_PATH || req.path.startsWith(`${GUIDANCE_PATH}/`);
-      res.locals.guidanceLink = { href: GUIDANCE_PATH, text: COPY.navigation, isCurrent };
+      res.locals.guidanceNav = { href: GUIDANCE_PATH, text: COPY.navigation, isCurrent };
     }
     next();
   };

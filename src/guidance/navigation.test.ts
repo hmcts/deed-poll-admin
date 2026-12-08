@@ -60,23 +60,23 @@ function locals(path: string, options: PageRequestOptions) {
 
 describe("guidanceNavigationLocals", () => {
   it("should give a user with a guide to read the Guidance link", () => {
-    expect(locals("/judicial/referrals/mine", { persona: "judge" }).guidanceLink).toEqual({ href: "/guidance", text: "Guidance", isCurrent: false });
+    expect(locals("/judicial/referrals/mine", { persona: "judge" }).guidanceNav).toEqual({ href: "/guidance", text: "Guidance", isCurrent: false });
   });
 
   it.each(["/guidance", "/guidance/give-a-direction"])("should mark the link current on %s", (path) => {
-    expect(locals(path, { persona: "judge" }).guidanceLink).toMatchObject({ isCurrent: true });
+    expect(locals(path, { persona: "judge" }).guidanceNav).toMatchObject({ isCurrent: true });
   });
 
   it("should not mark a path that only starts with the same letters as current", () => {
-    expect(locals("/guidance-other", { persona: "judge" }).guidanceLink).toMatchObject({ isCurrent: false });
+    expect(locals("/guidance-other", { persona: "judge" }).guidanceNav).toMatchObject({ isCurrent: false });
   });
 
   it("should give no link to a user with no guide to read, so nobody is sent to an empty list", () => {
-    expect(locals("/", { persona: "none" }).guidanceLink).toBeUndefined();
+    expect(locals("/", { persona: "none" }).guidanceNav).toBeUndefined();
   });
 
   it("should give no link to an anonymous visitor on a public page", () => {
-    expect(locals("/signed-out", { signedIn: false }).guidanceLink).toBeUndefined();
+    expect(locals("/signed-out", { signedIn: false }).guidanceNav).toBeUndefined();
   });
 
   describe("the contextual help links", () => {

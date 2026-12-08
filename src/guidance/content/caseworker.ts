@@ -42,7 +42,7 @@ export const CASEWORKER_GUIDES: readonly Guide[] = [
       },
       {
         kind: "paragraph",
-        text: "The state is read in a fixed order, from the top: Returned, Enroled, Awaiting enrolment (signature received), Awaiting signature (signature requested), Awaiting further docs, then Received. The first one that has a date is the state, whatever the dates' order in time. So if a case has a signature requested date, recording an awaiting further docs date will not change what it reads."
+        text: "The state is read in a fixed order, from the top: Returned, Enroled, Awaiting enrolment (signature received), Awaiting signature (signature requested), Referred to Master, Ready for Master, Awaiting further docs, then Received. The first one that has a date is the state, whatever the dates' order in time. So if a case has a signature requested date, recording an awaiting further docs date will not change what it reads. Referred to Master and Ready for Master come only from dates on older cases, which are now read-only: you cannot record them, but while an older case still holds one, it reads that state ahead of Awaiting further docs."
       },
       {
         kind: "paragraph",
