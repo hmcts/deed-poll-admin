@@ -1173,7 +1173,11 @@ several files:
   section name in `HELP_SECTIONS` (`src/guidance/render.ts`, a `Record`, so it will not compile without one) and a
   `guidanceLink(guidanceHelp, "<context>")` call on the page (`src/pages/layouts/guidance-link.njk`), which
   `guidance-link.njk.test.ts` sweeps. A page holding a form or a journey passes `{ newTab: true }`, because following
-  the link would lose it.
+  the link would lose it. Every other link carries its page as the guide's `?from=` (the case page adds
+  `{ returnTab: tab.id }`), so the guide's back link returns there. `returnPath` (`src/guidance/return-path.ts`)
+  accepts only a path under `/deed-polls` or `/judicial`, with an optional tab fragment and no query, because `from` is
+  user input that becomes an `href`; anything else falls back to "All guidance". Widen that pattern, not the check,
+  if a new area links to guidance.
 - **One guide, one access rule.** `audience` (`staff` or `judicial`, from `staffAccess`) and an optional `requires`
   capability, read with `can`; never a role string. Guidance that needs two rules is two guides (document deletion
   for all staff, application deletion for `DELETE_APPLICATION`). The registry (`src/guidance/registry.ts`) filters

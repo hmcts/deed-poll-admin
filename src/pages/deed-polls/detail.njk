@@ -120,9 +120,10 @@
     {% set panelHtml %}
       {#
         The tab's "Help with …" link to its staff guide (src/guidance). The context is the tab's id, except that the
-        Return and Refund tabs share one; a tab with no context (Witnesses) and a user with no guide draw nothing.
+        Return and Refund tabs share one; a tab with no context (Witnesses) and a user with no guide draw nothing. The
+        tab's id goes with it, so the guide's back link returns to this tab.
       #}
-      {{ guidanceLink(guidanceHelp, "case-return-refund" if tab.id == "return" or tab.id == "refund" else "case-" + tab.id) }}
+      {{ guidanceLink(guidanceHelp, "case-return-refund" if tab.id == "return" or tab.id == "refund" else "case-" + tab.id, { returnTab: tab.id }) }}
       {#
         Notes grid. Rows come from the `notes` view model (notes-view.ts), already sorted and
         formatted. The code shown is derived from the note's id, not the source's autonumber, which

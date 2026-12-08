@@ -164,6 +164,19 @@ describe("one guide", () => {
     expect(page).toContain('<a href="/guidance" class="govuk-back-link">All guidance</a>');
   });
 
+  it("should send the back link to the page and tab the guide was opened from", () => {
+    const page = render(GET_GUIDE, { persona: "caseworker", params: { slug: "add-a-document" }, query: { from: "/deed-polls/case-1#documents" } });
+
+    expect(page).toContain('<a href="/deed-polls/case-1#documents" class="govuk-back-link">Back</a>');
+  });
+
+  it("should fall back to the list when the place to return to is not a page in this service", () => {
+    const page = render(GET_GUIDE, { persona: "caseworker", params: { slug: "add-a-document" }, query: { from: "https://example.com/deed-polls" } });
+
+    expect(page).toContain('<a href="/guidance" class="govuk-back-link">All guidance</a>');
+    expect(page).not.toContain("example.com");
+  });
+
   it("should tag a provisional guide on its page", () => {
     expect(guide("send-a-gazette-batch", { teamLeader: true })).toContain("Provisional: not yet approved by the business");
     expect(guide("add-a-document", { persona: "caseworker" })).not.toContain("Provisional");

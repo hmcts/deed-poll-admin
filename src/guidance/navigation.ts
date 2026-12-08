@@ -10,13 +10,14 @@ import type { NextFunction, Request, RequestHandler, Response } from "express";
 import { sessionUser } from "../auth/session.js";
 import { guidesFor } from "./registry.js";
 import { COPY, GUIDANCE_PATH, guidanceHelpView } from "./render.js";
+import { currentPath } from "./return-path.js";
 
 export function guidanceNavigationLocals(): RequestHandler {
   return (req: Request, res: Response, next: NextFunction) => {
     const user = sessionUser(req);
     const guides = user ? guidesFor(user) : [];
     if (guides.length > 0) {
-      res.locals.guidanceHelp = guidanceHelpView(guides);
+      res.locals.guidanceHelp = guidanceHelpView(guides, currentPath(req));
       const isCurrent = req.path === GUIDANCE_PATH || req.path.startsWith(`${GUIDANCE_PATH}/`);
       res.locals.guidanceNav = { href: GUIDANCE_PATH, text: COPY.navigation, isCurrent };
     }

@@ -8,18 +8,26 @@
   link named after the section; several are a list whose links each carry the section name in hidden text, so every
   link's accessible name says what it is help with. `{ newTab: true }` on a page holding a form or a journey, which
   following the link would otherwise lose.
+
+  A same-tab link carries the page it is on as the guide's `?from=` (`help.returnTo`, `src/guidance/return-path.ts`),
+  so the guide's back link returns here; the case page adds its tab with `{ returnTab: tab.id }`. A new-tab link
+  carries none: the page it was opened from is still open.
 #}
 {% macro guidanceLink(guidanceHelp, context, options = {}) %}
   {% set help = guidanceHelp[context] if guidanceHelp else undefined %}
   {% if help %}
+    {% set from = "" %}
+    {% if help.returnTo and not options.newTab %}
+      {% set from = "?from=" + ((help.returnTo + ("#" + options.returnTab if options.returnTab else "")) | urlencode) %}
+    {% endif %}
     <div class="govuk-!-margin-bottom-4" data-guidance-context="{{ context }}">
       {% if help.guides.length == 1 %}
-        <p class="govuk-body-s govuk-!-margin-bottom-0"><a class="govuk-link" href="{{ help.guides[0].href }}"{% if options.newTab %} target="_blank" rel="noreferrer noopener"{% endif %}>{{ help.label }}{% if options.newTab %} {{ help.newTabText }}{% endif %}</a></p>
+        <p class="govuk-body-s govuk-!-margin-bottom-0"><a class="govuk-link" href="{{ help.guides[0].href }}{{ from }}"{% if options.newTab %} target="_blank" rel="noreferrer noopener"{% endif %}>{{ help.label }}{% if options.newTab %} {{ help.newTabText }}{% endif %}</a></p>
       {% else %}
         <p class="govuk-body-s govuk-!-margin-bottom-1">{{ help.label }}:</p>
         <ul class="govuk-list govuk-body-s govuk-!-margin-bottom-0">
           {% for guide in help.guides %}
-            <li><a class="govuk-link" href="{{ guide.href }}"{% if options.newTab %} target="_blank" rel="noreferrer noopener"{% endif %}><span class="govuk-visually-hidden">{{ help.label }}: </span>{{ guide.title }}{% if options.newTab %} {{ help.newTabText }}{% endif %}</a></li>
+            <li><a class="govuk-link" href="{{ guide.href }}{{ from }}"{% if options.newTab %} target="_blank" rel="noreferrer noopener"{% endif %}><span class="govuk-visually-hidden">{{ help.label }}: </span>{{ guide.title }}{% if options.newTab %} {{ help.newTabText }}{% endif %}</a></li>
           {% endfor %}
         </ul>
       {% endif %}

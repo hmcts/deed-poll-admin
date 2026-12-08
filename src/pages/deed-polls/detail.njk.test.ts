@@ -954,6 +954,16 @@ describe("case detail template — the what next panel", () => {
     expect(rendered.indexOf("What next?")).toBeLessThan(rendered.indexOf("govuk-tabs"));
   });
 
+  it("should send the case page as the guide's place to return to", async () => {
+    vi.mocked(findDeedPoll).mockResolvedValue({ ...found, state: "AwaitingSignature" } as never);
+    vi.mocked(findReferrals).mockResolvedValue([] as never);
+    const res = pageResponse();
+
+    await GET(pageRequest({ params: { id: "case-1" }, accessToken: "session-token", persona: "caseworker", originalUrl: "/deed-polls/case-1" }), res);
+
+    expect(html(res.render.mock.calls[0][1])).toContain('href="/guidance/asking-the-applicant-to-sign?from=%2Fdeed-polls%2Fcase-1"');
+  });
+
   it("should follow the live referral rather than the state", async () => {
     const rendered = await nextStepPage("caseworker", found, [{ ...REFERRAL, state: "Decided" }]);
 

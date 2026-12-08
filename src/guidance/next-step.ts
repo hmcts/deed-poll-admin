@@ -13,6 +13,7 @@ import { type CurrentUser, DeedPollState, type findReferrals, TERMINAL_REFERRAL_
 import { pathSegment } from "../path-segment.js";
 import { guideFor } from "./registry.js";
 import { GUIDANCE_PATH } from "./render.js";
+import { withReturn } from "./return-path.js";
 
 /** Also the applicant-response guide: its second half is recording the applicant's answer. */
 const DIRECTION_GUIDE = "when-the-master-has-given-a-direction";
@@ -47,8 +48,11 @@ export function nextStepSlug({ state, referrals, awaitingConfirmationSince }: Ne
   return state ? STATE_GUIDE[state] : null;
 }
 
-/** The panel for this user, or null when no guide applies or they may not read it. */
-export function nextStepView(user: CurrentUser, input: NextStepInput): NextStepView | null {
+/**
+ * The panel for this user, or null when no guide applies or they may not read it. `returnTo` is the case page, which
+ * the guide's back link returns to.
+ */
+export function nextStepView(user: CurrentUser, input: NextStepInput, returnTo?: string): NextStepView | null {
   const slug = nextStepSlug(input);
   const guide = slug === null ? undefined : guideFor(user, slug);
   if (guide === undefined) return null;
@@ -57,7 +61,7 @@ export function nextStepView(user: CurrentUser, input: NextStepInput): NextStepV
     heading: "What next?",
     title: guide.title,
     summary: guide.summary,
-    href: `${GUIDANCE_PATH}/${pathSegment(guide.slug, "guide")}`
+    href: withReturn(`${GUIDANCE_PATH}/${pathSegment(guide.slug, "guide")}`, returnTo)
   };
 }
 
