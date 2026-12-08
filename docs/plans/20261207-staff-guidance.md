@@ -1,6 +1,6 @@
 # Plan: staff guidance and job cards in the admin app
 
-**Status (2026-12-07): plan only, nothing implemented.** Run through ralphex from fresh `origin/master`. Admin only: no api, web or flux change.
+**Status (2026-12-08): implemented on `plan/staff-guidance`; awaiting merge and AAT sign-off, then move to `docs/plans/completed/`.** Run through ralphex from fresh `origin/master`. Admin only: no api, web or flux change.
 Content drafts and the business job cards live in the workspace repo's `.context/deed-poll-admin/job-cards/` (not committed).
 
 ## Review feedback (Pip, 2026-12-07)
