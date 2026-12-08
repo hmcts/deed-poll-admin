@@ -220,10 +220,10 @@ advisory.
 
 **Files to read first:** `proposed-wording-team-leader-delivery-manager.md` and `proposed-wording-master.md` (same folder), and the capability table in this repo's `CLAUDE.md`. **Create:** `src/guidance/content/team-leader.ts`, `delivery-manager.ts`, `master.ts` and tests; register them in `content/index.ts`.
 
-- [ ] Team leader pages carry `requires` (`ALLOCATE_REFERRALS` for page 11, `ACCESS_GAZETTE` for 12, MI/privacy as in the
+- [x] Team leader pages carry `requires` (`ALLOCATE_REFERRALS` for page 11, `ACCESS_GAZETTE` for 12, MI/privacy as in the
       capability table for 13, `DELETE_APPLICATION` for 14b (application deletion; 14a has no `requires`), `MANAGE_PROCESS_CONFIG` for 15).
-      Check each against the capability table in `CLAUDE.md`, not against this plan.
-- [ ] Master pages: `audience: "judicial"` only. A staff user with the judicial role also sees them; a staff-only user does not.
+      Check each against the capability table in `CLAUDE.md`, not against this plan. (Page 13 is `VIEW_MANAGEMENT_INFORMATION`, held by Team leaders and Delivery Managers alone; `OVERRIDE_PRIVACY` would also admit the legacy admin role, which has no MI. 14a is in `team-leader.ts`, 14b in `delivery-manager.ts` at `order` 14.5. Pages 12, 13 and 14b are provisional.)
+- [x] Master pages: `audience: "judicial"` only. A staff user with the judicial role also sees them; a staff-only user does not. (Two corrections to the draft, checked in code: api sends no email on a direction, so "the applicant may be emailed" is dropped; the steps follow the form's order, Gazette question before Directions/Reasons. All validation green, 2026-12-08; app now 209/4121, other packages unchanged.)
 
 ### Task 5: Contextual links
 
