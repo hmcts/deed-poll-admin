@@ -213,8 +213,8 @@ advisory.
 
 **Files to read first:** the drafts `proposed-wording-caseworker-1.md` and `-2.md` in the workspace repo's `.context/deed-poll-admin/job-cards/` (if unavailable, stop and ask: the wording is not in this repo). **Create:** `src/guidance/content/caseworker.ts` and its test; register it in `content/index.ts`.
 
-- [ ] Transcribe the agreed draft wording, applying the B1 to B7 wording table. Each guide gets its contexts.
-- [ ] Test: every page number in the draft has a guide; every `steps` block has at least two steps.
+- [x] Transcribe the agreed draft wording, applying the B1 to B7 wording table. Each guide gets its contexts. (`order` is the draft page; pages 2 and 5 are provisional; citizen-route and paper-creation paragraphs are `aat-only` blocks; cross-references name guide titles, not page numbers.)
+- [x] Test: every page number in the draft has a guide; every `steps` block has at least two steps (`content/caseworker.test.ts`; all validation green, 2026-12-08; app now 206/4095, other packages unchanged).
 
 ### Task 4: Team leader, Delivery Manager and Master content (pages 11 to 19)
 
