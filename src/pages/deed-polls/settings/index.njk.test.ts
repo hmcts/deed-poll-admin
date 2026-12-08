@@ -16,6 +16,7 @@ import {
 import nunjucks from "nunjucks";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { pageRequest, pageResponse, withoutSignOutForm } from "../../../express-doubles.js";
+import { guidanceNavigationLocals } from "../../../guidance/navigation.js";
 import { addPathFilters } from "../../../path-filters.js";
 import { POST as postBankHoliday } from "./bank-holidays/index.js";
 import { POST as postDeletion } from "./deletion.js";
@@ -780,5 +781,34 @@ describe("service settings page: Drafts", () => {
     const { markup } = await render(GET, { query: { saved: "drafts" } });
 
     expect(markup).toContain("Drafts saved.");
+  });
+});
+
+/** The page's "Help with …" link, with the real middleware and shipped guides (plan `docs/plans/20261207-staff-guidance.md`, Task 5). */
+describe("service settings page: guidance link", () => {
+  async function guided(access?: unknown): Promise<string> {
+    const req = Object.assign(pageRequest({ deliveryManager: true, accessToken: "dm-token", access }), { path: "/deed-polls/settings" });
+    const res = pageResponse();
+    res.locals.locale = "en";
+    guidanceNavigationLocals()(req, res, vi.fn());
+    await GET(req, res);
+    const model = res.render.mock.calls[0]?.[1];
+    // Express gives `res.render`'s own options precedence over `res.locals`.
+    return withoutSignOutForm(environment.render("deed-polls/settings/index.njk", { ...res.locals, ...model.en, ...model }));
+  }
+
+  it("should link a Delivery Manager to the settings guide in a new tab, so a half-filled section is not lost", async () => {
+    const markup = await guided();
+
+    expect(markup).toContain(
+      '<a class="govuk-link" href="/guidance/service-settings" target="_blank" rel="noreferrer noopener">Help with service settings (opens in new tab)</a>'
+    );
+    expect(markup.indexOf("/guidance/service-settings")).toBeGreaterThan(markup.indexOf("<h1"));
+  });
+
+  it("should draw no link for a user the settings guide is not for", async () => {
+    const markup = await guided({ staff: true, judicial: false, capabilities: [] });
+
+    expect(markup).not.toContain("/guidance/service-settings");
   });
 });

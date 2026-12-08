@@ -1,4 +1,5 @@
 {% extends "layouts/app-full-width.njk" %}
+{% from "layouts/guidance-link.njk" import guidanceLink %}
 {% from "govuk/components/table/macro.njk" import govukTable %}
 {% from "govuk/components/tag/macro.njk" import govukTag %}
 {% from "govuk/components/pagination/macro.njk" import govukPagination %}
@@ -6,6 +7,7 @@
 {% block content %}
   <p class="govuk-body"><a class="govuk-link" href="/deed-polls">{{ back }}</a></p>
   <h1 class="govuk-heading-xl">{{ heading }}</h1>
+  {{ guidanceLink(guidanceHelp, "gazette") }}
   <p class="govuk-body"><a class="govuk-link" href="/deed-polls/gazette/history">{{ history }}</a></p>
   {% if showRecipientSettings %}
     <p class="govuk-body"><a class="govuk-link" href="/deed-polls/settings#gazette-recipient">{{ settings }}</a></p>

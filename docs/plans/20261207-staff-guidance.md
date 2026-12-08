@@ -229,9 +229,9 @@ advisory.
 
 **Create:** `src/pages/layouts/guidance-link.njk`. **Edit (and their tests):** `src/pages/deed-polls/detail.njk`, `referral-form.njk`, `referral-detail.njk`, `referrals/index.njk`, `gazette/index.njk`, `gazette/batch.njk`, `gazette/requests/index.njk`, `settings/index.njk`, `src/pages/judicial/referrals/mine.njk`, `referral.njk`, `direction-form.njk`. Read each template's header comment before editing it.
 
-- [ ] Failing tests: the link appears for the right role on each section and is absent when the user may not see the guide
-      (a Caseworker on the Gazette pages is already refused, so this covers the case page and settings link).
-- [ ] The link text includes the section name for the accessible name ("Help with documents"), not "Help" alone.
+- [x] Failing tests: the link appears for the right role on each section and is absent when the user may not see the guide
+      (a Caseworker on the Gazette pages is already refused, so this covers the case page and settings link). `guidanceNavigationLocals()` also puts `guidanceHelp` (context to label and guides, only places with a guide) on `res.locals`; `navigation.test.ts` pins it per persona, `detail.njk.test.ts` and `settings/index.njk.test.ts` render with the real middleware and shipped guides, and `layouts/guidance-link.njk.test.ts` sweeps every placement and fails if a context has no page.
+- [x] The link text includes the section name for the accessible name ("Help with documents"), not "Help" alone. (Section names are `HELP_SECTIONS` in `render.ts`, a `Record` over the contexts. Several guides draw a labelled list whose links carry the label in hidden text; pages holding a form or journey, the raise form, queue, Gazette batch, settings and direction form, open the guide in a new tab and say so. Case tabs derive the context from the tab id, Return and Refund sharing one. All validation green, 2026-12-08; app now 211/4151, other packages unchanged.)
 
 ### Task 6: "What next?" panel
 

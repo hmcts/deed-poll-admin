@@ -15,7 +15,38 @@ const MASTER_GUIDE = vi.hoisted(
   })
 );
 
-vi.mock("./content/index.js", () => ({ GUIDES: [MASTER_GUIDE] }));
+const STAFF_GUIDES = vi.hoisted((): Guide[] => [
+  {
+    slug: "add-a-document",
+    title: "Add a document",
+    summary: "Upload a document.",
+    audience: "staff",
+    contexts: ["case-documents"],
+    order: 1,
+    blocks: [{ kind: "paragraph", text: "Choose Upload." }]
+  },
+  {
+    slug: "delete-a-document",
+    title: "Delete a document",
+    summary: "Remove a document.",
+    audience: "staff",
+    contexts: ["case-documents"],
+    order: 2,
+    blocks: [{ kind: "paragraph", text: "Choose Delete." }]
+  },
+  {
+    slug: "change-settings",
+    title: "Change settings",
+    summary: "Change the process.",
+    audience: "staff",
+    requires: "MANAGE_PROCESS_CONFIG" as Guide["requires"],
+    contexts: ["settings"],
+    order: 15,
+    blocks: [{ kind: "paragraph", text: "Save each section." }]
+  }
+]);
+
+vi.mock("./content/index.js", () => ({ GUIDES: [...STAFF_GUIDES, MASTER_GUIDE] }));
 
 function locals(path: string, options: PageRequestOptions) {
   const res = pageResponse();
@@ -41,10 +72,41 @@ describe("guidanceNavigationLocals", () => {
   });
 
   it("should give no link to a user with no guide to read, so nobody is sent to an empty list", () => {
-    expect(locals("/deed-polls", { persona: "caseworker" }).guidanceLink).toBeUndefined();
+    expect(locals("/", { persona: "none" }).guidanceLink).toBeUndefined();
   });
 
   it("should give no link to an anonymous visitor on a public page", () => {
     expect(locals("/signed-out", { signedIn: false }).guidanceLink).toBeUndefined();
+  });
+
+  describe("the contextual help links", () => {
+    it("should give each place the guides this user may read there, named after the section, in list order", () => {
+      const help = locals("/deed-polls/case-1", { persona: "caseworker" }).guidanceHelp;
+
+      expect(help).toEqual({
+        "case-documents": {
+          label: "Help with supporting documents",
+          newTabText: "(opens in new tab)",
+          guides: [
+            { href: "/guidance/add-a-document", title: "Add a document" },
+            { href: "/guidance/delete-a-document", title: "Delete a document" }
+          ]
+        }
+      });
+    });
+
+    it("should give a Delivery Manager the settings help that a Caseworker is not given", () => {
+      expect(locals("/deed-polls/settings", { persona: "deliveryManager" }).guidanceHelp).toHaveProperty("settings.label", "Help with service settings");
+      expect(locals("/deed-polls/settings", { persona: "teamLeader" }).guidanceHelp).not.toHaveProperty("settings");
+    });
+
+    it("should give a judge only the Master's places", () => {
+      expect(Object.keys(locals("/judicial/referrals/mine", { persona: "judge" }).guidanceHelp)).toEqual(["direction"]);
+    });
+
+    it("should give no help links to a user with no guide or an anonymous visitor", () => {
+      expect(locals("/", { persona: "none" }).guidanceHelp).toBeUndefined();
+      expect(locals("/signed-out", { signedIn: false }).guidanceHelp).toBeUndefined();
+    });
   });
 });

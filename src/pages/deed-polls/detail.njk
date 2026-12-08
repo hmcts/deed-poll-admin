@@ -1,6 +1,7 @@
 {% extends "layouts/app-full-width.njk" %}
 {% from "govuk/components/tag/macro.njk" import govukTag %}
 {% from "govuk/components/tabs/macro.njk" import govukTabs %}
+{% from "layouts/guidance-link.njk" import guidanceLink %}
 {% from "govuk/components/summary-list/macro.njk" import govukSummaryList %}
 {% from "govuk/components/notification-banner/macro.njk" import govukNotificationBanner %}
 {% from "govuk/components/table/macro.njk" import govukTable %}
@@ -105,6 +106,11 @@
   {% for tab in tabs %}
 
     {% set panelHtml %}
+      {#
+        The tab's "Help with …" link to its staff guide (src/guidance). The context is the tab's id, except that the
+        Return and Refund tabs share one; a tab with no context (Witnesses) and a user with no guide draw nothing.
+      #}
+      {{ guidanceLink(guidanceHelp, "case-return-refund" if tab.id == "return" or tab.id == "refund" else "case-" + tab.id) }}
       {#
         Notes grid. Rows come from the `notes` view model (notes-view.ts), already sorted and
         formatted. The code shown is derived from the note's id, not the source's autonumber, which

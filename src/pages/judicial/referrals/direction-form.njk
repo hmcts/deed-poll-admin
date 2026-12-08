@@ -1,4 +1,5 @@
 {% extends "layouts/app.njk" %}
+{% from "layouts/guidance-link.njk" import guidanceLink %}
 {% from "govuk/components/radios/macro.njk" import govukRadios %}
 {% from "govuk/components/character-count/macro.njk" import govukCharacterCount %}
 {% from "govuk/components/button/macro.njk" import govukButton %}
@@ -31,6 +32,7 @@
       <span class="govuk-caption-l">{{ reference }}</span>
     {% endif %}
     <h1 class="govuk-heading-xl">{{ heading }}</h1>
+    {{ guidanceLink(guidanceHelp, "direction", { newTab: true }) }}
 
     <form method="post" action="{{ directionHref }}" novalidate>
 

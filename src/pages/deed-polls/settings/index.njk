@@ -1,4 +1,5 @@
 {% extends "layouts/app.njk" %}
+{% from "layouts/guidance-link.njk" import guidanceLink %}
 {% from "govuk/components/input/macro.njk" import govukInput %}
 {% from "govuk/components/button/macro.njk" import govukButton %}
 {% from "govuk/components/date-input/macro.njk" import govukDateInput %}
@@ -70,6 +71,7 @@
       {{ govukNotificationBanner({ type: "success", titleText: successTitle, text: savedTexts[savedSection] }) }}
     {% endif %}
     <h1 class="govuk-heading-xl">{{ heading }}</h1>
+    {{ guidanceLink(guidanceHelp, "settings", { newTab: true }) }}
     <p class="govuk-body">{{ intro }}</p>
     {% endcall %}
 

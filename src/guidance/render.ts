@@ -6,7 +6,8 @@
  * extractor's `INCLUDE`. Every value here is text: the templates escape it like any other `{{ }}`, and the GOV.UK
  * macros are only ever given `text`, never `html`.
  */
-import type { Guide, GuideBlock } from "./guide.js";
+import { pathSegment } from "../path-segment.js";
+import type { Guide, GuideBlock, GuideContext } from "./guide.js";
 
 /** Removed after AAT sign-off (plan Task 8). */
 export const GUIDANCE_UNDER_REVIEW = "This guidance is being tested with caseworkers. Tell your Team leader if something does not match what you do.";
@@ -21,7 +22,33 @@ export const COPY = {
   provisional: "Provisional: not yet approved by the business",
   underReviewTitle: "Important",
   underReview: GUIDANCE_UNDER_REVIEW,
-  navigation: "Guidance"
+  navigation: "Guidance",
+  opensInNewTab: "(opens in new tab)"
+};
+
+/**
+ * The section each place's link names, so its accessible name says what the help is about ("Help with supporting
+ * documents"), never "Help" alone. A `Record` over the closed union, so a new context cannot ship without one.
+ */
+const HELP_SECTIONS: Record<GuideContext, string> = {
+  "case-application": "the application",
+  "case-documents": "supporting documents",
+  "case-emails": "emails",
+  "case-signature": "the signature",
+  "case-referrals": "referrals",
+  "case-enrolment": "enrolment",
+  "case-return-refund": "returns and refunds",
+  "case-notes": "notes",
+  "referral-raise": "raising a referral",
+  "referral-detail": "this referral",
+  "referral-queue": "sending referrals",
+  gazette: "the Gazette",
+  "gazette-batch": "the Gazette batch",
+  "gazette-requests": "Gazette requests",
+  settings: "service settings",
+  "my-referrals": "your referrals",
+  "judicial-referral": "this referral",
+  direction: "the direction"
 };
 
 /** The list's groups, in the order they are drawn. Derived from each guide's one access rule, never a role. */
@@ -44,6 +71,25 @@ export function guidanceListView(guides: readonly Guide[]): GuidanceGroupView[] 
       .filter(includes)
       .map((guide) => ({ slug: guide.slug, title: guide.title, summary: guide.summary, isProvisional: guide.provisional === true }))
   })).filter((group) => group.guides.length > 0);
+}
+
+/**
+ * Each place's contextual link, for `src/pages/layouts/guidance-link.njk`. Only the places with a guide this user may
+ * read are present, so a missing key is what tells the partial to draw nothing.
+ */
+export function guidanceHelpView(guides: readonly Guide[]): GuidanceHelpView {
+  return Object.fromEntries(
+    (Object.keys(HELP_SECTIONS) as GuideContext[]).flatMap((context) => {
+      const linked = guides.filter((guide) => guide.contexts.includes(context));
+      if (linked.length === 0) return [];
+      const help: GuidanceHelp = {
+        label: `Help with ${HELP_SECTIONS[context]}`,
+        newTabText: COPY.opensInNewTab,
+        guides: linked.map((guide) => ({ href: `${GUIDANCE_PATH}/${pathSegment(guide.slug, "guide")}`, title: guide.title }))
+      };
+      return [[context, help]];
+    })
+  );
 }
 
 /** One guide as its page draws it. */
@@ -79,6 +125,14 @@ export interface GuidanceGroupView {
   heading: string;
   guides: { slug: string; title: string; summary: string; isProvisional: boolean }[];
 }
+
+export interface GuidanceHelp {
+  label: string;
+  newTabText: string;
+  guides: { href: string; title: string }[];
+}
+
+export type GuidanceHelpView = Partial<Record<GuideContext, GuidanceHelp>>;
 
 export interface GuideView {
   title: string;

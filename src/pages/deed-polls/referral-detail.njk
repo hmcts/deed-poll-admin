@@ -1,4 +1,5 @@
 {% extends "layouts/app.njk" %}
+{% from "layouts/guidance-link.njk" import guidanceLink %}
 {% from "govuk/components/summary-list/macro.njk" import govukSummaryList %}
 {% from "govuk/components/tag/macro.njk" import govukTag %}
 {% from "govuk/components/button/macro.njk" import govukButton %}
@@ -52,6 +53,7 @@
 
     <span class="govuk-caption-l">{{ case.displayReference }}</span>
     <h1 class="govuk-heading-xl govuk-!-margin-bottom-6">{{ heading }}</h1>
+    {{ guidanceLink(guidanceHelp, "referral-detail") }}
 
     <h2 class="govuk-heading-m">{{ referralHeading }}</h2>
 
