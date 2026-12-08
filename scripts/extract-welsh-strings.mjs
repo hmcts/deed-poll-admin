@@ -64,6 +64,8 @@ const DRAFTS = path.join(ROOT, ".business_context", "welsh-draft.csv");
 const NOT_PROSE = /^(https?:\/\/|\/|mailto:)|^[\w.-]+@[\w.-]+$|^[\d\s+()]{7,}$|^(GOV\.UK|beta)$/;
 
 // deed-polls is recursive: includes the admin Gazette ready list and send history.
+// `src/pages/guidance` and `src/guidance` are left out on purpose: staff guidance is English only (Steve, 2026-12-07;
+// plan `docs/plans/20261207-staff-guidance.md`, decision 3). `src/welsh-extractor.test.ts` pins the exclusion.
 const INCLUDE = [
   path.join(ROOT, "src/pages/deed-polls"),
   path.join(ROOT, "src/pages/judicial"),

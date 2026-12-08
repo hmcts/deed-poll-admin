@@ -1,4 +1,5 @@
 {% extends "layouts/app.njk" %}
+{% from "layouts/guidance-link.njk" import guidanceLink %}
 {% from "govuk/components/checkboxes/macro.njk" import govukCheckboxes %}
 {% from "govuk/components/radios/macro.njk" import govukRadios %}
 {% from "govuk/components/character-count/macro.njk" import govukCharacterCount %}
@@ -52,6 +53,7 @@
 
     <span class="govuk-caption-l">{{ case.displayReference }}</span>
     <h1 class="govuk-heading-xl">{{ heading }}</h1>
+    {{ guidanceLink(guidanceHelp, "referral-raise", { newTab: true }) }}
 
     <form method="post" action="/deed-polls/{{ case.id }}/referrals/new" novalidate>
 

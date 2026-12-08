@@ -1,0 +1,28 @@
+{#
+  The contextual "Help with …" link to the staff guidance (plan `docs/plans/20261207-staff-guidance.md`, Development
+  Approach 4). `guidanceHelp` is put on `res.locals` by `guidanceNavigationLocals()` (`src/guidance/navigation.ts`),
+  holding only the places with a guide this user may read, so a place with none draws nothing at all. English only,
+  like the guidance itself.
+
+  Call it with the whole map and the place: `{{ guidanceLink(guidanceHelp, "case-documents") }}`. One guide is one
+  link named after the section; several are a list whose links each carry the section name in hidden text, so every
+  link's accessible name says what it is help with. `{ newTab: true }` on a page holding a form or a journey, which
+  following the link would otherwise lose.
+#}
+{% macro guidanceLink(guidanceHelp, context, options = {}) %}
+  {% set help = guidanceHelp[context] if guidanceHelp else undefined %}
+  {% if help %}
+    <div class="govuk-!-margin-bottom-4" data-guidance-context="{{ context }}">
+      {% if help.guides.length == 1 %}
+        <p class="govuk-body-s govuk-!-margin-bottom-0"><a class="govuk-link" href="{{ help.guides[0].href }}"{% if options.newTab %} target="_blank" rel="noreferrer noopener"{% endif %}>{{ help.label }}{% if options.newTab %} {{ help.newTabText }}{% endif %}</a></p>
+      {% else %}
+        <p class="govuk-body-s govuk-!-margin-bottom-1">{{ help.label }}:</p>
+        <ul class="govuk-list govuk-body-s govuk-!-margin-bottom-0">
+          {% for guide in help.guides %}
+            <li><a class="govuk-link" href="{{ guide.href }}"{% if options.newTab %} target="_blank" rel="noreferrer noopener"{% endif %}><span class="govuk-visually-hidden">{{ help.label }}: </span>{{ guide.title }}{% if options.newTab %} {{ help.newTabText }}{% endif %}</a></li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+    </div>
+  {% endif %}
+{% endmacro %}

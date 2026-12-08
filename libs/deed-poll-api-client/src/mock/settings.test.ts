@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { getGazetteSettings, updateGazetteSettings, updateProcessSettings } from "../api/client.js";
+import { getGazetteSettings, updateGazetteSettings } from "../api/client.js";
 import { GAZETTE_RECIPIENT_EMAIL_PATTERN } from "../api/wire.js";
 import { type RunningMockApi, startMockApi } from "./server.js";
 

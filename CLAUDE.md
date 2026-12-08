@@ -486,8 +486,8 @@ as that persona's real IDAM user (`src/auth/persona-switcher.ts`, `src/auth/pers
   fails if it does. Otherwise every PR's unreviewed code would get a privilege switcher writing to AAT's data (OWASP M1).
 - The switcher's copy is **English-only in a `COPY` const**, not in `src/locales`: `yarn welsh:check` fails on a
   `cy` identical to its `en`, so the alternative to billing a translator for a development tool is a red check
-  with no defect behind it. This is the one exception to "every page has `en`/`cy`" — do not copy it for
-  anything a caseworker sees.
+  with no defect behind it. Staff guidance is the second exception (Steve, 2026-12-07; see "Staff guidance" below);
+  nothing else a caseworker sees may skip `en`/`cy`.
 - `src/deployment-chart.test.ts` pins all of the above from the chart's side: which templates may enable the
   flag, that the allowlist names each of them, that the env-var mapping actually maps (asserted structurally,
   since a mis-nested key leaves every name present while `config.get` silently falls back), and that the
@@ -1155,6 +1155,46 @@ several files:
   **process** section's revision, as the deletion section does, and carries the stored processing window back as a hidden
   control for api's PUT. The referral-process form never sends it. See `SPEC-PROVENANCE.md`.
 - **Welsh is pending**: the new page strings' `cy` mirrors `en`; field and option labels are English-only domain strings.
+
+## Staff guidance
+
+`/guidance` lists the guides the signed-in user may read and `/guidance/<slug>` shows one (plan
+`docs/plans/20261207-staff-guidance.md`). Facts that span several files:
+
+- **Content is typed data, changed by pull request** (Steve, 2026-12-07: developers maintain it, no editor, no
+  database). One file per audience in `src/guidance/content/` (`caseworker.ts`, `team-leader.ts`, `delivery-manager.ts`,
+  `master.ts`), each exporting `Guide` objects (`src/guidance/guide.ts`), all listed in `content/index.ts`'s `GUIDES`.
+  Blocks are a closed union (`heading`, `paragraph`, `list`, `steps`, `table`, `callout`) drawn by
+  `src/pages/guidance/blocks.njk` as escaped text: **no raw HTML and no `| safe`**. `contentProblems` fails a unit test
+  on a duplicate slug, an unknown context, a table row of the wrong width, `[CONFIRM]`, `@` or `http`, so no name,
+  address or link enters content. Cross-references name a guide's title, never a page number.
+- **To add a guide**, add an object to the audience's file with a unique `slug`, its `order` in the list, its `contexts`
+  (the places that link to it, from `GUIDE_CONTEXTS`) and its blocks; a new place needs a member of `GUIDE_CONTEXTS`, a
+  section name in `HELP_SECTIONS` (`src/guidance/render.ts`, a `Record`, so it will not compile without one) and a
+  `guidanceLink(guidanceHelp, "<context>")` call on the page (`src/pages/layouts/guidance-link.njk`), which
+  `guidance-link.njk.test.ts` sweeps. A page holding a form or a journey passes `{ newTab: true }`, because following
+  the link would lose it.
+- **One guide, one access rule.** `audience` (`staff` or `judicial`, from `staffAccess`) and an optional `requires`
+  capability, read with `can`; never a role string. Guidance that needs two rules is two guides (document deletion
+  for all staff, application deletion for `DELETE_APPLICATION`). The registry (`src/guidance/registry.ts`) filters
+  every list, link and page; a slug the user may not read is the same 404 as an unknown one, so a restricted guide's
+  existence is not disclosed. The area sits behind the global `requireAnyAccess()` and no area or capability gate
+  (`app.test.ts` pins both), and reads nothing from api.
+- **`availability: "aat-only"`** on a guide or a block hides it unless `ENVIRONMENT_NAME` is in
+  `AAT_ONLY_ENVIRONMENTS` (an allowlist, as `plain-http.ts`; never `!== "production"`), for flows not yet released
+  (citizen submission, production paper-case creation). **`provisional: true`** draws the "Provisional: not yet
+  approved by the business" tag, and stays on every guide holding an unconfirmed business rule (the plan's B1, B5,
+  B6) until its owner signs off. `GUIDANCE_UNDER_REVIEW` is the banner on every guide until AAT sign-off.
+- **The case page's "What next?" panel** comes from `nextStepView` (`src/guidance/next-step.ts`): a pending applicant
+  confirmation first, then a live referral, then the derived state; Enroled has none, and the panel is absent when the
+  user may not read the guide.
+- **English only (Steve, 2026-12-07)**, the second exception after the persona switcher's `COPY`. `src/guidance` and
+  `src/pages/guidance` are deliberately not on `scripts/extract-welsh-strings.mjs`'s `INCLUDE`, and
+  `welsh-extractor.test.ts` pins that the omission is commented as deliberate. Do not add them to `INCLUDE`, and do
+  not take this as licence to skip `en`/`cy` on any other page.
+- **`yarn test:guidance` runs the browser journeys** on a mock of their own (3224, app 3324, Redis database 10), out of
+  `yarn test:e2e`, so they sign their personas in on a private port and never against a developer's 3000/3200. No
+  pipeline stage runs them.
 
 ## Case creation
 

@@ -110,11 +110,14 @@ describe("requireAnyAccess", () => {
 
   const at = (path: string, options: Parameters<typeof pageRequest>[0] = {}) => Object.assign(pageRequest({ originalUrl: path, ...options }), { path });
 
-  it.each(["/deed-polls", "/judicial/referrals/mine", "/switch-persona"])("refuses a session api gives neither area to on %s, as no-access", (path) => {
-    requireAnyAccess()(at(path, { persona: "none" }), pageResponse(), next);
+  it.each(["/deed-polls", "/judicial/referrals/mine", "/switch-persona", "/guidance", "/guidance/a-guide"])(
+    "refuses a session api gives neither area to on %s, as no-access",
+    (path) => {
+      requireAnyAccess()(at(path, { persona: "none" }), pageResponse(), next);
 
-    expect(next).toHaveBeenCalledWith(expect.objectContaining({ name: "ForbiddenError", reason: "no-access" }));
-  });
+      expect(next).toHaveBeenCalledWith(expect.objectContaining({ name: "ForbiddenError", reason: "no-access" }));
+    }
+  );
 
   it.each([
     ["a caseworker, who has staff access and no capability", { persona: "caseworker" as const }],

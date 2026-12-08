@@ -10,9 +10,9 @@ export default defineConfig({
   // (yarn test:referrals), and a mock whose deletion outcomes the deletion journeys switch (yarn
   // test:application-deletion and yarn test:document-deletion), the upload pre-check (yarn test:upload), and the
   // direction notice journeys, which send referrals to Masters and so move the referral clock (yarn
-  // test:direction-notice).
+  // test:direction-notice), and the staff guidance journeys, which sign their personas in on a private port (yarn test:guidance).
   testIgnore:
-    /(gazette|service-settings|session-timeout|document-viewer|referral-queue|application-deletion|document-deletion|upload-precheck|direction-notice)\.spec\.ts/,
+    /(gazette|service-settings|session-timeout|document-viewer|referral-queue|application-deletion|document-deletion|upload-precheck|direction-notice|guidance)\.spec\.ts/,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
   workers: process.env.CI ? 4 : undefined,

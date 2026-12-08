@@ -500,6 +500,42 @@ describe("createApp's any-area gate", () => {
 });
 
 /**
+ * The Guidance area (plan `docs/plans/20261207-staff-guidance.md`, Development Approach 3 and 7) is read by staff and
+ * Masters alike, so its only gate is the global any-area one: a user api gives no area to is refused it, and the
+ * registry filters each guide by its own access rule, answering 404 for one the user may not read. No area gate may
+ * cover it, or one persona would lose its guidance.
+ */
+describe("createApp's Guidance area", () => {
+  let stack: MountedLayer[];
+  const at = (handle: unknown) => stack.findIndex((layer) => layer.handle === handle);
+
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    mocks.redisClient.isReady = true;
+    const app = await createApp();
+    stack = (app as unknown as { router: { stack: MountedLayer[] } }).router.stack;
+  });
+
+  it("should put every page under src/pages/guidance behind the any-area gate and behind no area or capability gate", () => {
+    const paths = judicialPagePaths("guidance");
+    const areaGates = [gates.judicial, gates.staff, gates.gazette, gates.settings, gates.referrals, gates.managementInformation, gates.deletion];
+
+    expect(paths).toEqual(expect.arrayContaining(["/guidance", "/guidance/a-sample-id"]));
+    for (const url of paths) {
+      expect(stack[at(gates.anyAccess)].match(url), url).toBe(true);
+      for (const gate of areaGates) {
+        for (const layer of stack.filter((entry) => entry.handle === gate)) {
+          expect(
+            layer.matchers.every((matches) => matches(url) === false),
+            url
+          ).toBe(true);
+        }
+      }
+    }
+  });
+});
+
+/**
  * OWASP plan 01 Task 8: the caseworker area is gated on `staff` for the whole prefix, as the judicial area is on
  * `judicial`. The pages never ask, so this is where "a judge-only caller is refused every case page" is pinned;
  * `require-role.test.ts` proves the gate refuses a judge and admits caseworkers, and this proves it is in front of all

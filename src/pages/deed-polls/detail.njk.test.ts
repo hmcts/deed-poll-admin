@@ -20,7 +20,8 @@ import { fileURLToPath } from "node:url";
 import { findCaseEmails, findDeedPoll, findReferrals } from "@hmcts/deed-poll";
 import nunjucks from "nunjucks";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { pageRequest, pageResponse } from "../../express-doubles.js";
+import { type PageRequestOptions, pageRequest, pageResponse } from "../../express-doubles.js";
+import { guidanceNavigationLocals } from "../../guidance/navigation.js";
 import { addPathFilters } from "../../path-filters.js";
 import { GET } from "./[id].js";
 
@@ -862,5 +863,121 @@ describe("case detail template — the deletion action", () => {
     const rendered = html(deliveryManager.render.mock.calls[0][1]);
     expect(rendered).toMatch(/<a href="\/deed-polls\/case-1\/delete"[^>]*class="govuk-button govuk-button--warning[^"]*"[^>]*>\s*Delete application\s*<\/a>/);
     expect(html(teamLeader.render.mock.calls[0][1])).not.toContain("Delete application");
+  });
+});
+
+/**
+ * Each tab's "Help with …" link to the staff guidance, with the real middleware and the shipped guides, so what is
+ * pinned is which role is given which link on which tab (plan `docs/plans/20261207-staff-guidance.md`, Task 5).
+ */
+describe("case detail template — the guidance links", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    process.env.NODE_ENV = "test";
+    vi.mocked(findDeedPoll).mockResolvedValue(found as never);
+    vi.mocked(findReferrals).mockResolvedValue([]);
+    vi.mocked(findCaseEmails).mockResolvedValue(CASE_EMAILS as never);
+  });
+
+  async function guidedPage(options: PageRequestOptions): Promise<string> {
+    const req = Object.assign(pageRequest({ params: { id: "case-1" }, accessToken: "session-token", ...options }), { path: "/deed-polls/case-1" });
+    const res = pageResponse();
+    guidanceNavigationLocals()(req, res, vi.fn());
+
+    await GET(req, res);
+
+    // Express gives `res.render`'s own options precedence over `res.locals`.
+    return html({ ...res.locals, ...res.render.mock.calls[0][1] });
+  }
+
+  it("should link the Supporting documents tab to both document guides, each named as help with documents", async () => {
+    const panel = panelFor(await guidedPage({ persona: "caseworker" }), "documents");
+
+    expect(panel).toContain("Help with supporting documents:</p>");
+    expect(panel).toContain('href="/guidance/checking-a-new-application"><span class="govuk-visually-hidden">Help with supporting documents: </span>');
+    expect(panel).toContain('href="/guidance/deleting-a-document"><span class="govuk-visually-hidden">Help with supporting documents: </span>');
+  });
+
+  it("should give the Return and Refund tabs the same returns guide", async () => {
+    const rendered = await guidedPage({ persona: "caseworker" });
+
+    for (const id of ["return", "refund"]) {
+      expect(panelFor(rendered, id)).toContain('<a class="govuk-link" href="/guidance/returning-an-application">Help with returns and refunds</a>');
+    }
+  });
+
+  it("should give a Team leader the management information guide on the Notes tab, which a Caseworker is not given", async () => {
+    const caseworker = panelFor(await guidedPage({ persona: "caseworker" }), "notes");
+    const teamLeader = panelFor(await guidedPage({ persona: "teamLeader" }), "notes");
+
+    expect(caseworker).toContain('<a class="govuk-link" href="/guidance/notes-and-communications">Help with notes</a>');
+    expect(caseworker).not.toContain("/guidance/checking-the-teams-work");
+    expect(teamLeader).toContain('href="/guidance/checking-the-teams-work"');
+  });
+
+  it("should draw no help on a tab no guide is for", async () => {
+    expect(panelFor(await guidedPage({ persona: "caseworker" }), "witnesses")).not.toContain("Help with");
+  });
+
+  it("should draw no help anywhere for a user given no guide", async () => {
+    expect(await guidedPage({ persona: "none" })).not.toContain("/guidance/");
+  });
+});
+
+/** The "What next?" panel above the tabs (plan `docs/plans/20261207-staff-guidance.md`, Task 6). */
+describe("case detail template — the what next panel", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    process.env.NODE_ENV = "test";
+    vi.mocked(findCaseEmails).mockResolvedValue(CASE_EMAILS as never);
+  });
+
+  async function nextStepPage(
+    persona: PageRequestOptions["persona"],
+    record: Record<string, unknown>,
+    referrals: Record<string, unknown>[] = []
+  ): Promise<string> {
+    vi.mocked(findDeedPoll).mockResolvedValue(record as never);
+    vi.mocked(findReferrals).mockResolvedValue(referrals as never);
+    const res = pageResponse();
+
+    await GET(pageRequest({ params: { id: "case-1" }, accessToken: "session-token", persona }), res);
+
+    return html(res.render.mock.calls[0][1]);
+  }
+
+  it("should link a Caseworker to the guide for the case's state, above the tabs", async () => {
+    const rendered = await nextStepPage("caseworker", { ...found, state: "AwaitingSignature" });
+
+    expect(rendered).toContain('<h2 class="govuk-heading-m">What next?</h2>');
+    expect(rendered).toContain('<a class="govuk-link" href="/guidance/asking-the-applicant-to-sign">Asking the applicant to sign</a>');
+    expect(rendered.indexOf("What next?")).toBeLessThan(rendered.indexOf("govuk-tabs"));
+  });
+
+  it("should follow the live referral rather than the state", async () => {
+    const rendered = await nextStepPage("caseworker", found, [{ ...REFERRAL, state: "Decided" }]);
+
+    expect(rendered).toContain('href="/guidance/when-the-master-has-given-a-direction">When the Master has given a direction</a>');
+  });
+
+  it("should send a Returned case awaiting the applicant's answer to the applicant-response guide", async () => {
+    const rendered = await nextStepPage("caseworker", { ...found, state: "Returned", awaitingConfirmationSince: new Date("2026-11-20T10:00:00Z") });
+
+    expect(rendered).toContain('href="/guidance/when-the-master-has-given-a-direction"');
+    expect(rendered).not.toContain('href="/guidance/returning-an-application">Returning');
+  });
+
+  it("should escape the guide's text like any other value", async () => {
+    const rendered = await nextStepPage("caseworker", found);
+
+    expect(rendered).toContain('<p class="govuk-body">The documents an application needs, what else to check, and when to return it.</p>');
+  });
+
+  it("should draw no panel when no guide applies", async () => {
+    expect(await nextStepPage("caseworker", { ...found, state: "Enroled" })).not.toContain("What next?");
+  });
+
+  it("should draw no panel for a user who may not read the guide", async () => {
+    expect(await nextStepPage("none", found)).not.toContain("What next?");
   });
 });

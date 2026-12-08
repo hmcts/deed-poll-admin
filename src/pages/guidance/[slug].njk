@@ -1,0 +1,22 @@
+{% extends "layouts/app.njk" %}
+{% from "govuk/components/notification-banner/macro.njk" import govukNotificationBanner %}
+
+{#
+  One guide (`[slug].ts`). English only (plan `docs/plans/20261207-staff-guidance.md`, decision 3). The blocks are
+  drawn by the one partial, `blocks.njk`, from text alone.
+#}
+{% block page_content %}
+<div class="govuk-grid-row">
+  <div class="govuk-grid-column-two-thirds">
+    {{ govukNotificationBanner({ titleText: underReviewTitle, text: underReview }) }}
+
+    <h1 class="govuk-heading-l">{{ guide.title }}</h1>
+    {% if guide.isProvisional %}
+      <p class="govuk-body"><strong class="govuk-tag govuk-tag--yellow">{{ provisional }}</strong></p>
+    {% endif %}
+    <p class="govuk-body-l">{{ guide.summary }}</p>
+
+    {% include "guidance/blocks.njk" %}
+  </div>
+</div>
+{% endblock %}
