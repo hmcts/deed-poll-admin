@@ -923,3 +923,61 @@ describe("case detail template — the guidance links", () => {
     expect(await guidedPage({ persona: "none" })).not.toContain("/guidance/");
   });
 });
+
+/** The "What next?" panel above the tabs (plan `docs/plans/20261207-staff-guidance.md`, Task 6). */
+describe("case detail template — the what next panel", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    process.env.NODE_ENV = "test";
+    vi.mocked(findCaseEmails).mockResolvedValue(CASE_EMAILS as never);
+  });
+
+  async function nextStepPage(
+    persona: PageRequestOptions["persona"],
+    record: Record<string, unknown>,
+    referrals: Record<string, unknown>[] = []
+  ): Promise<string> {
+    vi.mocked(findDeedPoll).mockResolvedValue(record as never);
+    vi.mocked(findReferrals).mockResolvedValue(referrals as never);
+    const res = pageResponse();
+
+    await GET(pageRequest({ params: { id: "case-1" }, accessToken: "session-token", persona }), res);
+
+    return html(res.render.mock.calls[0][1]);
+  }
+
+  it("should link a Caseworker to the guide for the case's state, above the tabs", async () => {
+    const rendered = await nextStepPage("caseworker", { ...found, state: "AwaitingSignature" });
+
+    expect(rendered).toContain('<h2 class="govuk-heading-m">What next?</h2>');
+    expect(rendered).toContain('<a class="govuk-link" href="/guidance/asking-the-applicant-to-sign">Asking the applicant to sign</a>');
+    expect(rendered.indexOf("What next?")).toBeLessThan(rendered.indexOf("govuk-tabs"));
+  });
+
+  it("should follow the live referral rather than the state", async () => {
+    const rendered = await nextStepPage("caseworker", found, [{ ...REFERRAL, state: "Decided" }]);
+
+    expect(rendered).toContain('href="/guidance/when-the-master-has-given-a-direction">When the Master has given a direction</a>');
+  });
+
+  it("should send a Returned case awaiting the applicant's answer to the applicant-response guide", async () => {
+    const rendered = await nextStepPage("caseworker", { ...found, state: "Returned", awaitingConfirmationSince: new Date("2026-11-20T10:00:00Z") });
+
+    expect(rendered).toContain('href="/guidance/when-the-master-has-given-a-direction"');
+    expect(rendered).not.toContain('href="/guidance/returning-an-application">Returning');
+  });
+
+  it("should escape the guide's text like any other value", async () => {
+    const rendered = await nextStepPage("caseworker", found);
+
+    expect(rendered).toContain('<p class="govuk-body">The documents an application needs, what else to check, and when to return it.</p>');
+  });
+
+  it("should draw no panel when no guide applies", async () => {
+    expect(await nextStepPage("caseworker", { ...found, state: "Enroled" })).not.toContain("What next?");
+  });
+
+  it("should draw no panel for a user who may not read the guide", async () => {
+    expect(await nextStepPage("none", found)).not.toContain("What next?");
+  });
+});

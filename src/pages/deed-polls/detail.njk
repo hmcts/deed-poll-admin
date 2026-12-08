@@ -102,6 +102,18 @@
     {{ govukInsetText({ text: awaitingConfirmation }) }}
   {% endif %}
 
+  {#
+    "What next?": the one staff guide for where the case is now, above the tabs (src/guidance/next-step.ts). Absent
+    when no guide applies or this user may not read it. It informs and gates nothing.
+  #}
+  {% if nextStep %}
+    <div class="govuk-!-margin-bottom-6">
+      <h2 class="govuk-heading-m">{{ nextStep.heading }}</h2>
+      <p class="govuk-body govuk-!-margin-bottom-1"><a class="govuk-link" href="{{ nextStep.href }}">{{ nextStep.title }}</a></p>
+      <p class="govuk-body">{{ nextStep.summary }}</p>
+    </div>
+  {% endif %}
+
   {% set tabItems = [] %}
   {% for tab in tabs %}
 

@@ -237,8 +237,8 @@ advisory.
 
 **Files to read first:** `libs/deed-poll/src/deed-poll/case-state.ts` (the eight states) and how `src/pages/deed-polls/[id].ts` builds the case page. **Create:** `src/guidance/next-step.ts` and its test. **Edit:** `src/pages/deed-polls/[id].ts`, `detail.njk` and their tests.
 
-- [ ] Table test over all eight states plus live referral and awaiting-confirmation combinations.
-- [ ] Panel absent when no guide applies or the user may not see it.
+- [x] Table test over all eight states plus live referral and awaiting-confirmation combinations. (`src/guidance/next-step.test.ts`. Order: a pending confirmation first, then a live referral (Decided to the direction guide, any other live state to the referral guide), then the state, a `Record` over `DeedPollState`; Enroled has no guide. A failed referrals read leaves the state to decide.)
+- [x] Panel absent when no guide applies or the user may not see it. (`nextStepView` returns null; pinned in `next-step.test.ts` and `detail.njk.test.ts`. All validation green, 2026-12-08; app now 211 files/4206 tests, other packages unchanged.)
 
 ### Task 7: Journeys, documentation and final verification
 
