@@ -80,6 +80,29 @@ describe("guidance link partial", () => {
     expect(draw(ONE, "case-documents", true)).toContain('rel="noreferrer noopener"');
   });
 
+  it("should send the page it is on, and the case tab, as the guide's place to return to", () => {
+    const help = { "case-referrals": { ...SEVERAL["case-referrals"], returnTo: "/deed-polls/case-1" } } as GuidanceHelpView;
+
+    const hrefs = anchors(
+      environment.renderString(
+        '{% from "layouts/guidance-link.njk" import guidanceLink %}{{ guidanceLink(guidanceHelp, "case-referrals", { returnTab: "referrals" }) }}',
+        { guidanceHelp: help }
+      )
+    ).map((link) => link.href);
+
+    expect(hrefs).toEqual([
+      "/guidance/raising-a-referral?from=%2Fdeed-polls%2Fcase-1%23referrals",
+      "/guidance/when-the-master-has-given-a-direction?from=%2Fdeed-polls%2Fcase-1%23referrals"
+    ]);
+  });
+
+  it("should send no place to return to from a link that opens in a new tab, whose page stays open", () => {
+    const help = { "case-documents": { ...ONE["case-documents"], returnTo: "/deed-polls/gazette" } } as GuidanceHelpView;
+
+    expect(anchors(draw(help, "case-documents", true))[0]?.href).toBe("/guidance/checking-a-new-application");
+    expect(anchors(draw(help, "case-documents"))[0]?.href).toBe("/guidance/checking-a-new-application?from=%2Fdeed-polls%2Fgazette");
+  });
+
   it("should escape what it is given", () => {
     const markup = draw(
       { "case-documents": { ...ONE["case-documents"], guides: [...SEVERAL["case-referrals"].guides, ...ONE["case-documents"].guides] } } as GuidanceHelpView,
@@ -120,7 +143,9 @@ describe("guidance link placement", () => {
   it("should derive each case tab's context from its id, Return and Refund sharing one", () => {
     const source = readFileSync(path.join(PAGES, "deed-polls/detail.njk"), "utf8");
 
-    expect(source).toContain('{{ guidanceLink(guidanceHelp, "case-return-refund" if tab.id == "return" or tab.id == "refund" else "case-" + tab.id) }}');
+    expect(source).toContain(
+      '{{ guidanceLink(guidanceHelp, "case-return-refund" if tab.id == "return" or tab.id == "refund" else "case-" + tab.id, { returnTab: tab.id }) }}'
+    );
   });
 });
 

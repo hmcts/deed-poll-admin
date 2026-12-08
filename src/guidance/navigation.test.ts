@@ -95,6 +95,18 @@ describe("guidanceNavigationLocals", () => {
       });
     });
 
+    it("should give each place's links the page they are on, to return to, when it is one a guide accepts", () => {
+      const res = pageResponse();
+      guidanceNavigationLocals()(
+        Object.assign(pageRequest({ persona: "caseworker", originalUrl: "/deed-polls/case-1?saved=1" }), { path: "/deed-polls/case-1" }),
+        res,
+        vi.fn()
+      );
+
+      expect(res.locals.guidanceHelp).toHaveProperty(["case-documents", "returnTo"], "/deed-polls/case-1");
+      expect(locals("/", { persona: "caseworker" }).guidanceHelp).not.toHaveProperty(["case-documents", "returnTo"]);
+    });
+
     it("should give a Delivery Manager the settings help that a Caseworker is not given", () => {
       expect(locals("/deed-polls/settings", { persona: "deliveryManager" }).guidanceHelp).toHaveProperty("settings.label", "Help with service settings");
       expect(locals("/deed-polls/settings", { persona: "teamLeader" }).guidanceHelp).not.toHaveProperty("settings");

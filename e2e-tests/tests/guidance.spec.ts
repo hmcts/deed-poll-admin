@@ -27,14 +27,21 @@ test("a caseworker follows the help on a case's referrals to the guide, and cann
   expect(created.status(), await created.text()).toBe(201);
   await signInAsCaseworker(page);
 
+  const casePage = `/deed-polls/${(await created.json()).id}`;
+
   // Act
-  await page.goto(`/deed-polls/${(await created.json()).id}`);
+  await page.goto(casePage);
   await page.getByRole("tab", { name: "Referrals" }).click();
   await page.getByRole("link", { name: "Help with referrals: Raising a referral" }).click();
 
   // Assert
-  await expect(page).toHaveURL("/guidance/raising-a-referral");
+  await expect(page).toHaveURL(/\/guidance\/raising-a-referral\?from=/);
   await expectGuide(page, "Raising a referral");
+
+  // The guide's back link returns to the tab the caseworker was working on.
+  await page.getByRole("link", { name: "Back", exact: true }).click();
+  await expect(page).toHaveURL(`${casePage}#referrals`);
+  await expect(page.getByRole("tab", { name: "Referrals" })).toHaveAttribute("aria-selected", "true");
 
   await page.getByRole("link", { name: "Guidance", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Working on applications", level: 2 })).toBeVisible();
@@ -56,7 +63,7 @@ test("a Team leader reaches the Gazette guide from the Gazette page", async ({ p
   await page.getByRole("link", { name: "Help with the Gazette", exact: true }).click();
 
   // Assert
-  await expect(page).toHaveURL("/guidance/sending-notices-to-the-gazette");
+  await expect(page).toHaveURL("/guidance/sending-notices-to-the-gazette?from=%2Fdeed-polls%2Fgazette");
   await expectGuide(page, "Sending notices to the Gazette");
 });
 
@@ -68,8 +75,10 @@ test("a judge sees only the Master guides", async ({ page }) => {
   await page.getByRole("link", { name: "Help with your referrals", exact: true }).click();
 
   // Assert
-  await expect(page).toHaveURL("/guidance/your-referrals");
+  await expect(page).toHaveURL("/guidance/your-referrals?from=%2Fjudicial%2Freferrals%2Fmine");
   await expectGuide(page, "Your referrals");
+  await page.getByRole("link", { name: "Back", exact: true }).click();
+  await expect(page).toHaveURL("/judicial/referrals/mine");
 
   await page.getByRole("link", { name: "Guidance", exact: true }).click();
   const main = page.locator("main");

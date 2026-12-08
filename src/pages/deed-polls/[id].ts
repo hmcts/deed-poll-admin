@@ -75,6 +75,7 @@ import { documentDeletionConfirmationPath } from "../../document-deletion/paths.
 import { caseViewerScope, documentPaths } from "../../document-viewer/context.js";
 import { forLog } from "../../for-log.js";
 import { nextStepView } from "../../guidance/next-step.js";
+import { currentPath } from "../../guidance/return-path.js";
 import { pathSegment } from "../../path-segment.js";
 
 const en = {
@@ -267,7 +268,7 @@ export const GET = async (req: Request, res: Response) => {
     awaitingConfirmation: requestedOn === null ? "" : content.awaitingConfirmationFor(requestedOn),
     // The staff guide for where the case is now (`src/guidance/next-step.ts`), null when none applies or this user may
     // not read it. English only, like every guidance string. A failed referrals read leaves the state to decide.
-    nextStep: nextStepView(user, { state: found.state, referrals, awaitingConfirmationSince: found.awaitingConfirmationSince }),
+    nextStep: nextStepView(user, { state: found.state, referrals, awaitingConfirmationSince: found.awaitingConfirmationSince }, currentPath(req)),
     presentation,
     // `referrals` and `emails` merged in because they are the two subgrids whose rows are not on the case —
     // see the docblock. A failed read passes `null`, which `subgridCount` counts as 0 and so marks the tab

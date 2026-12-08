@@ -8,6 +8,7 @@
  */
 import { pathSegment } from "../path-segment.js";
 import type { Guide, GuideBlock, GuideContext } from "./guide.js";
+import { returnPath } from "./return-path.js";
 
 /** Removed after AAT sign-off (plan Task 8). */
 export const GUIDANCE_UNDER_REVIEW = "This guidance is being tested with caseworkers. Tell your Team leader if something does not match what you do.";
@@ -19,6 +20,7 @@ export const COPY = {
   listIntro: "How to do the tasks in this service. You see the guidance for the work your role does.",
   noGuides: "There is no guidance for your role yet.",
   allGuidance: "All guidance",
+  back: "Back",
   provisional: "Provisional: not yet approved by the business",
   underReviewTitle: "Important",
   underReview: GUIDANCE_UNDER_REVIEW,
@@ -76,8 +78,12 @@ export function guidanceListView(guides: readonly Guide[]): GuidanceGroupView[] 
 /**
  * Each place's contextual link, for `src/pages/layouts/guidance-link.njk`. Only the places with a guide this user may
  * read are present, so a missing key is what tells the partial to draw nothing.
+ *
+ * `currentPath` is the page drawing the links. When `returnPath` accepts it, each link carries it in `returnTo`, for
+ * the partial to send as the guide's `?from=` (with the case page's tab added), so the guide's back link comes back.
  */
-export function guidanceHelpView(guides: readonly Guide[]): GuidanceHelpView {
+export function guidanceHelpView(guides: readonly Guide[], currentPath?: string): GuidanceHelpView {
+  const returnTo = returnPath(currentPath);
   return Object.fromEntries(
     (Object.keys(HELP_SECTIONS) as GuideContext[]).flatMap((context) => {
       const linked = guides.filter((guide) => guide.contexts.includes(context));
@@ -85,6 +91,7 @@ export function guidanceHelpView(guides: readonly Guide[]): GuidanceHelpView {
       const help: GuidanceHelp = {
         label: `Help with ${HELP_SECTIONS[context]}`,
         newTabText: COPY.opensInNewTab,
+        ...(returnTo === null ? {} : { returnTo }),
         guides: linked.map((guide) => ({ href: `${GUIDANCE_PATH}/${pathSegment(guide.slug, "guide")}`, title: guide.title }))
       };
       return [[context, help]];
@@ -129,6 +136,8 @@ export interface GuidanceGroupView {
 export interface GuidanceHelp {
   label: string;
   newTabText: string;
+  /** The page drawing the link, already accepted by `returnPath`; absent when it is not a place to return to. */
+  returnTo?: string;
   guides: { href: string; title: string }[];
 }
 
