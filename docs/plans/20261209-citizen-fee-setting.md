@@ -1,4 +1,4 @@
-# Plan: the Delivery Manager's citizen fee setting (phase 2e, admin)
+# Plan: the Delivery Manager's citizen fee setting, and the read-only Fee reference (phase 2e, admin)
 
 ## Overview
 
@@ -13,13 +13,14 @@ section, beside "Drafts".
 serving, the field is absent from the response; the section must say it is not available yet rather than fail, as the
 Drafts section does.
 
-**Fee reference needs no admin change.** Steve (2026-12-09): the GOV.UK Pay reference shows in the **Fee reference** field in
-the **General** section of the application tab. That field already exists (`libs/deed-poll/src/deed-poll/form-fields.ts`,
-General section, `feeReference`) and shows whatever the case holds. What is missing is that deed-poll-api does not yet write
-the payment's reference into `feeReference` when a citizen's application is submitted: a separate api change, not part of
-this plan. Task 3 only proves, with a test, that a case carrying a fee reference shows it in that field.
+**The Fee reference is read-only on an online case** (Steve, 2026-12-09; deed-poll-documentation ADR-0015). The GOV.UK
+Pay payment ID shows in the existing **Fee reference** field of the **General** section of the application tab
+(`libs/deed-poll/src/deed-poll/form-fields.ts`, `feeReference`). deed-poll-api writes it at submit and, in the same change
+(api plan `docs/plans/20261209-fee-reference-from-payment.md`), refuses a change to it on an online case and lists it in a
+new `readOnlyFields` array on the case details. Admin draws every field in that list read-only on the edit form (Task 3).
+The rule is api's; admin never works out which cases are online.
 
-**Out of scope:** the api change above, any other staff view of payment evidence, refunds, the web payment journey, and an
+**Out of scope:** the api's code, any other staff view of payment evidence, refunds, the web payment journey, and an
 "unset the fee" move (the api refuses it).
 
 ## Context
@@ -49,6 +50,11 @@ file it touched is the pattern (read it first):
   nullable integer 1 to 100000; `UpdateProcessSettingsRequest` gains optional `feeAmountPence`, integer 1 to 100000, null
   refused), nothing removed.
 
+**Before the run (Yarrow, not ralphex):** this run starts only once the api plan's PR is open. Its spec is then generated
+from that PR's head, saved under `.context/specs/`, and the path, SHA-256, source commit and delta in this Context section
+are replaced with it: it is #303's delta plus `readOnlyFields` (required `string[]`) on `CaseDetailResponse`. If that has not
+been done, stop.
+
 ## Decisions (implement these, do not revisit)
 
 1. **A "Citizen fee" section** (`#fee`), posting to `/deed-polls/settings/fee`, with one field, "Application fee", entered in
@@ -70,6 +76,14 @@ file it touched is the pattern (read it first):
    and carries the stored processing window back as the hidden control the api's PUT needs, exactly as Drafts does; a stale
    revision shows the section's existing "reload" message.
 7. **No new capability.** Delivery Manager only, through the page's existing gate.
+8. **`readOnlyFields` is optional on the wire** (`z.array(z.string()).optional()`, read as `[]` when absent), so admin works
+   against an api without it; `contract.test.ts` pins it to `openapi.json`. On the edit form a field named in it is drawn
+   exactly as a `readOnly` `FieldDef` is (disabled, never replayed from a body, never in the patch), with the hint "This comes
+   from the online payment and cannot be changed." (`en`/`cy`, `cy` mirroring `en`). The POST handler still reads no case
+   first: a disabled control is absent from the body, and absent means omitted from the patch (see "Case edit form saves" in
+   `CLAUDE.md`), so nothing new is needed there. If api refuses a crafted change with a 400 on `feeReference`, it renders
+   through the existing field-error path. A refused save's redraw reads the case as it does today, and uses that read's
+   `readOnlyFields`.
 
 ## Development Approach
 
@@ -119,9 +133,15 @@ git diff --check
   revision; the field absent from the api (not available yet); the field null (the warning); another section's save never sends
   `feeAmountPence`; a caller without `MANAGE_PROCESS_CONFIG` is refused.
 
-### Task 3: Fee reference, e2e and docs
-- [ ] A test (beside the form-fields tests) that a case with a `feeReference` shows it in the **Fee reference** field of the
-  General section on the application tab. No code change is expected; if one is needed, make the smallest.
+### Task 3: The read-only Fee reference, e2e and docs
+- [ ] `readOnlyFields` on the case detail wire schema and contract pin (decision 8); `buildEditView` takes the case's list and
+  `decorate` treats a listed field as `readOnly`. Find where the edit handlers pass the record to `buildEditView` and pass
+  the list beside it; do not add a case read anywhere.
+- [ ] The mock: the case detail carries `readOnlyFields` (`[]` by default); seed one case as an online application with a
+  made-up GOV.UK Pay-style ID in `feeReference` and `readOnlyFields: ["feeReference"]`, and have the mock's patch refuse a
+  changed `feeReference` on it with api's 400 and sentence (decision 5 of the api plan), accepting the same value.
+- [ ] Tests: the listed field renders disabled with its value and the hint; an unlisted case's Fee reference is still an
+  input; a save of that tab's other fields sends no `feeReference`; an absent `readOnlyFields` reads as none.
 - [ ] Extend `e2e-tests/tests/service-settings.spec.ts` to see the unset warning, set the fee and see it saved. That spec runs
   under `yarn test:gazette` (`playwright.gazette.config.ts`'s `testMatch`), not `yarn test:e2e`; run it that way by hand, and
   update `CLAUDE.md`'s count of the settings page's journeys in that suite. It is not a validation command.
@@ -133,5 +153,7 @@ git diff --check
 
 - A Delivery Manager can set and change the citizen fee in pounds; nobody else can reach the section; the page works with an
   api that does not have the field yet, and says plainly when no fee is set.
-- Admin's copied spec matches api #303's, with the citizen payment and submit operations pinned as deferred.
+- Admin's copied spec matches the api's (the fee-reference PR's head, which includes #303), with the citizen payment and
+  submit operations pinned as deferred.
+- On an online case the Fee reference shows the payment ID read-only; on any other case it is editable as before.
 - Every validation command is green.
