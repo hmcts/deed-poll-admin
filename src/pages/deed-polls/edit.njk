@@ -146,6 +146,7 @@
         id: f.name, name: f.name, classes: "govuk-input--width-5",
         label: { text: f.label },
         disabled: f.readOnly,
+        hint: { text: readOnlyFieldHint } if f.apiReadOnly else undefined,
         value: f.value,
         errorMessage: { text: err } if err | length else undefined
       }) }}
@@ -154,6 +155,7 @@
         id: f.name, name: f.name,
         label: { text: f.label },
         disabled: f.readOnly,
+        hint: { text: readOnlyFieldHint } if f.apiReadOnly else undefined,
         value: f.value,
         errorMessage: { text: err } if err | length else undefined
       }) }}

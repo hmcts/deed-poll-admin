@@ -19,6 +19,7 @@ test("Delivery Manager opens the settings from the case list and changes the ref
     "Bank holidays",
     "Application deletion",
     "Drafts",
+    "Citizen fee",
     "Staff and access"
   ]);
   await expect(page.getByRole("tab", { name: "Referral process", exact: true })).toHaveAttribute("aria-selected", "true");
@@ -190,6 +191,34 @@ test("Delivery Manager changes how long saved applications are kept on the Draft
   await page.getByRole("button", { name: "Save drafts", exact: true }).click();
   await expect(page).toHaveURL("/deed-polls/settings?saved=drafts#drafts");
   await expect(days).toHaveValue("30");
+});
+
+// The fee cannot be cleared once set (api#303), so this journey needs the suite's fresh mock, where it starts unset.
+test("Delivery Manager sets the citizen fee in pounds on the Citizen fee tab", async ({ page }) => {
+  await signInAsDeliveryManager(page);
+  await page.goto("/deed-polls/settings");
+  await page.getByRole("tab", { name: "Citizen fee", exact: true }).click();
+  const fee = page.getByLabel("Application fee", { exact: true });
+  await expect(page.locator("#fee .govuk-warning-text")).toContainText("No fee is set. Citizens cannot submit an application until you set one.");
+  await expect(fee).toHaveValue("");
+  await accessible(page);
+
+  // A refused save renders at the form's address, whose fragment opens this tab with the error in view.
+  await fee.fill("£13");
+  await page.getByRole("button", { name: "Save citizen fee", exact: true }).click();
+  await expect(page).toHaveURL("/deed-polls/settings/fee#fee");
+  await expect(page.getByRole("tab", { name: "Citizen fee", exact: true })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("link", { name: "Enter the application fee in pounds from 0.01 to 1000.00, like 13 or 13.50", exact: true })).toBeVisible();
+  await expect(fee).toHaveValue("£13");
+  await accessible(page);
+
+  await fee.fill("13");
+  await page.getByRole("button", { name: "Save citizen fee", exact: true }).click();
+  await expect(page).toHaveURL("/deed-polls/settings?saved=fee#fee");
+  await expect(page.getByText("Citizen fee saved.", { exact: true })).toBeVisible();
+  await expect(fee).toHaveValue("13.00");
+  await expect(page.locator("#fee .govuk-warning-text")).toHaveCount(0);
+  await accessible(page);
 });
 
 async function accessible(page: Page): Promise<void> {

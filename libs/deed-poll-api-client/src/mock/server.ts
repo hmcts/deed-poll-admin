@@ -309,9 +309,13 @@ const MIGRATED_RELAXED_FIELDS = [
  * A seeded case, with every field optional and its dates coerced from strings.
  *
  * The saved-case schema rather than a list of date fields kept here, so the one place that decides how an
- * api date is read stays `wire.ts`.
+ * api date is read stays `wire.ts`. It carries the detail's `readOnlyFields` too, so a seed can make an online
+ * application.
  */
-const SEEDABLE_CASE = WIRE_SCHEMAS.SavedCaseResponse.partial();
+const SEEDABLE_CASE = WIRE_SCHEMAS.SavedCaseResponse.extend({ readOnlyFields: WIRE_SCHEMAS.CaseDetailResponse.shape.readOnlyFields }).partial();
+
+/** api#304's sentence for a changed Fee reference on an online application (`OnlineCaseFields.REFUSAL`). */
+const FEE_REFERENCE_REFUSAL = "The fee reference of an online application is its GOV.UK Pay payment ID and cannot be changed.";
 
 /**
  * The one field `POST /__mock/referrals/{id}/confirmation-request` accepts, coerced the same way.
@@ -1044,6 +1048,8 @@ export function createMockApi(options: MockApiOptions = {}): MockApi {
     const parsed = WIRE_SCHEMAS.UpdateCaseRequest.safeParse(await readJsonBody(req));
     if (!parsed.success) return send(res, 400, fieldErrorsFrom(parsed.error.issues));
     if (MOCK_SCENARIOS[scenario].caseWrite === "reject") return send(res, 400, MOCK_WRITE_REJECTION);
+    const readOnlyError = readOnlyFieldError(record, parsed.data);
+    if (readOnlyError) return send(res, 400, { error: "Case field cannot be changed", errors: [readOnlyError] });
 
     // Merged before the rules run, for the reason api's own update does: a patch setting one date of a
     // pair is valid or not depending on the other, which it may never mention. Then gated, as api's
@@ -2841,6 +2847,17 @@ function reprefix(existing: string | null | undefined, type: string | null | und
  * api's two write-path gates on an update: Publish to London Gazette = No clears the notice date, and a type
  * that hides the minor-only fields (Adult, Adult Transgender, Relinquishment) clears all four.
  */
+/**
+ * api#304's refusal (`OnlineCaseFields.changes`): on a case listing `feeReference` read-only, a patch carrying a
+ * different value, null included, is a 400 on that field in api's words. The stored value is no change and is
+ * accepted, because admin's edit form sends every rendered text field back.
+ */
+function readOnlyFieldError(record: MockCase, patch: Record<string, unknown>): { field: string; message: string } | null {
+  const changed =
+    record.readOnlyFields?.includes("feeReference") === true && "feeReference" in patch && (patch.feeReference ?? null) !== (record.feeReference ?? null);
+  return changed ? { field: "feeReference", message: FEE_REFERENCE_REFUSAL } : null;
+}
+
 function writeGates<T extends Partial<MockCase>>(merged: T): T {
   const hidesMinorFields = merged.type === "Adult" || merged.type === "AdultTransgender" || merged.type === "DeedOfRelinquishment";
   return {
@@ -2983,6 +3000,8 @@ function toSaved(record: MockCase): unknown {
     referrals: _referrals,
     notifications: _notifications,
     gazetteCustomised: _gazetteCustomised,
+    // On the detail alone, as api publishes it; see `toDetail`.
+    readOnlyFields: _readOnlyFields,
     ...fields
   } = record;
 
@@ -3006,6 +3025,7 @@ function toDetail(record: MockCase): unknown {
   return {
     ...(toSaved(record) as object),
     gazetteWithheld: gazetteWithheldFor(record.type, record),
+    readOnlyFields: record.readOnlyFields ?? [],
     notes: record.notes.map(toWireNote),
     witnesses: record.witnesses.map(toWireWitness),
     documents: record.documents.map(toWireDocument)
@@ -4267,6 +4287,11 @@ export type MockCase = Omit<WireSavedCase, "daysReceivedToEnroled" | "daysReceiv
    * `MOCK_EMAIL_HISTORY`.
    */
   notifications: MockNotification[];
+  /**
+   * api#304's `readOnlyFields`: `["feeReference"]` on an online application, whose Fee reference is its GOV.UK Pay
+   * payment ID. Seeded, since the mock has no citizen submission to derive it from; absent reads as none.
+   */
+  readOnlyFields?: string[];
 };
 
 type CaseState = NonNullable<WireSavedCase["state"]>;

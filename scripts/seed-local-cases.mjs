@@ -68,6 +68,8 @@ const KEEP = process.argv.includes("--keep");
 const RECEIVED_CASES = 26;
 const READY_CASES = 26;
 const GAZETTE_BATCHES = 26;
+/** A made-up GOV.UK Pay-style payment ID (26 lower-case letters and digits) for the one seeded online application. */
+const ONLINE_PAYMENT_ID = "q9x2mock7online4payid8k3sd";
 const DELIVERY_MANAGER_HEADERS = {
   authorization: `Bearer x.${Buffer.from(JSON.stringify({ sub: "seed.delivery-manager", roles: [DEEDPOLL_DELIVERY_MANAGER] })).toString("base64url")}.signature`
 };
@@ -101,7 +103,10 @@ const GROUPS = [
       dateReceived: dayInMonth("01", n),
       displayReference: reference("1", n),
       // Every fourth one Urgent, so an enum condition has a minority to find rather than all or nothing.
-      urgency: must(Urgency, "Urgency", n % 4 === 0 ? "Urgent" : "Normal")
+      urgency: must(Urgency, "Urgency", n % 4 === 0 ? "Urgent" : "Normal"),
+      // The first is an online application (api#304): its Fee reference is a made-up GOV.UK Pay payment ID that the
+      // edit form draws read-only. Seeded, because the mock has no citizen submission to derive it from.
+      ...(n === 1 ? { feeReference: ONLINE_PAYMENT_ID, readOnlyFields: ["feeReference"] } : {})
     })
   },
   {

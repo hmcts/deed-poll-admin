@@ -93,7 +93,7 @@ pre-send phase that alone outlasts 30 s still ends on the gateway's page, having
 a 5 s floor nothing is sent: the confirm step or the recovery page re-renders with the same journey and key, saying
 nothing was sent or checked (`docs/plans/completed/20261021-r03b-gazette-send-deadline.md`).
 
-`yarn test:gazette` runs fourteen browser journeys, the settings page's four, the publication choice's one and the resend's one included, against a fresh mock on 3216 and this app on 3316,
+`yarn test:gazette` runs fifteen browser journeys, the settings page's five, the publication choice's one and the resend's one included, against a fresh mock on 3216 and this app on 3316,
 using Redis on 6316/database 1 and local IDAM on 5556. It is separate from `yarn test:e2e` because its
 empty-state check must never reset a shared developer mock. See README for prerequisites.
 The standalone mock resolves missing token roles from local IDAM userinfo (override with
@@ -863,7 +863,7 @@ span several files:
 `/deed-polls/settings` is where a Delivery Manager changes the service's process values while it runs (plan
 `docs/plans/20261026-dm-settings-page.md`, extended for item D by `docs/plans/completed/20261028-da1-settings-contract-mock-and-page.md`).
 It holds, in order, the referral process, the London Gazette recipient, the Masters, the bank holidays, the application
-deletion grace period (see "Application deletion" below), the citizen draft retention period (Drafts) and a link to XUI staff administration, each its own GOV.UK tab as on the case page (Steve, 2026-10-29). Add no field or placeholder
+deletion grace period (see "Application deletion" below), the citizen draft retention period (Drafts), the citizen fee (see "Citizen fee" below) and a link to XUI staff administration, each its own GOV.UK tab as on the case page (Steve, 2026-10-29). Add no field or placeholder
 for a value api has not made a setting. **Each tab panel's id is that section's fragment, and every form's `action`
 carries it** (`/deed-polls/settings/masters#masters`): a refused save renders at the POST address, and without the
 fragment it opened on the first tab with its error in a hidden panel, where the error summary's link could not reach
@@ -932,6 +932,8 @@ files:
 - **The Drafts section is the deletion section's twin.** It posts to `/deed-polls/settings/drafts` at the **process** section's revision, carries the
   stored processing window back as a hidden control, and a `GET` there is a 302 to `#drafts`. When api omits `draftRetentionDays` (null or absent)
   the tab says the setting is not available yet, with no form, rather than failing the page. The mock seeds it at 30. Its `cy` mirrors `en` pending translation.
+- **The Citizen fee section (`#fee`) is the Drafts section's twin too**, posting to `/deed-polls/settings/fee` at the
+  process revision with the processing window carried back; see "Citizen fee" below.
 - **The mock starts the referral process at api's seed** (10,080 minutes, 48 hours, 10, 07:00–10:30 and 14:00–14:30),
   revision 0, with no attribution, no Masters, and api's V42 bank holidays (24 dates, 2026–2028), and resets all of it
   with its other fixtures. That is the state in which the section says the process has never been changed. The mock
@@ -1199,6 +1201,31 @@ several files:
 - **`yarn test:guidance` runs the browser journeys** on a mock of their own (3224, app 3324, Redis database 10), out of
   `yarn test:e2e`, so they sign their personas in on a private port and never against a developer's 3000/3200. No
   pipeline stage runs them.
+
+## Citizen fee
+
+Citizens pay the application fee through GOV.UK Pay, and the fee is a Delivery Manager setting (plan
+`docs/plans/20261209-citizen-fee-setting.md`; api#303 `1628be37` and #304, **deploy api first**). Facts that span
+several files:
+
+- **The fee turns citizen payment on.** api stores `feeAmountPence` on the process settings, whole pence 1 to 100,000,
+  null until a Delivery Manager sets it. While it is null **no citizen can start a payment**, and the tab says so in a
+  warning above an empty field. Once set it can be changed but never cleared (api refuses null), and a change applies
+  only to payments started after it: a payment already started keeps the fee it began with.
+- **Entered in pounds, stored in pence, converted by string.** The control is `feeAmount`; the form schema reads `12`,
+  `12.5` or `12.50` from 0.01 to 1000.00 into whole pence with no floating point, refusing a pound sign, commas, an
+  exponent, a bare `12.` or `.5`. The stored fee shows back as `13.00`.
+- **Absent and null are different.** An api without #303 omits the key and the tab says the setting is not available
+  yet; a current api sends `null` while unset, which draws the "No fee is set" warning. Only this section sends
+  `feeAmountPence`; every other settings form leaves it out, which api reads as unchanged.
+- **The Fee reference on an online case is the GOV.UK Pay payment ID, and admin only displays it** (ADR-0015 in
+  deed-poll-documentation). api fills `feeReference` at submit and lists it in the case detail's `readOnlyFields`, and
+  `buildEditView` draws any listed field as `readOnly` (disabled, never replayed, never in the patch) with the hint "This
+  comes from the online payment and cannot be changed." The rule is api's: admin never works out which cases are online,
+  and `readOnlyFields` absent reads as none. A crafted change is api's 400 on `feeReference`, shown through the edit
+  form's field-error path. The mock seeds the first Received case as an online application, and refuses a changed Fee
+  reference on it in api's words.
+- **Welsh is pending**: the new copy's `cy` mirrors `en`.
 
 ## Case creation
 

@@ -173,6 +173,51 @@ describe("POST /__mock/cases", () => {
   });
 });
 
+describe("an online application's read-only Fee reference (api#304)", () => {
+  const ONLINE = { feeReference: "q9x2mock7online4payid8k3sd", readOnlyFields: ["feeReference"] };
+
+  it("should list the case's read-only fields on the detail alone, as none unless seeded", async () => {
+    const online = await (await post("/__mock/cases", ONLINE)).json();
+    const paper = await (await post("/__mock/cases", { feeReference: "PAPER-1" })).json();
+
+    const saved = await (await patch(`/caseworker/cases/${online.id}`, { newSurname: "Amended" })).json();
+
+    expect(online.readOnlyFields).toEqual(["feeReference"]);
+    expect((await get(`/caseworker/cases/${online.id}`)).readOnlyFields).toEqual(["feeReference"]);
+    expect((await get(`/caseworker/cases/${paper.id}`)).readOnlyFields).toEqual([]);
+    expect(saved).not.toHaveProperty("readOnlyFields");
+    expect((await get("/caseworker/cases")).cases[0]).not.toHaveProperty("readOnlyFields");
+  });
+
+  it("should refuse a changed or cleared Fee reference on an online application in api's words, writing nothing", async () => {
+    const online = await (await post("/__mock/cases", ONLINE)).json();
+
+    for (const feeReference of ["CHANGED", null]) {
+      const response = await patch(`/caseworker/cases/${online.id}`, { feeReference, newSurname: "Amended" });
+
+      expect(response.status, String(feeReference)).toBe(400);
+      expect((await response.json()).errors).toEqual([
+        { field: "feeReference", message: "The fee reference of an online application is its GOV.UK Pay payment ID and cannot be changed." }
+      ]);
+    }
+    const read = await get(`/caseworker/cases/${online.id}`);
+    expect(read.feeReference).toBe(ONLINE.feeReference);
+    expect(read.newSurname).not.toBe("Amended");
+  });
+
+  it("should accept the stored Fee reference sent back, and any change on a case that lists none", async () => {
+    const online = await (await post("/__mock/cases", ONLINE)).json();
+    const paper = await (await post("/__mock/cases", { feeReference: "PAPER-1" })).json();
+
+    const same = await patch(`/caseworker/cases/${online.id}`, { feeReference: ONLINE.feeReference, newSurname: "Amended" });
+    const changed = await patch(`/caseworker/cases/${paper.id}`, { feeReference: "PAPER-2" });
+
+    expect(same.status).toBe(200);
+    expect(changed.status).toBe(200);
+    expect((await get(`/caseworker/cases/${paper.id}`)).feeReference).toBe("PAPER-2");
+  });
+});
+
 /**
  * The fourth control route: the wait a browser cannot otherwise arrange.
  *

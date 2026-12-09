@@ -130,18 +130,18 @@ git diff --check
   `feeAmountPence`; the refusal is the area gate, which `app.test.ts` now names `/deed-polls/settings/fee` under.)
 
 ### Task 3: The read-only Fee reference, e2e and docs
-- [ ] `readOnlyFields` on the case detail wire schema and contract pin (decision 8); `buildEditView` takes the case's list and
+- [x] `readOnlyFields` on the case detail wire schema and contract pin (decision 8; the wire field and pin landed in Task 1, and `buildEditView` reads the list off the case it is given, so no handler change or extra read was needed); `buildEditView` takes the case's list and
   `decorate` treats a listed field as `readOnly`. Find where the edit handlers pass the record to `buildEditView` and pass
   the list beside it; do not add a case read anywhere.
-- [ ] The mock: the case detail carries `readOnlyFields` (`[]` by default); seed one case as an online application with a
+- [x] The mock: the case detail carries `readOnlyFields` (`[]` by default); seed one case as an online application with a
   made-up GOV.UK Pay-style ID in `feeReference` and `readOnlyFields: ["feeReference"]`, and have the mock's patch refuse a
   changed `feeReference` on it with api's 400 and sentence (decision 5 of the api plan), accepting the same value.
-- [ ] Tests: the listed field renders disabled with its value and the hint; an unlisted case's Fee reference is still an
+- [x] Tests: the listed field renders disabled with its value and the hint; an unlisted case's Fee reference is still an
   input; a save of that tab's other fields sends no `feeReference`; an absent `readOnlyFields` reads as none.
-- [ ] Extend `e2e-tests/tests/service-settings.spec.ts` to see the unset warning, set the fee and see it saved. That spec runs
+- [x] Extend `e2e-tests/tests/service-settings.spec.ts` to see the unset warning, set the fee and see it saved. That spec runs
   under `yarn test:gazette` (`playwright.gazette.config.ts`'s `testMatch`), not `yarn test:e2e`; run it that way by hand, and
-  update `CLAUDE.md`'s count of the settings page's journeys in that suite. It is not a validation command.
-- [ ] `docs/` and `CLAUDE.md` where the settings page's sections are listed, and what the fee does (none set means no citizen can
+  update `CLAUDE.md`'s count of the settings page's journeys in that suite. It is not a validation command. (Run by hand: all five settings journeys pass, the first one's tab list now including "Citizen fee".)
+- [x] `docs/` and `CLAUDE.md` where the settings page's sections are listed, and what the fee does (none set means no citizen can
   pay; changing it never affects a payment already started). Say plainly that the Fee reference field is filled by the api at
   submit, and that admin only displays it.
 
