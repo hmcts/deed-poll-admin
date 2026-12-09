@@ -105,14 +105,16 @@ export function buildErrorSummary(errors: FormError[], tab: TabDef): { text: str
  * field whose submitted value the form could not have sent is redrawn from the record too; see `couldBeRendered`.
  *
  * A field the case's own `readOnlyFields` names is drawn exactly as a `readOnly` one (ADR-0015): disabled, so never in
- * the body and so never in the patch, and never replayed. The list comes off the case already read, never a read of
- * its own; absent reads as none, for an api without it.
+ * the body and so never in the patch, and never replayed. The list comes off the case already read (its wire schema
+ * has already refused anything but strings), never a read of its own; absent reads as none, for an api without it.
+ * `edit.njk` disables only text and number inputs, which covers the one field api lists (`feeReference`); a listed
+ * field of any other kind would need its branch of the template to honour `readOnly` first.
  */
 export function buildEditView(record: Record<string, unknown>, tab: TabDef, ctx: EditContext, submitted?: Record<string, unknown>): EditView {
   const type = (record.type ?? null) as DeedPollType | null;
   const rules = getFieldRules(type, record.migratedRecord === true, record.gazettePublication !== "DoNotPublish");
   const canEditPrivacy = privacyEditable(type, { isAdmin: ctx.isAdmin, isNew: false });
-  const apiReadOnly = new Set(Array.isArray(record.readOnlyFields) ? record.readOnlyFields.filter((name) => typeof name === "string") : []);
+  const apiReadOnly = new Set((record.readOnlyFields as readonly string[] | undefined) ?? []);
 
   const sections = tab.sections.map((section) => ({
     label: section.label,

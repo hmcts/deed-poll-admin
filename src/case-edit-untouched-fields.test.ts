@@ -594,8 +594,11 @@ describe("an online application's Fee reference (api#304, ADR-0015)", () => {
     const refused = await supertest(app).post("/deed-polls/case-1/edit/application").type("form").send(crafted.toString());
 
     expect(refused.status).toBe(400);
-    expect(refused.text).toContain(message);
-    expect(feeInput(refused.text)).toMatchObject({ value: PAYMENT_ID });
+    expect(refused.text).toMatch(
+      new RegExp(`id="feeReference-error" class="govuk-error-message">\\s*<span class="govuk-visually-hidden">Error:</span> ${message}`)
+    );
+    expect(refused.text).toContain('href="#feeReference"');
+    expect(feeInput(refused.text)).toMatchObject({ value: PAYMENT_ID, disabled: "" });
   });
 });
 

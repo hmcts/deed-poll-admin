@@ -2844,10 +2844,6 @@ function reprefix(existing: string | null | undefined, type: string | null | und
 }
 
 /**
- * api's two write-path gates on an update: Publish to London Gazette = No clears the notice date, and a type
- * that hides the minor-only fields (Adult, Adult Transgender, Relinquishment) clears all four.
- */
-/**
  * api#304's refusal (`OnlineCaseFields.changes`): on a case listing `feeReference` read-only, a patch carrying a
  * different value, null included, is a 400 on that field in api's words. The stored value is no change and is
  * accepted, because admin's edit form sends every rendered text field back.
@@ -2858,6 +2854,10 @@ function readOnlyFieldError(record: MockCase, patch: Record<string, unknown>): {
   return changed ? { field: "feeReference", message: FEE_REFERENCE_REFUSAL } : null;
 }
 
+/**
+ * api's two write-path gates on an update: Publish to London Gazette = No clears the notice date, and a type
+ * that hides the minor-only fields (Adult, Adult Transgender, Relinquishment) clears all four.
+ */
 function writeGates<T extends Partial<MockCase>>(merged: T): T {
   const hidesMinorFields = merged.type === "Adult" || merged.type === "AdultTransgender" || merged.type === "DeedOfRelinquishment";
   return {

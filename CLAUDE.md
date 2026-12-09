@@ -882,9 +882,9 @@ files:
   lifetime, or at once on signing in again: a missing link straight after a deploy is that, not a failed deployment.
 - **One form, one Save and (where api keeps one) one revision per section.** The process section posts to
   `/deed-polls/settings` and the Gazette section to `/deed-polls/settings/gazette-recipient`, each with only its own
-  revision, so a conflict in one never touches the other's stored value. The Application deletion and Drafts sections are the
-  exceptions: they post to `/deed-polls/settings/deletion` and `/deed-polls/settings/drafts` at the **process** section's revision, because the grace
-  period and the retention period are fields of the same api row, so saving any of those three makes the others stale (a 409 and a reload
+  revision, so a conflict in one never touches the other's stored value. The Application deletion, Drafts and Citizen fee sections are the
+  exceptions: they post to `/deed-polls/settings/deletion`, `/deed-polls/settings/drafts` and `/deed-polls/settings/fee` at the **process** section's revision, because the grace
+  period, the retention period and the fee are fields of the same api row, so saving any of those four makes the others stale (a 409 and a reload
   sentence). `/deed-polls/settings/deletion` also answers a `GET` with a 302 to `#deletion`. The Masters and Bank holidays add forms post
   to `/deed-polls/settings/masters` and `/deed-polls/settings/bank-holidays` with no revision, since a new row has none. A browser submits only the form whose button was pressed, so unsaved edits in the other
   section are lost, and the intro says "Save each section before you change another". A refused Gazette save renders
@@ -1221,10 +1221,13 @@ several files:
 - **The Fee reference on an online case is the GOV.UK Pay payment ID, and admin only displays it** (ADR-0015 in
   deed-poll-documentation). api fills `feeReference` at submit and lists it in the case detail's `readOnlyFields`, and
   `buildEditView` draws any listed field as `readOnly` (disabled, never replayed, never in the patch) with the hint "This
-  comes from the online payment and cannot be changed." The rule is api's: admin never works out which cases are online,
+  comes from the online payment and cannot be changed." `edit.njk` honours that only for text and number inputs, which
+  covers `feeReference`; a listed field of another kind needs its template branch changed first. The rule is api's: admin never works out which cases are online,
   and `readOnlyFields` absent reads as none. A crafted change is api's 400 on `feeReference`, shown through the edit
-  form's field-error path. The mock seeds the first Received case as an online application, and refuses a changed Fee
-  reference on it in api's words.
+  form's field-error path. `yarn mock:seed` seeds the first Received case (KBDP2026-1010) as an online application (a
+  made-up payment ID, `readOnlyFields: ["feeReference"]`), and the mock refuses a changed Fee reference on it in api's words.
+- **The spec refresh also carried api#303's citizen payment and submit operations** (`/citizen/applications/{id}/payment`
+  and `/submit`). Admin never calls or mocks them; they are pinned in `deferred-contract.json`. See `SPEC-PROVENANCE.md`.
 - **Welsh is pending**: the new copy's `cy` mirrors `en`.
 
 ## Case creation
