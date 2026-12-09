@@ -9,8 +9,9 @@ Delivery Manager sets it**, optional on the PUT, and once set it cannot be unset
 payment**, so this screen is what turns citizen payment on. This plan adds it to the settings page as a "Citizen fee"
 section, beside "Drafts".
 
-**Deploy after deed-poll-api #303.** Until then the field is absent from the api's response; the section must say it is not
-available yet rather than fail, as the Drafts section does.
+**Deploy after deed-poll-api #303** (merged 2026-12-09 as `1628be37`) in each environment. Where an older api is still
+serving, the field is absent from the response; the section must say it is not available yet rather than fail, as the
+Drafts section does.
 
 **Fee reference needs no admin change.** Steve (2026-12-09): the GOV.UK Pay reference shows in the **Fee reference** field in
 the **General** section of the application tab. That field already exists (`libs/deed-poll/src/deed-poll/form-fields.ts`,
@@ -39,7 +40,9 @@ file it touched is the pattern (read it first):
 - Gate: `requireCapability(MANAGE_PROCESS_CONFIG)` is already on `/deed-polls/settings`; nothing new.
 - The api's spec for this change is **already generated**: `/Users/steve.newman/Documents/GitHub/deed-poll-admin-workspace/cft-workspace/.context/specs/openapi-303-4951310d.json`
   (raw SHA-256 `36d18ab98a7e42deb95c022b5ad0e73918f54da4c925409b70cd6d2ead9dc612`, 195,340 bytes), generated 2026-12-09
-  from api branch `plan/govuk-pay-gateway`, head `4951310d`, which is **unmerged** PR #303. Do not run the api's build.
+  from api#303's head `4951310d`. #303 merged as `1628be37`, whose tree differs from `4951310d` only in
+  `charts/deed-poll-api/Chart.yaml` (`git diff --stat 4951310d 1628be37`), so this is the merge commit's spec. Do not run the
+  api's build.
   Measured against this repository's copy, the delta is: **two paths and three operations added** (`GET` and `POST
   /citizen/applications/{id}/payment`, `POST /citizen/applications/{id}/submit`), **three schemas added** (`PaymentResponse`,
   `SubmitApplicationResponse`, `DraftError`), **two schemas changed** (`ProcessSettingsResponse` gains `feeAmountPence`,
@@ -60,7 +63,8 @@ file it touched is the pattern (read it first):
    submit an application until you set one." and an empty field.
 5. **Optional on the wire** so admin can deploy before or after the api: `feeAmountPence` is `.nullish()` in the response
    schema; the section shows "not available yet" when the key is **absent** (an api without #303) and the "no fee set" warning
-   when it is **null**. Do not conflate them.
+   when it is **null**. Do not conflate them. api sends the key as `null` while unset (Jackson's default inclusion; no
+   `NON_NULL` on `ProcessSettingsResponse`), so a current api always draws the warning, never "not available".
 6. **The PUT sends the fee only from this section**, and the other sections never send it (the api treats absence as
    unchanged), as the Drafts section does for `draftRetentionDays`. The fee section posts at the shared **process revision**
    and carries the stored processing window back as the hidden control the api's PUT needs, exactly as Drafts does; a stale
@@ -89,8 +93,8 @@ git diff --check
 
 ### Task 1: Spec, wire, mock and service
 - [ ] Refresh `libs/deed-poll-api-client/openapi.json` from the spec named under Context (2-space JSON, then Biome; check it
-  parses equal to the raw one) and record it in `SPEC-PROVENANCE.md` in the table's own style: the source is an **unmerged
-  branch head**, say so, and say to regenerate from the merge commit once #303 merges and note whether it is byte-identical.
+  parses equal to the raw one) and record it in `SPEC-PROVENANCE.md` in the table's own style: generated from `4951310d`,
+  equal to merge commit `1628be37` because only the chart's version differs.
   Record the delta above, and that `/citizen/applications/{id}/payment` and `/submit` are **deferred** (admin does not call them).
 - [ ] `deferred-contract.json`: pin the two new citizen paths and the three new schemas whole, as #293's were pinned, so the
   contract test's both-ways comparison passes and nothing calls them.
@@ -98,9 +102,9 @@ git diff --check
   the process-settings **update** schema as optional (integer 1 to 100000, **not** nullable); add `minFeePence: 1` and
   `maxFeePence: 100000` to `PROCESS_SETTINGS_LIMITS` and use them. Pin both bounds and the nullability to `openapi.json` in
   `contract.test.ts` beside the others.
-- [ ] The mock holds it, **default null (unset)**, returns it on the GET, accepts and validates it (1 to 100000) on the PUT when
-  sent, leaves it alone when absent, and **refuses null** as the api does. Find the exact lines by reading how
-  `draftRetentionDays` is handled there.
+- [ ] The mock holds it, **default null (unset)**, and returns the key as `null` on the GET (present, not omitted, as api
+  does). Add it to `OPTIONAL_INTS` in `mock/process-settings.ts` beside `draftRetentionDays`, which already gives api's
+  behaviour: validated 1 to 100000 when sent, left alone when absent, null refused. Its reset restores null.
 - [ ] The domain `libs/deed-poll/src/settings/service.ts` carries it through (absent staying absent, null staying null), and a
   pure helper in `libs/deed-poll/src/settings` converts between the form's pounds text and pence (decision 2), with its own
   tests: `12`, `12.5`, `12.50`, `0.01`, `1000`, `1000.00` valid; `0`, `0.00`, `1000.01`, `12.505`, `-1`, `£12`, `1,000`, `1e2`,
@@ -118,8 +122,9 @@ git diff --check
 ### Task 3: Fee reference, e2e and docs
 - [ ] A test (beside the form-fields tests) that a case with a `feeReference` shows it in the **Fee reference** field of the
   General section on the application tab. No code change is expected; if one is needed, make the smallest.
-- [ ] Extend `e2e-tests/tests/service-settings.spec.ts` to see the unset warning, set the fee and see it saved. Run it by hand
-  with `--workers=1` on a private-port config, as `CLAUDE.md` describes; it is not a validation command.
+- [ ] Extend `e2e-tests/tests/service-settings.spec.ts` to see the unset warning, set the fee and see it saved. That spec runs
+  under `yarn test:gazette` (`playwright.gazette.config.ts`'s `testMatch`), not `yarn test:e2e`; run it that way by hand, and
+  update `CLAUDE.md`'s count of the settings page's journeys in that suite. It is not a validation command.
 - [ ] `docs/` and `CLAUDE.md` where the settings page's sections are listed, and what the fee does (none set means no citizen can
   pay; changing it never affects a payment already started). Say plainly that the Fee reference field is filled by the api at
   submit, and that admin only displays it.
