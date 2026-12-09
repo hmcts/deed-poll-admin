@@ -395,18 +395,31 @@ export const CASEWORKER_GUIDES: readonly Guide[] = [
   {
     slug: "notes-and-communications",
     title: "Notes and communications",
-    summary: "Record every contact with the applicant in the case notes.",
+    summary: "Record every contact with the applicant in the case notes, and save an email to the application when you need it.",
     audience: "staff",
-    contexts: ["case-notes"],
+    contexts: ["case-notes", "case-documents"],
     order: 10,
     blocks: [
       {
         kind: "paragraph",
-        text: "Record every contact with the applicant in the case notes: what was said, the date, and who by. Put any email the applicant sends in as a note, as incoming email is not stored anywhere else in the service."
+        text: "Record every contact with the applicant in the case notes: what was said, the date, and who by. Put any email the applicant sends in as a note, as incoming email does not reach the service by itself."
       },
       {
         kind: "paragraph",
         text: "Notes can be up to 2,000 characters. Do not put information you do not need about people other than the applicant."
+      },
+      { kind: "heading", text: "Saving an email to the application" },
+      {
+        kind: "paragraph",
+        text: "When you need the email itself on the application, not only what it said, save it as a PDF from your email program and upload the PDF on the Documents tab. Choose Other Supporting Document as the document type, and still add a note."
+      },
+      {
+        kind: "list",
+        items: [
+          "The service does not accept email files (.msg or .eml), so upload the PDF, not the email.",
+          "Attachments are not saved in the PDF. Save any attachment you need as its own file and upload it separately.",
+          "A PDF is checked like any other upload, so it can be refused if it is password-protected or contains attached files."
+        ]
       }
     ]
   }
