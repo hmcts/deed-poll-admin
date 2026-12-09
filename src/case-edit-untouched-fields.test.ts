@@ -585,6 +585,16 @@ describe("an online application's Fee reference (api#304, ADR-0015)", () => {
     expect(feeInput(refused.text)).toMatchObject({ value: PAYMENT_ID, disabled: "" });
   });
 
+  it("should draw a listed number field disabled with the same hint", async () => {
+    vi.mocked(findDeedPoll).mockResolvedValue({ ...STORED, refundAmount: 12.5, readOnlyFields: ["refundAmount"] } as never);
+
+    const shown = (await supertest(app).get("/deed-polls/case-1/edit/refund")).text;
+
+    const refund = attributes(/<input\b([^>]*name="refundAmount"[^>]*)>/.exec(shown)?.[1] ?? "");
+    expect(refund).toMatchObject({ value: "12.5", disabled: "" });
+    expect(shown).toContain(HINT);
+  });
+
   it("should show api's refusal of a crafted change against the Fee reference", async () => {
     const message = "The fee reference of an online application is its GOV.UK Pay payment ID and cannot be changed.";
     vi.mocked(updateDeedPoll).mockRejectedValue(new InvalidInputError("refused", [{ field: "feeReference", message }]));

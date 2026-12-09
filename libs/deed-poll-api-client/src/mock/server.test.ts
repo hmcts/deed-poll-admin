@@ -180,7 +180,11 @@ describe("an online application's read-only Fee reference (api#304)", () => {
     const online = await (await post("/__mock/cases", ONLINE)).json();
     const paper = await (await post("/__mock/cases", { feeReference: "PAPER-1" })).json();
 
-    const saved = await (await patch(`/caseworker/cases/${online.id}`, { newSurname: "Amended" })).json();
+    const response = await patch(`/caseworker/cases/${online.id}`, { newSurname: "Amended" });
+    const saved = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(saved.newSurname).toBe("Amended");
 
     expect(online.readOnlyFields).toEqual(["feeReference"]);
     expect((await get(`/caseworker/cases/${online.id}`)).readOnlyFields).toEqual(["feeReference"]);

@@ -863,7 +863,7 @@ span several files:
 `/deed-polls/settings` is where a Delivery Manager changes the service's process values while it runs (plan
 `docs/plans/20261026-dm-settings-page.md`, extended for item D by `docs/plans/completed/20261028-da1-settings-contract-mock-and-page.md`).
 It holds, in order, the referral process, the London Gazette recipient, the Masters, the bank holidays, the application
-deletion grace period (see "Application deletion" below), the citizen draft retention period (Drafts), the citizen fee (see "Citizen fee" below) and a link to XUI staff administration, each its own GOV.UK tab as on the case page (Steve, 2026-10-29). Add no field or placeholder
+deletion grace period (see "Application deletion" below), the citizen draft retention period (Drafts), the citizen fee (see "Citizen fee" below) and a link to the IDAM user dashboard for staff, each its own GOV.UK tab as on the case page (Steve, 2026-10-29). Add no field or placeholder
 for a value api has not made a setting. **Each tab panel's id is that section's fragment, and every form's `action`
 carries it** (`/deed-polls/settings/masters#masters`): a refused save renders at the POST address, and without the
 fragment it opened on the first tab with its error in a hidden panel, where the error summary's link could not reach
@@ -935,7 +935,7 @@ files:
 - **The Citizen fee section (`#fee`) is the Drafts section's twin too**, posting to `/deed-polls/settings/fee` at the
   process revision with the processing window carried back; see "Citizen fee" below.
 - **The mock starts the referral process at api's seed** (10,080 minutes, 48 hours, 10, 07:00–10:30 and 14:00–14:30),
-  revision 0, with no attribution, no Masters, and api's V42 bank holidays (24 dates, 2026–2028), and resets all of it
+  revision 0, with no attribution, no Masters, and api's V42 bank holidays (24 dates, 2026–2028) and no citizen fee (`feeAmountPence` null), and resets all of it
   with its other fixtures. That is the state in which the section says the process has never been changed. The mock
   links a judge to an unlinked Master whose email matches their token's on their first `/judicial/` request
   (`linkIfListed`, api's `MasterLinking`), and an email change unlinks. Saving sends no email.
@@ -1205,7 +1205,7 @@ several files:
 ## Citizen fee
 
 Citizens pay the application fee through GOV.UK Pay, and the fee is a Delivery Manager setting (plan
-`docs/plans/20261209-citizen-fee-setting.md`; api#303 `1628be37` and #304, **deploy api first**). Facts that span
+`docs/plans/completed/20261209-citizen-fee-setting.md`; api#303 `1628be37` and #304, **deploy api first**). Facts that span
 several files:
 
 - **The fee turns citizen payment on.** api stores `feeAmountPence` on the process settings, whole pence 1 to 100,000,
