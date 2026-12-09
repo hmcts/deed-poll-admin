@@ -100,24 +100,25 @@ git diff --check
 ## Implementation Steps
 
 ### Task 1: Spec, wire, mock and service
-- [ ] Refresh `libs/deed-poll-api-client/openapi.json` from the spec named under Context (2-space JSON, then Biome; check it
+- [x] Refresh `libs/deed-poll-api-client/openapi.json` from the spec named under Context (2-space JSON, then Biome; check it
   parses equal to the raw one) and record it in `SPEC-PROVENANCE.md` in the table's own style: the source is an **unmerged PR head** (#304 at
   `091bc867`), say so, and say to regenerate from #304's merge commit once it merges and note whether it is byte-identical.
   Record the delta above, and that `/citizen/applications/{id}/payment` and `/submit` are **deferred** (admin does not call them).
-- [ ] `deferred-contract.json`: pin the two new citizen paths and the three new schemas whole, as #293's were pinned, so the
+- [x] `deferred-contract.json`: pin the two new citizen paths and the three new schemas whole, as #293's were pinned, so the
   contract test's both-ways comparison passes and nothing calls them.
-- [ ] `wire.ts`: add `feeAmountPence` to the process-settings **response** schema as `.nullish()` (integer, 1 to 100000) and to
+- [x] `wire.ts`: add `feeAmountPence` to the process-settings **response** schema as `.nullish()` (integer, 1 to 100000) and to
   the process-settings **update** schema as optional (integer 1 to 100000, **not** nullable); add `minFeePence: 1` and
   `maxFeePence: 100000` to `PROCESS_SETTINGS_LIMITS` and use them. Pin both bounds and the nullability to `openapi.json` in
   `contract.test.ts` beside the others.
-- [ ] The mock holds it, **default null (unset)**, and returns the key as `null` on the GET (present, not omitted, as api
+- [x] The mock holds it, **default null (unset)**, and returns the key as `null` on the GET (present, not omitted, as api
   does). Add it to `OPTIONAL_INTS` in `mock/process-settings.ts` beside `draftRetentionDays`, which already gives api's
   behaviour: validated 1 to 100000 when sent, left alone when absent, null refused. Its reset restores null.
-- [ ] The domain `libs/deed-poll/src/settings/service.ts` carries it through (absent staying absent, null staying null), and a
+- [x] The domain `libs/deed-poll/src/settings/service.ts` carries it through (absent staying absent, null staying null), and a
   pure helper in `libs/deed-poll/src/settings` converts between the form's pounds text and pence (decision 2), with its own
   tests: `12`, `12.5`, `12.50`, `0.01`, `1000`, `1000.00` valid; `0`, `0.00`, `1000.01`, `12.505`, `-1`, `£12`, `1,000`, `1e2`,
   ` `, `abc`, `12.` and `.5` refused; and `1300` pence reads back `13.00`.
-- [ ] Tests beside each.
+- [x] Tests beside each. (The refreshed spec makes `readOnlyFields` a `CaseDetailResponse` property, and the contract
+  test compares property sets, so its optional wire field, strict-null pin and contract pin landed here; Task 3 still uses it.)
 
 ### Task 2: The Citizen fee section
 - [ ] `saveFeeSection` and the read side in `src/service-settings/page.ts`, the route `src/pages/deed-polls/settings/fee.ts`

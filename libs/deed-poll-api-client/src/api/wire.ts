@@ -427,6 +427,12 @@ const caseDetailSchema = savedCaseSchema.extend({
    * not read as "nothing withheld".
    */
   gazetteWithheld: z.array(z.string()),
+  /**
+   * The fields staff may not change on this case (api#304: `["feeReference"]` on an online application, whose Fee
+   * reference is its GOV.UK Pay payment ID). Optional so admin works against an api without it, where absent reads as
+   * none; null is refused, since api's list is never null.
+   */
+  readOnlyFields: z.array(z.string()).optional(),
   notes: z.array(noteSchema),
   witnesses: z.array(witnessSchema),
   documents: z.array(documentSchema)
@@ -1103,7 +1109,9 @@ export const PROCESS_SETTINGS_LIMITS = {
   minDeletionGraceDays: 1,
   maxDeletionGraceDays: 90,
   minDraftRetentionDays: 1,
-  maxDraftRetentionDays: 90
+  maxDraftRetentionDays: 90,
+  minFeePence: 1,
+  maxFeePence: 100000
 } as const;
 
 /** A referral window time, Europe/London, `HH:mm` on the quarter hour. Pinned to the spec's pattern. */
@@ -1126,6 +1134,10 @@ const processSettingsSchema = z.object({
   // api's citizen-draft retention. Nullish so admin can deploy before api carries it; the Drafts section says "not
   // available yet" when it is absent.
   draftRetentionDays: z.number().int().nullish(),
+  // api#303's citizen fee, in whole pence. api sends null while no fee is set and the key is absent from an api
+  // without it; the Citizen fee section tells the two apart, so this is nullish and neither is coerced. Unbounded, as
+  // the other reads are; contract.test.ts pins the published 1 to 100000.
+  feeAmountPence: z.number().int().nullish(),
   revision: z.number().int().nonnegative(),
   updatedAt: wireDateTime.nullish(),
   updatedBy: z.string().nullish()
@@ -1152,6 +1164,8 @@ const updateProcessSettingsSchema = z
     afternoonWindowEnd: windowTime.optional(),
     deletionGraceDays: z.number().int().min(PROCESS_SETTINGS_LIMITS.minDeletionGraceDays).max(PROCESS_SETTINGS_LIMITS.maxDeletionGraceDays).optional(),
     draftRetentionDays: z.number().int().min(PROCESS_SETTINGS_LIMITS.minDraftRetentionDays).max(PROCESS_SETTINGS_LIMITS.maxDraftRetentionDays).optional(),
+    // Once set the fee cannot be unset, so null is refused here as api refuses it.
+    feeAmountPence: z.number().int().min(PROCESS_SETTINGS_LIMITS.minFeePence).max(PROCESS_SETTINGS_LIMITS.maxFeePence).optional(),
     revision: z.number().int().nonnegative()
   })
   .strict();
@@ -1958,6 +1972,7 @@ export const STRICT_RESPONSE_PROPERTIES: Readonly<Record<string, readonly string
     "gazettePublication",
     "gazetteDetails",
     "gazetteWithheld",
+    "readOnlyFields",
     "iShall",
     "iHaveSubscribed",
     "andAlsoMyOld",

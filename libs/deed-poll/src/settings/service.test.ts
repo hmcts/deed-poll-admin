@@ -89,6 +89,27 @@ describe("settings/service", () => {
     expect(result.draftRetentionDays).toBeUndefined();
   });
 
+  it("should carry the fee through when it is named, and leave it out when it is not", async () => {
+    vi.mocked(updateProcessSettings).mockResolvedValue({ ok: true, data: SETTINGS });
+
+    await saveProcessSettings({ referralClaimExpiryMinutes: 10080, feeAmountPence: 1300, revision: 4 }, CALLER);
+    await saveProcessSettings({ referralClaimExpiryMinutes: 10080, revision: 4 }, CALLER);
+
+    expect(vi.mocked(updateProcessSettings).mock.calls[0][0]).toMatchObject({ feeAmountPence: 1300 });
+    expect(vi.mocked(updateProcessSettings).mock.calls[1][0]).not.toHaveProperty("feeAmountPence");
+  });
+
+  it("should read an unset fee as null and an api without the fee as absent, never one as the other", async () => {
+    vi.mocked(getProcessSettings).mockResolvedValueOnce({ ok: true, data: { ...SETTINGS, feeAmountPence: null } });
+    vi.mocked(getProcessSettings).mockResolvedValueOnce({ ok: true, data: SETTINGS });
+
+    const unset = await findProcessSettings(CALLER);
+    const older = await findProcessSettings(CALLER);
+
+    expect(unset.feeAmountPence).toBeNull();
+    expect(older).not.toHaveProperty("feeAmountPence");
+  });
+
   it("should throw ForbiddenError when api answers 403", async () => {
     vi.mocked(getProcessSettings).mockResolvedValue({ ok: false, error: { kind: "forbidden", status: 403, message: "Forbidden" } });
 

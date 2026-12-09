@@ -47,6 +47,7 @@ describe("process settings adapter and mock", () => {
         afternoonWindowEnd: "14:30",
         deletionGraceDays: 14,
         draftRetentionDays: 30,
+        feeAmountPence: null,
         revision: 0,
         updatedAt: null,
         updatedBy: null
@@ -129,6 +130,47 @@ describe("process settings adapter and mock", () => {
     expect(await getProcessSettings(config())).toMatchObject({ ok: true, data: { draftRetentionDays: 30, revision: 0 } });
   });
 
+  it("should send the key as null while no fee is set, present rather than omitted, as api does", async () => {
+    // Act
+    const response = await fetch(`${mock.url}/caseworker/process-settings`, { headers: { authorization: `Bearer ${DELIVERY_MANAGER}` } });
+
+    // Assert
+    const body = (await response.json()) as Record<string, unknown>;
+    expect(body).toHaveProperty("feeAmountPence", null);
+  });
+
+  it("should persist a fee and leave it alone when a later save does not name it", async () => {
+    // Arrange
+    await updateProcessSettings({ feeAmountPence: 1300, referralClaimExpiryMinutes: 10080, revision: 0 }, config());
+
+    // Act
+    const result = await updateProcessSettings({ referralClaimExpiryMinutes: 2880, revision: 1 }, config());
+
+    // Assert
+    expect(result).toMatchObject({ ok: true, data: { feeAmountPence: 1300, referralClaimExpiryMinutes: 2880, revision: 2 } });
+  });
+
+  it.each([0, 100001, 1.5, null])("should refuse a fee of %s with api's 400 and change nothing", async (pence) => {
+    // Act
+    const response = await put({ feeAmountPence: pence, referralClaimExpiryMinutes: 10080, revision: 0 });
+
+    // Assert
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ errors: [{ field: "feeAmountPence", message: "Enter a fee from 1 to 100000 pence, in whole pence." }] });
+    expect(await getProcessSettings(config())).toMatchObject({ ok: true, data: { feeAmountPence: null, revision: 0 } });
+  });
+
+  it("should restore the unset fee on reset", async () => {
+    // Arrange
+    await updateProcessSettings({ feeAmountPence: 1300, referralClaimExpiryMinutes: 10080, revision: 0 }, config());
+
+    // Act
+    mock.reset();
+
+    // Assert
+    expect(await getProcessSettings(config())).toMatchObject({ ok: true, data: { feeAmountPence: null, revision: 0 } });
+  });
+
   it("should keep a setting the adapter leaves out at its stored value", async () => {
     // Act
     const result = await updateProcessSettings({ referralClaimExpiryMinutes: 2880, windowCap: 3, revision: 0 }, config());
@@ -157,6 +199,7 @@ describe("process settings adapter and mock", () => {
         afternoonWindowEnd: "14:30",
         deletionGraceDays: 14,
         draftRetentionDays: 30,
+        feeAmountPence: null,
         revision: 0,
         updatedAt: null,
         updatedBy: null

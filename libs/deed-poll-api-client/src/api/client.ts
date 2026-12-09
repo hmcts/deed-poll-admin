@@ -400,6 +400,7 @@ export function updateProcessSettings(input: UpdateProcessSettings, config: ApiC
     afternoonWindowEnd: input.afternoonWindowEnd,
     deletionGraceDays: input.deletionGraceDays,
     draftRetentionDays: input.draftRetentionDays,
+    feeAmountPence: input.feeAmountPence,
     revision: input.revision
   });
 }

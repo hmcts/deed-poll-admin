@@ -25,6 +25,12 @@ const OPTIONAL_INTS = {
     min: PROCESS_SETTINGS_LIMITS.minDraftRetentionDays,
     max: PROCESS_SETTINGS_LIMITS.maxDraftRetentionDays,
     message: `Enter a draft retention period from ${PROCESS_SETTINGS_LIMITS.minDraftRetentionDays} to ${PROCESS_SETTINGS_LIMITS.maxDraftRetentionDays} days, in whole days.`
+  },
+  // api#303's citizen fee, optional on the PUT as the others are; null is refused because it cannot be unset.
+  feeAmountPence: {
+    min: PROCESS_SETTINGS_LIMITS.minFeePence,
+    max: PROCESS_SETTINGS_LIMITS.maxFeePence,
+    message: `Enter a fee from ${PROCESS_SETTINGS_LIMITS.minFeePence} to ${PROCESS_SETTINGS_LIMITS.maxFeePence} pence, in whole pence.`
   }
 } as const;
 const KEYS = new Set<string>([PROCESSING_WINDOW, REVISION, ...Object.keys(OPTIONAL_INTS), ...WINDOW_TIMES]);
@@ -68,7 +74,8 @@ export function createProcessSettings() {
 
 /**
  * api's seeded row: seven days, 48 hours, ten per window, 07:00-10:30 and 14:00-14:30 Europe/London, and V50's
- * 14-day deletion grace period and a 30-day draft retention.
+ * 14-day deletion grace period and a 30-day draft retention, and no citizen fee: api sends `feeAmountPence` as null
+ * until a Delivery Manager sets one, the key present rather than omitted.
  */
 function seeded(): WireProcessSettings {
   return {
@@ -81,6 +88,7 @@ function seeded(): WireProcessSettings {
     afternoonWindowEnd: "14:30",
     deletionGraceDays: 14,
     draftRetentionDays: 30,
+    feeAmountPence: null,
     revision: 0,
     updatedAt: null,
     updatedBy: null
