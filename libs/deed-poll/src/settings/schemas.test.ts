@@ -4,6 +4,7 @@ import {
   bankHolidayFormSchema,
   deletionSettingsFormSchema,
   draftsSettingsFormSchema,
+  feeSettingsFormSchema,
   masterChangeFormSchema,
   masterFormSchema,
   PROCESSING_DAYS_LIMITS,
@@ -343,5 +344,48 @@ describe("draftsSettingsFormSchema", () => {
 
   it.each([undefined, "", "-1", "01", "2147483648", ["0"]])("should refuse revision %j as a reload", (revision) => {
     expect(draftsIssues({ ...VALID_DRAFTS, revision })).toEqual([{ path: "revision", message: "reload" }]);
+  });
+});
+
+describe("feeSettingsFormSchema", () => {
+  const fee = feeSettingsFormSchema({ feeAmount: "fee", reload: "reload" });
+  const VALID_FEE = { feeAmount: "13", referralClaimExpiryMinutes: "10080", revision: "3" };
+  const feeIssues = (body: Record<string, unknown>) => {
+    const result = fee.safeParse(body);
+    return result.success ? [] : result.error.issues.map((issue) => ({ path: issue.path.join("."), message: issue.message }));
+  };
+
+  it("should read the fee in pounds as pence, with the stored processing window and the revision, and nothing else", () => {
+    // Arrange
+    const body = { ...VALID_FEE, feeAmount: " 12.50 ", draftRetentionDays: "30", windowCap: "99", updatedBy: "forged" };
+
+    // Act
+    const result = fee.parse(body);
+
+    // Assert
+    expect(result).toEqual({ feeAmountPence: 1250, referralClaimExpiryMinutes: 10080, revision: 3 });
+  });
+
+  it.each([
+    ["0.01", 1],
+    ["1000.00", 100000],
+    ["12.5", 1250]
+  ])("should accept fee %j as %d pence", (value, pence) => {
+    expect(fee.parse({ ...VALID_FEE, feeAmount: value }).feeAmountPence).toBe(pence);
+  });
+
+  it.each(["", " ", "0", "0.00", "1000.01", "12.505", "-1", "£12", "1,000", "1e2", "abc", "12.", ".5", ["13"], { value: "13" }, undefined])(
+    "should refuse fee %j as its own control's error",
+    (value) => {
+      expect(feeIssues({ ...VALID_FEE, feeAmount: value })).toEqual([{ path: "feeAmount", message: "fee" }]);
+    }
+  );
+
+  it.each([undefined, "", "-1", "1e4"])("should refuse a stored processing window %j as a reload", (value) => {
+    expect(feeIssues({ ...VALID_FEE, referralClaimExpiryMinutes: value })).toEqual([{ path: "referralClaimExpiryMinutes", message: "reload" }]);
+  });
+
+  it.each([undefined, "", "01", ["0"]])("should refuse revision %j as a reload", (revision) => {
+    expect(feeIssues({ ...VALID_FEE, revision })).toEqual([{ path: "revision", message: "reload" }]);
   });
 });

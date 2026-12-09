@@ -62,6 +62,7 @@
       "gazette-recipient": gazetteSaved,
       "deletion": deletionSaved,
       "drafts": draftsSaved,
+      "fee": feeSaved,
       "master-added": masterAdded,
       "master-changed": masterChanged,
       "bank-holiday-added": bankHolidayAdded,
@@ -263,6 +264,34 @@
         <p class="govuk-body">{{ draftsUnavailable }}</p>
       {% endif %}
     {% endcall %}{% endset %}
+    {% set feePanel %}{% call panelColumn() %}
+      <h2 class="govuk-heading-m">{{ feeHeading }}</h2>
+      {% if fee.isAvailable %}
+        <p class="govuk-body">{{ feeIntro }}</p>
+        {% if fee.isUnset %}
+          {{ govukWarningText({ text: feeUnset, iconFallbackText: warningIcon }) }}
+        {% endif %}
+        <form method="post" action="/deed-polls/settings/fee#fee" novalidate>
+          <input type="hidden" name="revision" value="{{ fee.values.revision }}">
+          <input type="hidden" name="referralClaimExpiryMinutes" value="{{ fee.values.referralClaimExpiryMinutes }}">
+          {{ govukInput({
+            id: "feeAmount", name: "feeAmount", inputmode: "decimal", spellcheck: false, classes: "govuk-input--width-5",
+            label: { text: feeAmountLabel, classes: "govuk-label--s" }, hint: { text: feeAmountHint },
+            value: fee.values.feeAmount, prefix: { text: poundPrefix },
+            errorMessage: { text: fee.error } if fee.error
+          }) }}
+          {% if not fee.reloadText %}{{ govukButton({ text: feeSave }) }}{% endif %}
+        </form>
+        {% if fee.reloadText %}
+          {# The form posts elsewhere, so this link is a plain reload of the page on this tab. #}
+          <p class="govuk-body"><a id="reload-fee" class="govuk-link" href="/deed-polls/settings#fee">{{ feeReloadLink }}</a></p>
+        {% endif %}
+      {% elif fee.isNotAvailableYet %}
+        <p class="govuk-body">{{ feeNotAvailableYet }}</p>
+      {% else %}
+        <p class="govuk-body">{{ feeUnavailable }}</p>
+      {% endif %}
+    {% endcall %}{% endset %}
     {% set staffPanel %}{% call panelColumn() %}
       <h2 class="govuk-heading-m">{{ staffHeading }}</h2>
       <p class="govuk-body">{{ staffIntro }}</p>
@@ -283,6 +312,7 @@
       { label: bankHolidaysHeading, id: "bank-holidays", panel: { html: bankHolidaysPanel } },
       { label: deletionHeading, id: "deletion", panel: { html: deletionPanel } },
       { label: draftsHeading, id: "drafts", panel: { html: draftsPanel } },
+      { label: feeHeading, id: "fee", panel: { html: feePanel } },
       { label: staffHeading, id: "staff-and-access", panel: { html: staffPanel } }
     ), tabItems) %}
     {{ govukTabs({ items: tabItems, classes: "app-case-tabs" }) }}

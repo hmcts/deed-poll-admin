@@ -1,6 +1,7 @@
 import { BANK_HOLIDAY_LIMITS, MASTER_LIMITS, PROCESS_SETTINGS_LIMITS, WINDOW_TIME_PATTERN } from "@hmcts/deed-poll-api-client";
 import { z } from "zod";
 import { settingsRevision } from "../schema-primitives.js";
+import { penceFromPounds } from "./fee-amount.js";
 
 // ASCII digits only, unlike the case form's `readNumericInput`: a sign, a fraction or an exponent is not a
 // spelling of a duration anyone types into a days box (plan `docs/plans/20261026-dm-settings-page.md`).
@@ -76,6 +77,28 @@ export function draftsSettingsFormSchema(messages: DraftsSettingsFormMessages) {
     referralClaimExpiryMinutes: z.string({ error: messages.reload }).regex(STORED_MINUTES, messages.reload).transform(Number),
     revision: settingsRevision(messages.reload)
   });
+}
+
+/**
+ * Reads the Citizen fee section into api's `UpdateProcessSettingsRequest`, built as the Drafts section is. The fee is
+ * typed in pounds into `feeAmount` and sent as api's whole `feeAmountPence`, converted by `penceFromPounds`, which refuses anything outside api's
+ * 1 to 100000.
+ */
+export function feeSettingsFormSchema(messages: FeeSettingsFormMessages) {
+  return z
+    .object({
+      feeAmount: z.string({ error: messages.feeAmount }).transform((text, context) => {
+        const pence = penceFromPounds(text);
+        if (pence === null) {
+          context.addIssue({ code: "custom", message: messages.feeAmount });
+          return z.NEVER;
+        }
+        return pence;
+      }),
+      referralClaimExpiryMinutes: z.string({ error: messages.reload }).regex(STORED_MINUTES, messages.reload).transform(Number),
+      revision: settingsRevision(messages.reload)
+    })
+    .transform(({ feeAmount, ...settings }) => ({ feeAmountPence: feeAmount, ...settings }));
 }
 
 /** Reads "Add a Master" into api's `CreateMasterRequest`. A new Master is available, which is api's default. */
@@ -177,6 +200,11 @@ export interface DeletionSettingsFormMessages {
 
 export interface DraftsSettingsFormMessages {
   draftRetentionDays: string;
+  reload: string;
+}
+
+export interface FeeSettingsFormMessages {
+  feeAmount: string;
   reload: string;
 }
 

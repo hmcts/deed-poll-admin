@@ -121,12 +121,13 @@ git diff --check
   test compares property sets, so its optional wire field, strict-null pin and contract pin landed here; Task 3 still uses it.)
 
 ### Task 2: The Citizen fee section
-- [ ] `saveFeeSection` and the read side in `src/service-settings/page.ts`, the route `src/pages/deed-polls/settings/fee.ts`
+- [x] `saveFeeSection` and the read side in `src/service-settings/page.ts`, the route `src/pages/deed-polls/settings/fee.ts`
   (POST saves, GET redirects to `#fee`), the form in `index.njk`, the copy in `content.ts` (`en` and `cy`), the form schema in
   `libs/deed-poll/src/settings/schemas.ts`, and the error-summary entry.
-- [ ] Tests as `drafts.test.ts` has: a valid save sends pence; invalid and out-of-range values; a blank value; a stale
+- [x] Tests as `drafts.test.ts` has: a valid save sends pence; invalid and out-of-range values; a blank value; a stale
   revision; the field absent from the api (not available yet); the field null (the warning); another section's save never sends
-  `feeAmountPence`; a caller without `MANAGE_PROCESS_CONFIG` is refused.
+  `feeAmountPence`; a caller without `MANAGE_PROCESS_CONFIG` is refused. (The control is `feeAmount`, in pounds, mapped to
+  `feeAmountPence`; the refusal is the area gate, which `app.test.ts` now names `/deed-polls/settings/fee` under.)
 
 ### Task 3: The read-only Fee reference, e2e and docs
 - [ ] `readOnlyFields` on the case detail wire schema and contract pin (decision 8); `buildEditView` takes the case's list and

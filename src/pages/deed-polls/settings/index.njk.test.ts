@@ -21,6 +21,7 @@ import { addPathFilters } from "../../../path-filters.js";
 import { POST as postBankHoliday } from "./bank-holidays/index.js";
 import { POST as postDeletion } from "./deletion.js";
 import { POST as postDrafts } from "./drafts.js";
+import { POST as postFee } from "./fee.js";
 import { POST as postGazette } from "./gazette-recipient.js";
 import { GET, POST as postProcess } from "./index.js";
 import { POST as postMaster } from "./masters/index.js";
@@ -58,6 +59,7 @@ const PROCESS = {
   afternoonWindowEnd: "14:30",
   deletionGraceDays: 14,
   draftRetentionDays: 30,
+  feeAmountPence: 1300,
   revision: 4,
   updatedBy: "<Dee>",
   updatedAt: new Date("2026-10-20T09:30:00Z")
@@ -135,6 +137,7 @@ describe("service settings page", () => {
       ["bank-holidays", "Bank holidays"],
       ["deletion", "Application deletion"],
       ["drafts", "Drafts"],
+      ["fee", "Citizen fee"],
       ["staff-and-access", "Staff and access"]
     ]);
     for (const [id] of tabs) expect(markup).toMatch(new RegExp(`class="govuk-tabs__panel[^"]*" id="${id}"`));
@@ -157,7 +160,8 @@ describe("service settings page", () => {
       "/deed-polls/settings/masters#masters",
       "/deed-polls/settings/bank-holidays#bank-holidays",
       "/deed-polls/settings/deletion#deletion",
-      "/deed-polls/settings/drafts#drafts"
+      "/deed-polls/settings/drafts#drafts",
+      "/deed-polls/settings/fee#fee"
     ]);
     for (const action of actions) {
       const id = action.slice(action.indexOf("#") + 1);
@@ -781,6 +785,104 @@ describe("service settings page: Drafts", () => {
     const { markup } = await render(GET, { query: { saved: "drafts" } });
 
     expect(markup).toContain("Drafts saved.");
+  });
+});
+
+describe("service settings page: Citizen fee", () => {
+  const FEE_BODY = { feeAmount: "15.25", referralClaimExpiryMinutes: "10080", revision: "4" };
+  const FEE_ACTION = "/deed-polls/settings/fee#fee";
+  const UNSET_WARNING = "No fee is set. Citizens cannot submit an application until you set one.";
+
+  it("should draw the stored fee as pounds and pence with the hint, hidden revision and stored processing window", async () => {
+    // Arrange, Act
+    const { markup } = await render(GET);
+
+    // Assert
+    const fee = form(markup, FEE_ACTION);
+    expect(markup).toContain('<h2 class="govuk-heading-m">Citizen fee</h2>');
+    expect(fee).toMatch(/id="feeAmount"[^>]*value="13.00"/);
+    expect(fee).toContain("£");
+    expect(fee).toContain("Once set, the fee can be changed but not cleared.");
+    expect(fee).toContain('<input type="hidden" name="revision" value="4">');
+    expect(fee).toContain('<input type="hidden" name="referralClaimExpiryMinutes" value="10080">');
+    expect(fee).toContain("Save citizen fee");
+    expect([...fee.matchAll(/name="([^"]+)"/g)].map(([, name]) => name)).toEqual(["revision", "referralClaimExpiryMinutes", "feeAmount"]);
+    expect(markup).not.toContain(UNSET_WARNING);
+  });
+
+  it("should warn that no fee is set, over an empty field, when api answers null", async () => {
+    vi.mocked(findProcessSettings).mockResolvedValue({ ...PROCESS, feeAmountPence: null } as never);
+
+    const { markup } = await render(GET);
+
+    expect(markup).toContain(UNSET_WARNING);
+    expect(form(markup, FEE_ACTION)).toMatch(/id="feeAmount"[^>]*value=""/);
+  });
+
+  it("should keep the other forms free of the fee", async () => {
+    const { markup } = await render(GET);
+
+    for (const action of ["/deed-polls/settings#process-settings", "/deed-polls/settings/deletion#deletion", "/deed-polls/settings/drafts#drafts"]) {
+      expect(form(markup, action)).not.toContain("feeAmount");
+    }
+  });
+
+  it.each(["en", "cy"])("should redraw a refused fee as typed with a summary link that resolves (%s)", async (locale) => {
+    // Arrange
+    const body = { ...FEE_BODY, feeAmount: "<1000.01>" };
+
+    // Act
+    const { res, markup } = await render(postFee, { body, locale });
+
+    // Assert
+    expect(res.status).toHaveBeenCalledWith(400);
+    expect(form(markup, FEE_ACTION)).toContain('value="&lt;1000.01&gt;"');
+    expect(markup).toContain("Enter the application fee in pounds from 0.01 to 1000.00, like 13 or 13.50");
+    expectSummaryLinksResolve(markup);
+  });
+
+  it("should drop the Save and link to a reload on api's 409, keeping the original revision", async () => {
+    // Arrange
+    vi.mocked(saveProcessSettings).mockRejectedValue(new ConflictError("api prose"));
+
+    // Act
+    const { res, markup } = await render(postFee, { body: FEE_BODY });
+
+    // Assert
+    expect(res.status).toHaveBeenCalledWith(409);
+    const fee = form(markup, FEE_ACTION);
+    expect(fee).toContain('value="15.25"');
+    expect(fee).toContain('<input type="hidden" name="revision" value="4">');
+    expect(fee).not.toContain("Save citizen fee");
+    expect(markup).toContain('id="reload-fee"');
+    expect(markup).not.toContain("api prose");
+    expectSummaryLinksResolve(markup);
+  });
+
+  it("should say the setting is not available yet, with no form, when api has no fee field", async () => {
+    const { feeAmountPence: _fee, ...withoutField } = PROCESS;
+    vi.mocked(findProcessSettings).mockResolvedValue(withoutField as never);
+
+    const { markup } = await render(GET);
+
+    expect(markup).toContain("The citizen fee setting is not available yet.");
+    expect(markup).not.toContain(UNSET_WARNING);
+    expect(form(markup, FEE_ACTION)).toBe("");
+  });
+
+  it("should say the section could not be loaded, with no form, when the read fails", async () => {
+    vi.mocked(findProcessSettings).mockRejectedValue(new Error("down"));
+
+    const { markup } = await render(GET);
+
+    expect(markup).toContain("The citizen fee could not be loaded. Try again later.");
+    expect(form(markup, FEE_ACTION)).toBe("");
+  });
+
+  it("should show the saved banner", async () => {
+    const { markup } = await render(GET, { query: { saved: "fee" } });
+
+    expect(markup).toContain("Citizen fee saved.");
   });
 });
 

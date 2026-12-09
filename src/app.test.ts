@@ -825,6 +825,7 @@ describe("createApp's settings gate", () => {
       expect.arrayContaining([
         "/deed-polls/settings",
         "/deed-polls/settings/gazette-recipient",
+        "/deed-polls/settings/fee",
         "/deed-polls/settings/masters",
         "/deed-polls/settings/masters/a-sample-id",
         "/deed-polls/settings/bank-holidays",
