@@ -9,7 +9,7 @@ Delivery Manager sets it**, optional on the PUT, and once set it cannot be unset
 payment**, so this screen is what turns citizen payment on. This plan adds it to the settings page as a "Citizen fee"
 section, beside "Drafts".
 
-**Deploy after deed-poll-api #303** (merged 2026-12-09 as `1628be37`) in each environment. Where an older api is still
+**Deploy after deed-poll-api #303** (merged 2026-12-09 as `1628be37`) and #304 in each environment. Where an older api is still
 serving, the field is absent from the response; the section must say it is not available yet rather than fail, as the
 Drafts section does.
 
@@ -39,21 +39,15 @@ file it touched is the pattern (read it first):
   consume.
 - Mock: `libs/deed-poll-api-client/src/mock/process-settings.ts`. e2e: `e2e-tests/tests/service-settings.spec.ts`.
 - Gate: `requireCapability(MANAGE_PROCESS_CONFIG)` is already on `/deed-polls/settings`; nothing new.
-- The api's spec for this change is **already generated**: `/Users/steve.newman/Documents/GitHub/deed-poll-admin-workspace/cft-workspace/.context/specs/openapi-303-4951310d.json`
-  (raw SHA-256 `36d18ab98a7e42deb95c022b5ad0e73918f54da4c925409b70cd6d2ead9dc612`, 195,340 bytes), generated 2026-12-09
-  from api#303's head `4951310d`. #303 merged as `1628be37`, whose tree differs from `4951310d` only in
-  `charts/deed-poll-api/Chart.yaml` (`git diff --stat 4951310d 1628be37`), so this is the merge commit's spec. Do not run the
-  api's build.
-  Measured against this repository's copy, the delta is: **two paths and three operations added** (`GET` and `POST
-  /citizen/applications/{id}/payment`, `POST /citizen/applications/{id}/submit`), **three schemas added** (`PaymentResponse`,
-  `SubmitApplicationResponse`, `DraftError`), **two schemas changed** (`ProcessSettingsResponse` gains `feeAmountPence`,
-  nullable integer 1 to 100000; `UpdateProcessSettingsRequest` gains optional `feeAmountPence`, integer 1 to 100000, null
-  refused), nothing removed.
-
-**Before the run (Yarrow, not ralphex):** this run starts only once the api plan's PR is open. Its spec is then generated
-from that PR's head, saved under `.context/specs/`, and the path, SHA-256, source commit and delta in this Context section
-are replaced with it: it is #303's delta plus `readOnlyFields` (required `string[]`) on `CaseDetailResponse`. If that has not
-been done, stop.
+- The api's spec for this change is **already generated**: `/Users/steve.newman/Documents/GitHub/deed-poll-admin-workspace/cft-workspace/.context/specs/openapi-304-091bc867.json`
+  (raw SHA-256 `25a9159592925045b4fb12756ed803b0b9acdecbc019930329cff5444eb7ff9c`, 195,720 bytes), generated 2026-12-09
+  from deed-poll-api PR #304's head `091bc867`, which is **unmerged**; #304 is based on master `1628be37`, which includes
+  #303. Do not run the api's build. Measured against this repository's copy, the delta is: **two paths and three
+  operations added** (`GET` and `POST /citizen/applications/{id}/payment`, `POST /citizen/applications/{id}/submit`),
+  **three schemas added** (`PaymentResponse`, `SubmitApplicationResponse`, `DraftError`), **three schemas changed**
+  (`ProcessSettingsResponse` gains `feeAmountPence`, nullable integer 1 to 100000; `UpdateProcessSettingsRequest` gains
+  optional `feeAmountPence`, integer 1 to 100000, null refused; `CaseDetailResponse` gains required `readOnlyFields`, an
+  array of strings), nothing removed.
 
 ## Decisions (implement these, do not revisit)
 
@@ -107,8 +101,8 @@ git diff --check
 
 ### Task 1: Spec, wire, mock and service
 - [ ] Refresh `libs/deed-poll-api-client/openapi.json` from the spec named under Context (2-space JSON, then Biome; check it
-  parses equal to the raw one) and record it in `SPEC-PROVENANCE.md` in the table's own style: generated from `4951310d`,
-  equal to merge commit `1628be37` because only the chart's version differs.
+  parses equal to the raw one) and record it in `SPEC-PROVENANCE.md` in the table's own style: the source is an **unmerged PR head** (#304 at
+  `091bc867`), say so, and say to regenerate from #304's merge commit once it merges and note whether it is byte-identical.
   Record the delta above, and that `/citizen/applications/{id}/payment` and `/submit` are **deferred** (admin does not call them).
 - [ ] `deferred-contract.json`: pin the two new citizen paths and the three new schemas whole, as #293's were pinned, so the
   contract test's both-ways comparison passes and nothing calls them.
