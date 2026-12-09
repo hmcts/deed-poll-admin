@@ -18,6 +18,7 @@ import {
   deletionSettingsFormSchema,
   draftsSettingsFormSchema,
   ForbiddenError,
+  feeSettingsFormSchema,
   findBankHolidays,
   findGazetteSettings,
   findMasters,
@@ -25,6 +26,7 @@ import {
   gazetteSettingsFormSchema,
   InvalidInputError,
   masterFormSchema,
+  poundsFromPence,
   processSettingsFormSchema,
   saveBankHoliday,
   saveGazetteSettings,
@@ -46,6 +48,7 @@ export const SAVED = {
   gazette: { key: "gazette-recipient", section: "gazette-recipient" },
   deletion: { key: "deletion", section: "deletion" },
   drafts: { key: "drafts", section: "drafts" },
+  fee: { key: "fee", section: "fee" },
   masterAdded: { key: "master-added", section: "masters" },
   masterChanged: { key: "master-changed", section: "masters" },
   bankHolidayAdded: { key: "bank-holiday-added", section: "bank-holidays" },
@@ -180,6 +183,40 @@ export async function saveDraftsSection(req: Request, res: Response) {
     throw error;
   }
   savedRedirect(res, SAVED.drafts);
+}
+
+/**
+ * The Citizen fee section: what a citizen pays through GOV.UK Pay, typed in pounds and sent in pence. Built as the
+ * Drafts section is, and at the same shared revision. Only this section sends `feeAmountPence`; api reads its absence
+ * from the others' saves as unchanged.
+ */
+export async function saveFeeSection(req: Request, res: Response) {
+  const content = contentFor(res);
+  const body = bodyOf(req);
+  const values = {
+    feeAmount: textOf(body.feeAmount),
+    referralClaimExpiryMinutes: textOf(body.referralClaimExpiryMinutes),
+    revision: textOf(body.revision)
+  };
+  const parsed = feeSettingsFormSchema({ feeAmount: content.feeAmountError, reload: content.feeReload }).safeParse(body);
+  if (!parsed.success) {
+    const issue = (path: string) => parsed.error.issues.find((each) => each.path[0] === path)?.message;
+    const isReload = issue("revision") !== undefined || issue("referralClaimExpiryMinutes") !== undefined;
+    return render(req, res, 400, { fee: feeFailure(values, { error: issue("feeAmount"), reloadText: isReload ? content.feeReload : undefined }) });
+  }
+  try {
+    await saveProcessSettings(parsed.data, callerFromRequest(req));
+  } catch (error) {
+    if (error instanceof ConflictError) return render(req, res, 409, { fee: feeFailure(values, { reloadText: content.feeConflict }) });
+    if (error instanceof InvalidInputError) {
+      const fields = error.errors.map((each) => each.field);
+      const errors = fields.includes("feeAmountPence") ? { feeAmount: content.feeAmountError } : {};
+      const reloadText = refusalReloadText(fields, errors, { reload: content.feeReload, refused: content.feeRefused });
+      return render(req, res, 400, { fee: feeFailure(values, { error: errors.feeAmount, reloadText }) });
+    }
+    throw error;
+  }
+  savedRedirect(res, SAVED.fee);
 }
 
 export async function saveGazetteSection(req: Request, res: Response) {
@@ -332,6 +369,17 @@ function draftsFailure(values: DraftsValues, failure: { error?: string; reloadTe
   return { isAvailable: true, values, ...(failure.error ? { error: failure.error } : {}), ...(failure.reloadText ? { reloadText: failure.reloadText } : {}) };
 }
 
+// A refused save redraws from the body, which cannot say whether a fee is stored, so it draws no "no fee is set" warning.
+function feeFailure(values: FeeValues, failure: { error?: string; reloadText?: string }): FeeForm {
+  return {
+    isAvailable: true,
+    values,
+    isUnset: false,
+    ...(failure.error ? { error: failure.error } : {}),
+    ...(failure.reloadText ? { reloadText: failure.reloadText } : {})
+  };
+}
+
 function gazetteFailure(values: GazetteValues, errors: SectionErrors & { emailError?: string }): GazetteForm {
   return { isAvailable: true, values, isUnset: false, ...errors };
 }
@@ -348,6 +396,7 @@ async function render(
     process?: ProcessSection;
     deletion?: DeletionSection;
     drafts?: DraftsSection;
+    fee?: FeeSection;
     gazette?: GazetteSection;
     masterAdd?: AddForm<MasterAddValues, "name" | "email">;
     holidayAdd?: AddForm<HolidayAddValues, "date" | "name">;
@@ -367,6 +416,7 @@ async function render(
   const process = given.process ?? storedProcess(settings, locale);
   const deletion = given.deletion ?? storedDeletion(settings);
   const drafts = given.drafts ?? storedDrafts(settings);
+  const fee = given.fee ?? storedFee(settings);
   const masterAdd = given.masterAdd ?? { values: { name: "", email: "" }, errors: {} };
   const holidayAdd = given.holidayAdd ?? { values: { day: "", month: "", year: "", name: "" }, errors: {} };
   res.status(status).render("deed-polls/settings/index", {
@@ -375,6 +425,7 @@ async function render(
     process,
     deletion,
     drafts,
+    fee,
     gazette,
     masters,
     masterAdd,
@@ -383,7 +434,7 @@ async function render(
     savedSection: saved === SAVED.gazette.key && !holdsGazette ? undefined : saved,
     // IDAM checks its own access, so this is a link and never a permission. Per environment from the chart.
     idamUserDashboardUrl: config.get<string>("externalLinks.idamUserDashboard"),
-    errorList: errorList(process, deletion, drafts, gazette, masterAdd, holidayAdd)
+    errorList: errorList(process, deletion, drafts, fee, gazette, masterAdd, holidayAdd)
   });
 }
 
@@ -437,6 +488,25 @@ function storedDrafts(settings: ProcessSettings | null): DraftsSection {
       referralClaimExpiryMinutes: String(settings.referralClaimExpiryMinutes),
       revision: String(settings.revision)
     }
+  };
+}
+
+/**
+ * The fee in pounds and pence, with the processing window in api's minutes for the hidden control. An api without the
+ * field omits the key, which is "not available yet"; a current api sends null until a Delivery Manager sets a fee,
+ * which is the "no fee is set" warning over an empty field. The two are never the same state.
+ */
+function storedFee(settings: ProcessSettings | null): FeeSection {
+  if (!settings) return { isAvailable: false };
+  if (settings.feeAmountPence === undefined) return { isAvailable: false, isNotAvailableYet: true };
+  return {
+    isAvailable: true,
+    values: {
+      feeAmount: settings.feeAmountPence === null ? "" : poundsFromPence(settings.feeAmountPence),
+      referralClaimExpiryMinutes: String(settings.referralClaimExpiryMinutes),
+      revision: String(settings.revision)
+    },
+    isUnset: settings.feeAmountPence === null
   };
 }
 
@@ -515,6 +585,7 @@ function errorList(
   process: ProcessSection,
   deletion: DeletionSection,
   drafts: DraftsSection,
+  fee: FeeSection,
   gazette: GazetteSection | undefined,
   masterAdd: AddForm<MasterAddValues, "name" | "email">,
   holidayAdd: AddForm<HolidayAddValues, "date" | "name">
@@ -525,6 +596,7 @@ function errorList(
       : []),
     ...(deletion.isAvailable ? [[deletion.error, "#deletionGraceDays"] as const, [deletion.reloadText, "#reload-deletion"] as const] : []),
     ...(drafts.isAvailable ? [[drafts.error, "#draftRetentionDays"] as const, [drafts.reloadText, "#reload-drafts"] as const] : []),
+    ...(fee.isAvailable ? [[fee.error, "#feeAmount"] as const, [fee.reloadText, "#reload-fee"] as const] : []),
     ...(gazette?.isAvailable ? [[gazette.emailError, "#recipientEmail"] as const, [gazette.reloadText, "#reload-gazette-recipient"] as const] : []),
     [masterAdd.errors.name, "#master-name"],
     [masterAdd.errors.email, "#master-email"],
@@ -568,6 +640,20 @@ interface DraftsForm {
 }
 
 type DraftsSection = { isAvailable: false; isNotAvailableYet?: true } | DraftsForm;
+
+type FeeValues = Record<"feeAmount" | "referralClaimExpiryMinutes" | "revision", string>;
+
+/** `reloadText` set means the row must be read again before this section can save, so it has no Save. */
+interface FeeForm {
+  isAvailable: true;
+  values: FeeValues;
+  /** Only a read can say so: a refused POST redraws from the body. */
+  isUnset: boolean;
+  error?: string;
+  reloadText?: string;
+}
+
+type FeeSection = { isAvailable: false; isNotAvailableYet?: true } | FeeForm;
 
 interface GazetteValues {
   recipientEmail: string;

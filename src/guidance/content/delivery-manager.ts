@@ -75,6 +75,10 @@ export const DELIVERY_MANAGER_GUIDES: readonly Guide[] = [
           ["Bank holidays", "Referral windows do not run on these days."],
           ["Application deletion", "The grace period for restoring a deleted application. A change applies only to later deletions."],
           ["Drafts", "How long a citizen's saved, part-finished application is kept before it is deleted."],
+          [
+            "Citizen fee",
+            "The fee, in pounds, a citizen pays to submit an application online. Citizens cannot pay until a fee is set. Once set it can be changed but not cleared, and a change applies only to payments started after it."
+          ],
           ["Staff", "Staff are added, and their access changed, in the IDAM user dashboard, not here."]
         ]
       }

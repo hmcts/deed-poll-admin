@@ -69,7 +69,10 @@ const en = {
   gazetteChoiceHint: "Please tick the option that applies for publication in The Gazette",
   gazetteDetailsHint: "If Customise publication is selected, please tick the details that should be published in The Gazette",
   gazetteTransgenderMinorNote: "First and middle names are never published for a transgender minor.",
-  witnessWarningLink: "View the witnesses on this case"
+  witnessWarningLink: "View the witnesses on this case",
+  // Beside a field the case's `readOnlyFields` names (api#304), which today is only an online application's Fee
+  // reference, its GOV.UK Pay payment ID.
+  readOnlyFieldHint: "This comes from the online payment and cannot be changed."
 };
 
 // English content in the cy shape — see the note in ../../index.ts.

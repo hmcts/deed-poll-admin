@@ -531,6 +531,87 @@ describe("the Gazette choice on the Enrolment tab round-trips", () => {
   });
 });
 
+describe("an online application's Fee reference (api#304, ADR-0015)", () => {
+  const PAYMENT_ID = "q9x2mock7online4payid8k3sd";
+  const ONLINE = { ...STORED, feeReference: PAYMENT_ID, readOnlyFields: ["feeReference"] };
+  const HINT = "This comes from the online payment and cannot be changed.";
+  const feeInput = (html: string) => attributes(/<input\b([^>]*name="feeReference"[^>]*)>/.exec(html)?.[1] ?? "");
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    sessionUser = undefined;
+    vi.mocked(findDeedPoll).mockResolvedValue(ONLINE as never);
+    vi.mocked(updateDeedPoll).mockResolvedValue(ONLINE as never);
+  });
+
+  it("should draw the listed Fee reference disabled, with its value and the hint", async () => {
+    const shown = (await supertest(app).get("/deed-polls/case-1/edit/application")).text;
+
+    expect(feeInput(shown)).toMatchObject({ value: PAYMENT_ID, disabled: "" });
+    expect(shown).toContain(HINT);
+  });
+
+  it("should leave an unlisted case's Fee reference an input, and read an absent list as none", async () => {
+    for (const readOnlyFields of [[], undefined]) {
+      vi.mocked(findDeedPoll).mockResolvedValue({ ...STORED, feeReference: "PAPER-1", readOnlyFields } as never);
+
+      const shown = (await supertest(app).get("/deed-polls/case-1/edit/application")).text;
+
+      expect(feeInput(shown)).toMatchObject({ value: "PAPER-1" });
+      expect(feeInput(shown)).not.toHaveProperty("disabled");
+      expect(shown).not.toContain(HINT);
+    }
+  });
+
+  it("should send no feeReference when the rest of the tab is saved", async () => {
+    const shown = serialise((await supertest(app).get("/deed-polls/case-1/edit/application")).text);
+    shown.set("newSurname", "Amended");
+
+    const saved = await supertest(app).post("/deed-polls/case-1/edit/application").type("form").send(shown.toString());
+
+    expect(saved.status).toBe(302);
+    const patch = vi.mocked(updateDeedPoll).mock.calls[0][1];
+    expect(patch).toMatchObject({ newSurname: "Amended" });
+    expect(patch).not.toHaveProperty("feeReference");
+  });
+
+  it("should redraw a refused save with the Fee reference still read-only from the case read", async () => {
+    const shown = serialise((await supertest(app).get("/deed-polls/case-1/edit/application")).text);
+    shown.set("dateOfApplication-year", "20x6");
+
+    const refused = await supertest(app).post("/deed-polls/case-1/edit/application").type("form").send(shown.toString());
+
+    expect(refused.status).toBe(400);
+    expect(feeInput(refused.text)).toMatchObject({ value: PAYMENT_ID, disabled: "" });
+  });
+
+  it("should draw a listed number field disabled with the same hint", async () => {
+    vi.mocked(findDeedPoll).mockResolvedValue({ ...STORED, refundAmount: 12.5, readOnlyFields: ["refundAmount"] } as never);
+
+    const shown = (await supertest(app).get("/deed-polls/case-1/edit/refund")).text;
+
+    const refund = attributes(/<input\b([^>]*name="refundAmount"[^>]*)>/.exec(shown)?.[1] ?? "");
+    expect(refund).toMatchObject({ value: "12.5", disabled: "" });
+    expect(shown).toContain(HINT);
+  });
+
+  it("should show api's refusal of a crafted change against the Fee reference", async () => {
+    const message = "The fee reference of an online application is its GOV.UK Pay payment ID and cannot be changed.";
+    vi.mocked(updateDeedPoll).mockRejectedValue(new InvalidInputError("refused", [{ field: "feeReference", message }]));
+    const crafted = serialise((await supertest(app).get("/deed-polls/case-1/edit/application")).text);
+    crafted.set("feeReference", "CRAFTED");
+
+    const refused = await supertest(app).post("/deed-polls/case-1/edit/application").type("form").send(crafted.toString());
+
+    expect(refused.status).toBe(400);
+    expect(refused.text).toMatch(
+      new RegExp(`id="feeReference-error" class="govuk-error-message">\\s*<span class="govuk-visually-hidden">Error:</span> ${message}`)
+    );
+    expect(refused.text).toContain('href="#feeReference"');
+    expect(feeInput(refused.text)).toMatchObject({ value: PAYMENT_ID, disabled: "" });
+  });
+});
+
 function radioValues(html: string, name: string): string[] {
   return [...html.matchAll(/<input\b([^>]*)>/g)]
     .map((input) => attributes(input[1]))

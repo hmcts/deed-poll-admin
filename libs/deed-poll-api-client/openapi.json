@@ -2906,7 +2906,7 @@
     },
     "/caseworker/process-settings": {
       "get": {
-        "description": "Requires caseworker-deedpoll-delivery-manager (MANAGE_PROCESS_CONFIG). Seeded with a processing window of 10080 minutes (7 days), a 48-hour reminder interval, a cap of 10 referrals sent per window across all Masters, and referral windows of 07:00-10:30 and 14:00-14:30 Europe/London, and a 14-day application deletion grace period and 30 days' draft retention, at revision 0 with null attribution.",
+        "description": "Requires caseworker-deedpoll-delivery-manager (MANAGE_PROCESS_CONFIG). Seeded with a processing window of 10080 minutes (7 days), a 48-hour reminder interval, a cap of 10 referrals sent per window across all Masters, and referral windows of 07:00-10:30 and 14:00-14:30 Europe/London, and a 14-day application deletion grace period and 30 days' draft retention, and no citizen fee (feeAmountPence null), at revision 0 with null attribution.",
         "operationId": "getProcessSettings",
         "responses": {
           "200": {
@@ -2927,7 +2927,7 @@
         "tags": ["caseworker-process-settings-controller"]
       },
       "put": {
-        "description": "Requires caseworker-deedpoll-delivery-manager (MANAGE_PROCESS_CONFIG). Supply the revision read with the form; a stale revision returns 409 with no change, even when the value already matches. A change increments revision, records attribution and is audited. Saving the current values at the current revision is a no-op. referralClaimExpiryMinutes (the processing window: how long a Master has to give a direction before the referral is unassigned) and revision are required. The other settings are optional for one release: an absent one keeps its stored value, and each changed setting writes its own history row. Window times are HH:mm on the quarter hour, each window starting before it ends and the morning window ending before the afternoon one starts. A new processing window applies from the next sweep; saving it releases nothing itself, and raising it never restores a referral already released. A new deletionGraceDays applies only to application deletions confirmed after it; a request already confirmed keeps the date it was given. A new draftRetentionDays applies only to citizens' drafts saved after it.",
+        "description": "Requires caseworker-deedpoll-delivery-manager (MANAGE_PROCESS_CONFIG). Supply the revision read with the form; a stale revision returns 409 with no change, even when the value already matches. A change increments revision, records attribution and is audited. Saving the current values at the current revision is a no-op. referralClaimExpiryMinutes (the processing window: how long a Master has to give a direction before the referral is unassigned) and revision are required. The other settings are optional for one release: an absent one keeps its stored value, and each changed setting writes its own history row. Window times are HH:mm on the quarter hour, each window starting before it ends and the morning window ending before the afternoon one starts. A new processing window applies from the next sweep; saving it releases nothing itself, and raising it never restores a referral already released. A new deletionGraceDays applies only to application deletions confirmed after it; a request already confirmed keeps the date it was given. A new draftRetentionDays applies only to citizens' drafts saved after it. feeAmountPence (the citizen's application fee, in pence) is null until set and cannot be unset; a new one applies only to payments started after it.",
         "operationId": "updateProcessSettings",
         "requestBody": {
           "content": {
@@ -3574,6 +3574,276 @@
           }
         ],
         "summary": "Save one page of a draft",
+        "tags": ["citizen-application-controller"]
+      }
+    },
+    "/citizen/applications/{id}/payment": {
+      "get": {
+        "description": "For deed-poll-web's return page: asks GOV.UK Pay now and answers its state, with nextUrl while the payment can still be paid. A draft with no payment is state not_started. This is not evidence of payment: submit asks GOV.UK Pay itself. 404: not the caller's draft, or unknown. 503: payments are not configured in this environment, or GOV.UK Pay could not be reached.",
+        "operationId": "getCitizenPayment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentResponse"
+                }
+              }
+            },
+            "description": "The payment's state as GOV.UK Pay reports it."
+          },
+          "401": {
+            "description": "No service token, no citizen bearer, or a bearer for another client."
+          },
+          "403": {
+            "description": "The calling service is not deed_poll_web."
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Another citizen's, an expired, a submitted or an unknown draft."
+          },
+          "429": {
+            "description": "This caller has used this operation's allowance for the current window. Wait the number of seconds in Retry-After before trying again. Only refused when rate limiting is enforced. The body is the usual error object, in fixed wording.",
+            "headers": {
+              "Retry-After": {
+                "description": "Whole seconds until the window ends.",
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "The payment cannot be read now."
+          }
+        },
+        "security": [
+          {
+            "CitizenAuthorization": [],
+            "ServiceAuthorization": []
+          }
+        ],
+        "summary": "The state of a draft's payment",
+        "tags": ["citizen-payment-controller"]
+      },
+      "post": {
+        "description": "Takes no body. Creates a GOV.UK Pay payment for the fee the Delivery Manager has set, frozen onto the payment, and answers 201 with nextUrl, the GOV.UK Pay page to send the citizen to. A draft whose payment is still in progress answers 200 with that payment's nextUrl and creates nothing; a paid one answers 200 with state success and no nextUrl. Only a payment GOV.UK Pay reports failed, cancelled or expired is replaced. GOV.UK Pay returns the citizen to deed-poll-web's return page for the draft. 404: not the caller's draft, or unknown. 503: no fee is set, payments are not configured in this environment, GOV.UK Pay could not be reached, or another start for the draft is in flight.",
+        "operationId": "startCitizenPayment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentResponse"
+                }
+              }
+            },
+            "description": "The draft's existing payment: in progress (with nextUrl while it can still be paid) or already paid (state success); nothing created."
+          },
+          "201": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentResponse"
+                }
+              }
+            },
+            "description": "A payment was created; send the citizen to nextUrl."
+          },
+          "401": {
+            "description": "No service token, no citizen bearer, or a bearer for another client."
+          },
+          "403": {
+            "description": "The calling service is not deed_poll_web."
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Another citizen's, an expired, a submitted or an unknown draft."
+          },
+          "429": {
+            "description": "This caller has used this operation's allowance for the current window. Wait the number of seconds in Retry-After before trying again. Only refused when rate limiting is enforced. The body is the usual error object, in fixed wording.",
+            "headers": {
+              "Retry-After": {
+                "description": "Whole seconds until the window ends.",
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Payments cannot be taken now; nothing was charged."
+          }
+        },
+        "security": [
+          {
+            "CitizenAuthorization": [],
+            "ServiceAuthorization": []
+          }
+        ],
+        "summary": "Start, or resume, the payment for a draft",
+        "tags": ["citizen-payment-controller"]
+      }
+    },
+    "/citizen/applications/{id}/submit": {
+      "post": {
+        "description": "Only after a verified payment: the api finds the payment itself and nothing in the request is evidence of one. Creates the case and queues the confirmation in one transaction and answers 201 with the case's reference. Submitting a draft that was already submitted answers 200 with the same reference and creates nothing. 400 names the journey fields that are missing or invalid, before any payment is asked about. 402: no acceptable payment was found. 404: not the caller's draft, or unknown. 409: STALE_REVISION (saved while submitting) or PAYMENT_ALREADY_USED. 503: online applications are not open in this environment.",
+        "operationId": "submitCitizenApplication",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubmitApplicationResponse"
+                }
+              }
+            },
+            "description": "The draft was already submitted; the same reference, nothing created."
+          },
+          "201": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubmitApplicationResponse"
+                }
+              }
+            },
+            "description": "The application became a case; the body carries its reference."
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubmitApplicationResponse"
+                }
+              }
+            },
+            "description": "The application is incomplete or invalid; the errors name journey fields only."
+          },
+          "401": {
+            "description": "No service token, no citizen bearer, or a bearer for another client."
+          },
+          "402": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubmitApplicationResponse"
+                }
+              }
+            },
+            "description": "No acceptable payment was found for this citizen and draft."
+          },
+          "403": {
+            "description": "The calling service is not deed_poll_web."
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubmitApplicationResponse"
+                }
+              }
+            },
+            "description": "Another citizen's, an expired or an unknown draft that was never submitted."
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftError"
+                }
+              }
+            },
+            "description": "STALE_REVISION or PAYMENT_ALREADY_USED."
+          },
+          "429": {
+            "description": "This caller has used this operation's allowance for the current window. Wait the number of seconds in Retry-After before trying again. Only refused when rate limiting is enforced. The body is the usual error object, in fixed wording.",
+            "headers": {
+              "Retry-After": {
+                "description": "Whole seconds until the window ends.",
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubmitApplicationResponse"
+                }
+              }
+            },
+            "description": "Online applications cannot be submitted in this environment yet."
+          }
+        },
+        "security": [
+          {
+            "CitizenAuthorization": [],
+            "ServiceAuthorization": []
+          }
+        ],
+        "summary": "Submit a paid draft as an application",
         "tags": ["citizen-application-controller"]
       }
     },
@@ -4475,6 +4745,13 @@
           "publishToLondonGazette": {
             "type": "boolean"
           },
+          "readOnlyFields": {
+            "type": "array",
+            "description": "The case fields staff may not change on this case: [\"feeReference\"] for an online application, whose Fee reference is its GOV.UK Pay payment ID, and empty otherwise. A PATCH that changes a listed field is refused 400 on that field; sending its current value is no change.",
+            "items": {
+              "type": "string"
+            }
+          },
           "referToMasterChoice": {
             "type": "string",
             "enum": ["Yes", "No"]
@@ -4554,7 +4831,8 @@
               "$ref": "#/components/schemas/WitnessResponse"
             }
           }
-        }
+        },
+        "required": ["readOnlyFields"]
       },
       "CaseEmailsResponse": {
         "type": "object",
@@ -5515,6 +5793,18 @@
             "type": "string"
           },
           "name": {
+            "type": "string"
+          }
+        }
+      },
+      "DraftError": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": ["TOO_MANY_DRAFTS", "STALE_REVISION", "PAYMENT_ALREADY_USED"]
+          },
+          "error": {
             "type": "string"
           }
         }
@@ -6833,6 +7123,26 @@
           }
         }
       },
+      "PaymentResponse": {
+        "type": "object",
+        "properties": {
+          "amountPence": {
+            "type": ["integer", "null"],
+            "format": "int32",
+            "description": "The fee frozen onto the payment when it was started, in pence; null with no payment."
+          },
+          "nextUrl": {
+            "type": ["string", "null"],
+            "description": "The GOV.UK Pay page to send the citizen to, only while the payment can still be paid. Never log or store it."
+          },
+          "state": {
+            "type": "string",
+            "description": "GOV.UK Pay's state.status for the draft's payment, or not_started. Only success means the money was taken; submit checks with GOV.UK Pay again.",
+            "enum": ["not_started", "created", "started", "submitted", "capturable", "success", "failed", "cancelled", "error", "unknown"]
+          }
+        },
+        "required": ["state"]
+      },
       "PreviewEmailRequest": {
         "additionalProperties": false,
         "description": "The slots a caseworker fills in, and the whole of what a client may set. Every other value in the email -- the reference number, the applicant's former names, and which refund paragraph is rendered -- is resolved from the case, and a request naming one of them is a 400 that says which: a caseworker altering the reference an applicant is told, or flipping the refund branch, is a correctness and a fraud problem rather than a convenience. An unknown key is likewise refused and named rather than ignored, unlike every other body here. judges_reason is required of the email but not of the request: it is pre-populated from the referral's direction, so a body omitting it is accepted whenever a direction was recorded, and refused with that field named when none was. documents_required is required of the request itself -- nothing pre-populates it -- so an empty body for that email is a 400. The properties here are every slot any template takes, which is not the set any one template takes: which slots a given template accepts, and what they open with, come from GET /caseworker/cases/{id}/emails, and a slot belonging to another template is refused by name. An over-long slot is refused rather than truncated, because a truncated quotation of a judge is worse than being asked to shorten one.",
@@ -6896,6 +7206,13 @@
             "format": "int32",
             "description": "How long a citizen's saved draft application is kept after its last save, in days. A change applies only to drafts saved after it.",
             "maximum": 90,
+            "minimum": 1
+          },
+          "feeAmountPence": {
+            "type": ["integer", "null"],
+            "format": "int32",
+            "description": "The citizen's application fee, in whole pence. Null until a Delivery Manager sets it; while it is null no citizen can start a payment. A change applies only to payments started after it.",
+            "maximum": 100000,
             "minimum": 1
           },
           "morningWindowEnd": {
@@ -7697,6 +8014,14 @@
           }
         }
       },
+      "SubmitApplicationResponse": {
+        "type": "object",
+        "properties": {
+          "reference": {
+            "type": "string"
+          }
+        }
+      },
       "SubmitGazetteRequest": {
         "additionalProperties": false,
         "properties": {
@@ -8086,6 +8411,13 @@
             "format": "int32",
             "description": "How long a citizen's saved draft application is kept after its last save, in whole days, from 1 to 90. A change applies only to drafts saved after it. Optional for one release; absent leaves it unchanged, null is refused.",
             "maximum": 90,
+            "minimum": 1
+          },
+          "feeAmountPence": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The citizen's application fee, in whole pence, from 1 to 100000. Unset until a Delivery Manager sets it, and once set it cannot be unset. A change applies only to payments started after it. Optional; absent leaves it unchanged, null is refused.",
+            "maximum": 100000,
             "minimum": 1
           },
           "morningWindowEnd": {

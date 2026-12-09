@@ -33,6 +33,11 @@ export interface EditField extends FieldDef {
   /** Editable in principle but not by this caller — currently only `privacy`. */
   locked: boolean;
   /**
+   * Named in the case's `readOnlyFields` (api#304: the Fee reference of an online application, its GOV.UK Pay payment
+   * ID), so drawn as `readOnly` is and with its own hint. api owns the rule; this only reads the list.
+   */
+  apiReadOnly: boolean;
+  /**
    * For the Gazette choice: the details its Customise radio reveals, already limited to what the case's type can
    * publish and ticked from the stored or replayed value; null for every other field.
    */
@@ -98,15 +103,22 @@ export function buildErrorSummary(errors: FormError[], tab: TabDef): { text: str
  * holds `true` and numbers, a replayed body `"true"`/`"on"` and strings, and a template comparing raw
  * values redrew every ticked box unticked on a replay, so the corrected resubmit cleared them. A
  * field whose submitted value the form could not have sent is redrawn from the record too; see `couldBeRendered`.
+ *
+ * A field the case's own `readOnlyFields` names is drawn exactly as a `readOnly` one (ADR-0015): disabled, so never in
+ * the body and so never in the patch, and never replayed. The list comes off the case already read (its wire schema
+ * has already refused anything but strings), never a read of its own; absent reads as none, for an api without it.
+ * `edit.njk` disables only text and number inputs, which covers the one field api lists (`feeReference`); a listed
+ * field of any other kind would need its branch of the template to honour `readOnly` first.
  */
 export function buildEditView(record: Record<string, unknown>, tab: TabDef, ctx: EditContext, submitted?: Record<string, unknown>): EditView {
   const type = (record.type ?? null) as DeedPollType | null;
   const rules = getFieldRules(type, record.migratedRecord === true, record.gazettePublication !== "DoNotPublish");
   const canEditPrivacy = privacyEditable(type, { isAdmin: ctx.isAdmin, isNew: false });
+  const apiReadOnly = new Set((record.readOnlyFields as readonly string[] | undefined) ?? []);
 
   const sections = tab.sections.map((section) => ({
     label: section.label,
-    fields: section.fields.map((field) => decorate(field, record, rules, canEditPrivacy, submitted, section.fields))
+    fields: section.fields.map((field) => decorate(field, record, rules, canEditPrivacy, apiReadOnly, submitted, section.fields))
   }));
 
   return {
@@ -122,12 +134,15 @@ function decorate(
   record: Record<string, unknown>,
   rules: ReturnType<typeof getFieldRules>,
   canEditPrivacy: boolean,
+  apiReadOnly: ReadonlySet<string>,
   submitted: Record<string, unknown> | undefined,
   siblings: FieldDef[]
 ): EditField {
+  const listed = apiReadOnly.has(field.name);
+  const readOnly = field.readOnly === true || listed;
   // Privacy editability is governed by the caller's role, separately from the per-type rules.
   const locked = field.name === "privacy" ? !canEditPrivacy : false;
-  const replaying = submitted !== undefined && !field.readOnly && !locked && wasSubmitted(field, submitted) && couldBeRendered(field, submitted);
+  const replaying = submitted !== undefined && !readOnly && !locked && wasSubmitted(field, submitted) && couldBeRendered(field, submitted);
   const raw = replaying ? (submitted[field.name] ?? null) : (record[field.name] ?? null);
   // Submitted text is replayed as typed; only a stored number needs rendering as something the parser accepts.
   const value = !replaying && field.kind === "number" && typeof raw === "number" && Number.isFinite(raw) ? formatNumericInput(raw) : raw;
@@ -138,6 +153,7 @@ function decorate(
 
   return {
     ...field,
+    readOnly,
     value,
     dateParts,
     rule: rules[field.name] ?? { visible: true, required: false },
@@ -145,6 +161,7 @@ function decorate(
     checked: field.kind === "boolean" && !field.nullable && isTicked(raw),
     answer: field.kind === "boolean" && field.nullable ? yesNoAnswer(raw) : null,
     locked,
+    apiReadOnly: listed,
     reveal: revealFor(field, siblings, record, submitted)
   };
 }

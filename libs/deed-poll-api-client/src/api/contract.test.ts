@@ -501,6 +501,36 @@ describe("openapi.json and the wire schemas", () => {
       expect(write.safeParse({ referralClaimExpiryMinutes: 10080, draftRetentionDays: 90, revision: 0 }).success).toBe(true);
     });
 
+    it("should publish readOnlyFields on the case detail only, as a list of field names admin may read as absent", () => {
+      expect(schemas.CaseDetailResponse.properties?.readOnlyFields).toMatchObject({ type: "array", items: { type: "string" } });
+      expect(schemas.SavedCaseResponse.properties?.readOnlyFields).toBeUndefined();
+      expect(schemas.CaseSummaryResponse.properties?.readOnlyFields).toBeUndefined();
+      expect(WIRE_SCHEMAS.CaseDetailResponse.shape.readOnlyFields.safeParse(undefined).success).toBe(true);
+      expect(WIRE_SCHEMAS.CaseDetailResponse.shape.readOnlyFields.safeParse(["feeReference"]).success).toBe(true);
+    });
+
+    it("should publish feeAmountPence as nullable on the read and optional but never null on the write, both 1 to 100000", () => {
+      expect(schemas.ProcessSettingsResponse.properties?.feeAmountPence).toMatchObject({
+        type: ["integer", "null"],
+        minimum: PROCESS_SETTINGS_LIMITS.minFeePence,
+        maximum: PROCESS_SETTINGS_LIMITS.maxFeePence
+      });
+      expect(schemas.UpdateProcessSettingsRequest.properties?.feeAmountPence).toMatchObject({
+        type: "integer",
+        minimum: PROCESS_SETTINGS_LIMITS.minFeePence,
+        maximum: PROCESS_SETTINGS_LIMITS.maxFeePence
+      });
+      expect(schemas.UpdateProcessSettingsRequest.required).not.toContain("feeAmountPence");
+      const write = WIRE_SCHEMAS.UpdateProcessSettingsRequest;
+      for (const pence of [0, 100001, 1.5, null])
+        expect(write.safeParse({ referralClaimExpiryMinutes: 10080, feeAmountPence: pence, revision: 0 }).success).toBe(false);
+      expect(write.safeParse({ referralClaimExpiryMinutes: 10080, feeAmountPence: 100000, revision: 0 }).success).toBe(true);
+      const read = WIRE_SCHEMAS.ProcessSettingsResponse;
+      const stored = { referralClaimExpiryMinutes: 10080, reminderIntervalHours: 48, windowCap: 10, deletionGraceDays: 14, revision: 0 };
+      expect(read.parse({ ...stored, feeAmountPence: null }).feeAmountPence).toBeNull();
+      expect(read.parse(stored)).not.toHaveProperty("feeAmountPence");
+    });
+
     it("should grant the capability by name and keep it last", () => {
       expect(CAPABILITY.at(-1)).toBe("DELETE_APPLICATION");
     });

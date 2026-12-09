@@ -20,6 +20,7 @@ import {
   addMasterSection,
   saveDeletionSection,
   saveDraftsSection,
+  saveFeeSection,
   saveGazetteSection,
   saveProcessSection,
   showSettings
@@ -48,6 +49,7 @@ const PROCESS = {
   afternoonWindowEnd: "14:30",
   deletionGraceDays: 14,
   draftRetentionDays: 30,
+  feeAmountPence: 1300,
   revision: 4,
   updatedBy: "Dee Manager",
   updatedAt: new Date("2026-10-20T09:30:00Z")
@@ -691,6 +693,209 @@ describe("Drafts section when api has no retention setting yet", () => {
 
     // Assert
     expect(model(res).drafts).toEqual({ isAvailable: false, isNotAvailableYet: true });
+  });
+});
+
+describe("Citizen fee section on the page", () => {
+  it("should show the stored fee as pounds and pence, with the processing window and revision for the hidden controls", async () => {
+    // Arrange
+    const res = pageResponse();
+
+    // Act
+    await showSettings(request(), res);
+
+    // Assert
+    expect(model(res).fee).toEqual({
+      isAvailable: true,
+      values: { feeAmount: "13.00", referralClaimExpiryMinutes: "10080", revision: "4" },
+      isUnset: false
+    });
+  });
+
+  it("should warn that no fee is set, over an empty field, when api answers null", async () => {
+    // Arrange
+    vi.mocked(findProcessSettings).mockResolvedValue({ ...PROCESS, feeAmountPence: null });
+    const res = pageResponse();
+
+    // Act
+    await showSettings(request(), res);
+
+    // Assert
+    expect(model(res).fee).toEqual({
+      isAvailable: true,
+      values: { feeAmount: "", referralClaimExpiryMinutes: "10080", revision: "4" },
+      isUnset: true
+    });
+  });
+
+  it("should say the setting is not available yet, with no form, when api omits the field", async () => {
+    // Arrange
+    const { feeAmountPence: _fee, ...withoutField } = PROCESS;
+    vi.mocked(findProcessSettings).mockResolvedValue(withoutField);
+    const res = pageResponse();
+
+    // Act
+    await showSettings(request(), res);
+
+    // Assert
+    expect(model(res).fee).toEqual({ isAvailable: false, isNotAvailableYet: true });
+    expect(model(res).drafts.isAvailable).toBe(true);
+  });
+
+  it("should degrade to the unavailable sentence when the row cannot be read", async () => {
+    // Arrange
+    vi.mocked(findProcessSettings).mockRejectedValue(new Error("down"));
+    const res = pageResponse();
+
+    // Act
+    await showSettings(request(), res);
+
+    // Assert
+    expect(model(res).fee).toEqual({ isAvailable: false });
+  });
+});
+
+describe("Citizen fee section POST", () => {
+  const body = { feeAmount: " 12.50 ", referralClaimExpiryMinutes: "10080", revision: "4" };
+  const FEE_ERROR = "Enter the application fee in pounds from 0.01 to 1000.00, like 13 or 13.50";
+
+  it("should send the fee in pence, the stored processing window and the original revision, and redirect to the tab", async () => {
+    // Arrange
+    const res = pageResponse();
+
+    // Act
+    await saveFeeSection(request({ body: { ...body, draftRetentionDays: "90", feeAmountPence: "1", updatedBy: "forged" } }), res);
+
+    // Assert
+    expect(saveProcessSettings).toHaveBeenCalledExactlyOnceWith({ feeAmountPence: 1250, referralClaimExpiryMinutes: 10080, revision: 4 }, CALLER);
+    expect(res.redirect).toHaveBeenCalledWith(303, "/deed-polls/settings?saved=fee#fee");
+    expect(findProcessSettings).not.toHaveBeenCalled();
+  });
+
+  it.each(["", " ", "0", "0.00", "1000.01", "12.505", "-1", "£12", "1,000", "1e2", "abc"])(
+    "should refuse fee %j with no write, keeping the typed text",
+    async (feeAmount) => {
+      // Arrange
+      const res = pageResponse();
+      const input = { ...body, feeAmount };
+
+      // Act
+      await saveFeeSection(request({ body: input }), res);
+
+      // Assert
+      expect(saveProcessSettings).not.toHaveBeenCalled();
+      expect(res.status).toHaveBeenCalledWith(400);
+      expect(model(res).fee).toEqual({ isAvailable: true, values: input, isUnset: false, error: FEE_ERROR });
+      expect(model(res).errorList).toEqual([{ text: FEE_ERROR, href: "#feeAmount" }]);
+    }
+  );
+
+  it("should refuse an absent fee, and redraw a repeated one empty", async () => {
+    const absent = pageResponse();
+    const repeated = pageResponse();
+    const { feeAmount: _fee, ...withoutFee } = body;
+
+    await saveFeeSection(request({ body: withoutFee }), absent);
+    await saveFeeSection(request({ body: { ...body, feeAmount: ["13", "14"] } }), repeated);
+
+    expect(saveProcessSettings).not.toHaveBeenCalled();
+    expect(model(absent).fee).toMatchObject({ values: { feeAmount: "" }, error: FEE_ERROR });
+    expect(model(repeated).fee).toMatchObject({ values: { feeAmount: "" }, error: FEE_ERROR });
+  });
+
+  it.each([
+    ["a missing revision", { revision: undefined }],
+    ["a forged processing window", { referralClaimExpiryMinutes: "1e4" }]
+  ])("should require a reload for %s rather than read a fresh one", async (_name, change) => {
+    // Arrange
+    const res = pageResponse();
+
+    // Act
+    await saveFeeSection(request({ body: { ...body, ...change } }), res);
+
+    // Assert
+    expect(saveProcessSettings).not.toHaveBeenCalled();
+    expect(model(res).fee.reloadText).toBe("Reload the settings before saving");
+    expect(model(res).errorList).toEqual([{ text: "Reload the settings before saving", href: "#reload-fee" }]);
+  });
+
+  it("should redraw the section from the body and re-read the row only for the other sections", async () => {
+    // Arrange
+    const res = pageResponse();
+
+    // Act
+    await saveFeeSection(request({ body: { ...body, feeAmount: "0" } }), res);
+
+    // Assert
+    expect(findProcessSettings).toHaveBeenCalledExactlyOnceWith(CALLER);
+    expect(model(res).process).toMatchObject({ isAvailable: true, values: STORED_VALUES });
+    expect(model(res).fee.values.feeAmount).toBe("0");
+  });
+
+  it("should keep the typed text and original revision on api's 409, and require a reload", async () => {
+    // Arrange
+    vi.mocked(saveProcessSettings).mockRejectedValue(new ConflictError("private prose"));
+    const res = pageResponse();
+
+    // Act
+    await saveFeeSection(request({ body }), res);
+
+    // Assert
+    expect(res.status).toHaveBeenCalledWith(409);
+    expect(model(res).fee).toEqual({ isAvailable: true, values: body, isUnset: false, reloadText: expect.stringContaining("have changed") });
+    expect(model(res).errorList).toEqual([{ text: expect.stringContaining("have changed"), href: "#reload-fee" }]);
+    expect(saveProcessSettings).toHaveBeenCalledTimes(1);
+    expect(res.redirect).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [[{ field: "feeAmountPence", message: "x" }], { error: "Enter the application fee in pounds from 0.01 to 1000.00, like 13 or 13.50" }],
+    [[{ field: "revision", message: "x" }], { reloadText: "Reload the settings before saving" }],
+    [[{ field: "referralClaimExpiryMinutes", message: "x" }], { reloadText: "The citizen fee could not be saved. Reload the settings and try again." }],
+    [[], { reloadText: "The citizen fee could not be saved. Reload the settings and try again." }]
+  ])("should map api's 400 naming %j", async (errors, expected) => {
+    // Arrange
+    vi.mocked(saveProcessSettings).mockRejectedValue(new InvalidInputError("private prose", errors));
+    const res = pageResponse();
+
+    // Act
+    await saveFeeSection(request({ body }), res);
+
+    // Assert
+    expect(res.status).toHaveBeenCalledWith(400);
+    expect(model(res).fee).toEqual({ isAvailable: true, values: body, isUnset: false, ...expected });
+  });
+
+  it.each([new Error("unavailable"), new ForbiddenError("forbidden"), new UnauthorizedError("unauthorized")])(
+    "should propagate $name unchanged without rendering",
+    async (error) => {
+      vi.mocked(saveProcessSettings).mockRejectedValue(error);
+      const res = pageResponse();
+
+      await expect(saveFeeSection(request({ body }), res)).rejects.toBe(error);
+
+      expect(res.render).not.toHaveBeenCalled();
+    }
+  );
+});
+
+describe("the fee is sent only from its own section", () => {
+  const forged = { feeAmount: "1.00", feeAmountPence: "100" };
+
+  it.each([
+    ["referral process", saveProcessSection, { ...STORED_VALUES }],
+    ["application deletion", saveDeletionSection, { deletionGraceDays: "14", referralClaimExpiryMinutes: "10080", revision: "4" }],
+    ["drafts", saveDraftsSection, { draftRetentionDays: "30", referralClaimExpiryMinutes: "10080", revision: "4" }]
+  ])("should never send feeAmountPence from the %s section, even when one is posted", async (_name, save, body) => {
+    // Arrange
+    const res = pageResponse();
+
+    // Act
+    await save(request({ body: { ...body, ...forged } }), res);
+
+    // Assert
+    expect(saveProcessSettings).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(saveProcessSettings).mock.calls[0]?.[0]).not.toHaveProperty("feeAmountPence");
   });
 });
 

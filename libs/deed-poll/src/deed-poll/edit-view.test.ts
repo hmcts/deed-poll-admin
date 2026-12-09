@@ -118,6 +118,31 @@ describe("deed-poll/edit-view", () => {
       expect(view.tabs.map((t) => t.id)).toEqual(FORM_TABS.map((t) => t.id));
     });
 
+    describe("a field the case lists in readOnlyFields (api#304, ADR-0015)", () => {
+      const ONLINE = { type: "Adult", feeReference: "q9x2mock7online4payid8k3sd", readOnlyFields: ["feeReference"] };
+
+      it("should draw a listed field read-only with its stored value and the api's flag", () => {
+        const fee = field(buildEditView(ONLINE, applicationTab, ADMIN), "feeReference");
+
+        expect(fee).toMatchObject({ readOnly: true, apiReadOnly: true, value: ONLINE.feeReference });
+      });
+
+      it("should leave the Fee reference editable on a case that lists none, or carries no list at all", () => {
+        for (const record of [{ feeReference: "PAPER-1", readOnlyFields: [] }, { feeReference: "PAPER-1" }]) {
+          const fee = field(buildEditView(record, applicationTab, ADMIN), "feeReference");
+
+          expect(fee).toMatchObject({ apiReadOnly: false, value: "PAPER-1" });
+          expect(fee?.readOnly).toBeFalsy();
+        }
+      });
+
+      it("should redraw a listed field from the stored record, never from a posted value", () => {
+        const fee = field(buildEditView(ONLINE, applicationTab, ADMIN, { feeReference: "CRAFTED" }), "feeReference");
+
+        expect(fee?.value).toBe(ONLINE.feeReference);
+      });
+    });
+
     describe("replaying a rejected submission", () => {
       it("shows what was submitted rather than what is stored", () => {
         // Showing stored values would discard the caseworker's work and leave them looking at an
