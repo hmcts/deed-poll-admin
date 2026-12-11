@@ -16,9 +16,11 @@
  * Master fixes all three. Once a current image is published this script can be deleted and the compose
  * file can pull it instead.
  *
- * Why the jar is built in a container: the project's Gradle toolchain pins Java 17, and the
- * devcontainer has 21. Building inside `gradle:8.14-jdk17` avoids either installing another JDK or
- * patching a clone of someone else's repo.
+ * Why the jar is built in a container: the project's Gradle toolchain pins a Java version (21 since
+ * upstream moved off 17; a JDK 17 container fails with "Cannot find a Java installation ... matching
+ * languageVersion=21") and configures no toolchain download. Building inside `gradle:8.14-jdk21` avoids
+ * either installing that JDK locally or patching a clone of someone else's repo. If upstream moves the
+ * toolchain again, change the container tag to match.
  *
  *   yarn idam:build              # clone if needed, build the jar, build the image
  *   IDAM_SIMULATOR_SRC=<path>    # use an existing clone instead of the default location
@@ -46,10 +48,10 @@ if (!existsSync(SRC)) {
   run("git", ["clone", "--depth", "1", "https://github.com/hmcts/rse-idam-simulator", SRC], ROOT);
 }
 
-console.log(`Building the jar in a JDK 17 container (the project's toolchain pins 17)`);
+console.log(`Building the jar in a JDK 21 container (the project's toolchain pins 21)`);
 run(
   "docker",
-  ["run", "--rm", "-v", `${SRC}:/app`, "-w", "/app", "gradle:8.14-jdk17", "gradle", "bootJar", "-x", "test", "--console=plain", "--no-daemon"],
+  ["run", "--rm", "-v", `${SRC}:/app`, "-w", "/app", "gradle:8.14-jdk21", "gradle", "bootJar", "-x", "test", "--console=plain", "--no-daemon"],
   ROOT
 );
 
