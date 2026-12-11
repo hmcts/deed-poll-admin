@@ -32,7 +32,7 @@ services:
   # authorization-code flow possible: its `/o/token` requires a `username` (password grant only),
   # `/o/authorize` is POST-only so a browser redirect 405s, and it does not echo `state`. Build with:
   #
-  #   yarn idam:build            # clones if needed, builds the jar in a JDK 17 container, builds the image
+  #   yarn idam:build            # clones if needed, builds the jar in a JDK 21 container, builds the image
   #
   # The port is mapped identically on both sides deliberately: the simulator's discovery document
   # advertises its own internal port, so a remapped host port yields endpoint URLs that are not
