@@ -5,7 +5,7 @@
  * Page 14b is application deletion, `DELETE_APPLICATION`, split from page 14a (one document, every member of staff)
  * because a guide has one access rule (plan Development Approach 12). Its `order` is 14.5 so it lists straight after
  * 14a. Page 15 is Service settings, `MANAGE_PROCESS_CONFIG`. The draft's open question on when to delete is answered by
- * the two reasons the deletion form offers; the retention rules stay the business's (B5), so 14b is provisional.
+ * the two reasons the deletion form offers; the retention rules stay the business's (B5).
  */
 import { DELETE_APPLICATION, MANAGE_PROCESS_CONFIG } from "@hmcts/deed-poll";
 import type { Guide } from "../guide.js";
@@ -19,7 +19,6 @@ export const DELIVERY_MANAGER_GUIDES: readonly Guide[] = [
     requires: DELETE_APPLICATION,
     contexts: [],
     order: 14.5,
-    provisional: true,
     blocks: [
       {
         kind: "paragraph",

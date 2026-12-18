@@ -40,14 +40,6 @@ describe("guidance/content/caseworker", () => {
     expect(CASEWORKER_GUIDES.filter((guide) => guide.contexts.length === 0)).toEqual([]);
   });
 
-  it("should tag as provisional the guides holding rules the business has not approved", () => {
-    // Act
-    const provisional = CASEWORKER_GUIDES.filter((guide) => guide.provisional === true).map((guide) => guide.slug);
-
-    // Assert: the B1 document and return lists, and the referral criteria the service does not check
-    expect(provisional).toEqual(["checking-a-new-application", "when-a-case-needs-a-master"]);
-  });
-
   it("should mark the citizen-route and paper-creation instructions as available in AAT only", () => {
     // Arrange
     const checking = CASEWORKER_GUIDES.find((guide) => guide.slug === "checking-a-new-application");

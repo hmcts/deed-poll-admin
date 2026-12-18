@@ -21,7 +21,6 @@ export const COPY = {
   noGuides: "There is no guidance for your role yet.",
   allGuidance: "All guidance",
   back: "Back",
-  provisional: "Provisional: not yet approved by the business",
   underReviewTitle: "Important",
   underReview: GUIDANCE_UNDER_REVIEW,
   navigation: "Guidance",
@@ -69,9 +68,7 @@ export function guidanceListView(guides: readonly Guide[]): GuidanceGroupView[] 
   return GROUPS.map(({ id, heading, includes }) => ({
     id,
     heading,
-    guides: guides
-      .filter(includes)
-      .map((guide) => ({ slug: guide.slug, title: guide.title, summary: guide.summary, isProvisional: guide.provisional === true }))
+    guides: guides.filter(includes).map((guide) => ({ slug: guide.slug, title: guide.title, summary: guide.summary }))
   })).filter((group) => group.guides.length > 0);
 }
 
@@ -101,7 +98,7 @@ export function guidanceHelpView(guides: readonly Guide[], currentPath?: string)
 
 /** One guide as its page draws it. */
 export function guideView(guide: Guide): GuideView {
-  return { title: guide.title, summary: guide.summary, isProvisional: guide.provisional === true, blocks: guide.blocks.map(blockView) };
+  return { title: guide.title, summary: guide.summary, blocks: guide.blocks.map(blockView) };
 }
 
 function blockView(block: GuideBlock): BlockView {
@@ -130,7 +127,7 @@ function blockView(block: GuideBlock): BlockView {
 export interface GuidanceGroupView {
   id: string;
   heading: string;
-  guides: { slug: string; title: string; summary: string; isProvisional: boolean }[];
+  guides: { slug: string; title: string; summary: string }[];
 }
 
 export interface GuidanceHelp {
@@ -146,7 +143,6 @@ export type GuidanceHelpView = Partial<Record<GuideContext, GuidanceHelp>>;
 export interface GuideView {
   title: string;
   summary: string;
-  isProvisional: boolean;
   blocks: BlockView[];
 }
 

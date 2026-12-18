@@ -6,8 +6,8 @@
  * `ALLOCATE_REFERRALS`, the Gazette is `ACCESS_GAZETTE`, and the team checks guide is `VIEW_MANAGEMENT_INFORMATION`,
  * which Team leaders and Delivery Managers hold and nobody else. Page 14a is every member of staff's (deleting one
  * document needs no capability), so it has no `requires`. The open questions use the plan's bracketed wording: the
- * business decides how Masters are chosen (B3); the four workbooks are stated (B6) and tag the Gazette guide
- * provisional; the retention and sampling rules are the business's (B5), which tags the team checks guide.
+ * business decides how Masters are chosen (B3); the four workbooks are stated (B6); the retention and
+ * sampling rules are the business's (B5).
  */
 import { ACCESS_GAZETTE, ALLOCATE_REFERRALS, VIEW_MANAGEMENT_INFORMATION } from "@hmcts/deed-poll";
 import type { Guide } from "../guide.js";
@@ -59,7 +59,6 @@ export const TEAM_LEADER_GUIDES: readonly Guide[] = [
     requires: ACCESS_GAZETTE,
     contexts: ["gazette", "gazette-batch", "gazette-requests"],
     order: 12,
-    provisional: true,
     blocks: [
       { kind: "paragraph", text: "The Gazette page lists the applications ready for the Gazette, those enrolled longest ago first." },
       {
@@ -127,7 +126,6 @@ export const TEAM_LEADER_GUIDES: readonly Guide[] = [
     requires: VIEW_MANAGEMENT_INFORMATION,
     contexts: ["case-notes"],
     order: 13,
-    provisional: true,
     blocks: [
       {
         kind: "list",

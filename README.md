@@ -307,8 +307,7 @@ warning on the Enrolment tab (caseworker) and in the Gazette batch review (Team 
 
 Signed-in staff and Masters get a **Guidance** link in the header. It opens `/guidance`, which lists the guides their
 access allows, and `/guidance/<slug>` shows one; a guide the user may not read is a 404. Guides are English-only typed
-data under `src/guidance/content/`, and some are marked provisional until the business signs them off. Guides marked
-`aat-only` show only where `ENVIRONMENT_NAME` is on the allowlist in `src/guidance/registry.ts`, so they are hidden in
+data under `src/guidance/content/`. Guides marked `aat-only` show only where `ENVIRONMENT_NAME` is on the allowlist in `src/guidance/registry.ts`, so they are hidden in
 production. See CLAUDE.md, "Staff guidance".
 
 For the staff guidance journeys (`yarn test:guidance`), prepare the same way. The suite starts its own app on 3324 and a
