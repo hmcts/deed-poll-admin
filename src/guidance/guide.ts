@@ -101,8 +101,6 @@ export interface Guide {
   /** Position in the list and among a context's links, lowest first. */
   order: number;
   availability?: Availability;
-  /** Contains a rule the business has not yet approved; the pages tag it. */
-  provisional?: boolean;
   blocks: readonly GuideBlock[];
 }
 

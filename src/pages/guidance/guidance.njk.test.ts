@@ -43,7 +43,6 @@ const FIXTURES = vi.hoisted(() => {
     requires: "ACCESS_GAZETTE" as Guide["requires"],
     contexts: ["gazette"],
     order: 11,
-    provisional: true,
     blocks: [{ kind: "paragraph", text: "Four workbooks are sent." }]
   };
   const master: Guide = {
@@ -95,12 +94,11 @@ describe("the Guidance list", () => {
     expect(page).not.toContain("Give a direction");
   });
 
-  it("should show a Team leader the Gazette guide in its own group, with the provisional tag", () => {
+  it("should show a Team leader the Gazette guide in its own group", () => {
     const page = list({ teamLeader: true });
 
     expect(page).toContain("Team leader and Delivery Manager tasks");
     expect(page).toContain('href="/guidance/send-a-gazette-batch"');
-    expect(page).toContain("Provisional: not yet approved by the business");
     expect(page).not.toContain("Master tasks");
   });
 
@@ -177,9 +175,9 @@ describe("one guide", () => {
     expect(page).not.toContain("example.com");
   });
 
-  it("should tag a provisional guide on its page", () => {
-    expect(guide("send-a-gazette-batch", { teamLeader: true })).toContain("Provisional: not yet approved by the business");
-    expect(guide("add-a-document", { persona: "caseworker" })).not.toContain("Provisional");
+  it("should draw no provisional tag on the list or on a guide", () => {
+    expect(list({ persona: "caseworker", teamLeader: true, deliveryManager: true })).not.toContain("Provisional");
+    expect(guide("send-a-gazette-batch", { teamLeader: true })).not.toContain("Provisional");
   });
 
   it.each([
@@ -207,7 +205,7 @@ describe("guidance accessibility", { timeout: 30_000 }, () => {
   it.each([
     ["the list", () => list({ persona: "caseworker", teamLeader: true, judicial: true })],
     ["a guide with every block", () => guide("add-a-document", { persona: "caseworker" })],
-    ["a provisional guide", () => guide("send-a-gazette-batch", { teamLeader: true })]
+    ["a Team leader guide", () => guide("send-a-gazette-batch", { teamLeader: true })]
   ])("should have no axe violations on %s", async (_page, page) => {
     expect(await axeViolations(page())).toEqual([]);
   });

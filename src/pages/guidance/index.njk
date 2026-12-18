@@ -19,7 +19,6 @@
         {% for guide in group.guides %}
           <li class="govuk-!-margin-bottom-4">
             <a class="govuk-link govuk-!-font-weight-bold" href="/guidance/{{ guide.slug | pathSegment }}">{{ guide.title }}</a>
-            {% if guide.isProvisional %}<strong class="govuk-tag govuk-tag--yellow">{{ provisional }}</strong>{% endif %}
             <p class="govuk-body govuk-!-margin-top-1">{{ guide.summary }}</p>
           </li>
         {% endfor %}

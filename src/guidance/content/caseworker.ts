@@ -3,8 +3,7 @@
  * the workspace repo's `.context/deed-poll-admin/job-cards/`, not here). `order` is the draft's page number.
  *
  * The open business questions use the plan's bracketed wording (`docs/plans/20261207-staff-guidance.md`, B1 to B12):
- * a guide holding a B1 list or an unenforced referral rule is `provisional`; the defective-return email says to ask a
- * Team leader (B2); the paper refund route is left out (B4); the email-then-date order is the current one (B7). The
+ * the defective-return email says to ask a Team leader (B2); the paper refund route is left out (B4); the email-then-date order is the current one (B7). The
  * citizen-route and paper-creation instructions are `aat-only` blocks until those flows are released. Cross-references
  * name the other guide's title, because a reader never sees the drafts' page numbers.
  */
@@ -57,7 +56,6 @@ export const CASEWORKER_GUIDES: readonly Guide[] = [
     audience: "staff",
     contexts: ["case-documents"],
     order: 2,
-    provisional: true,
     blocks: [
       {
         kind: "paragraph",
@@ -191,7 +189,6 @@ export const CASEWORKER_GUIDES: readonly Guide[] = [
     audience: "staff",
     contexts: ["case-signature", "case-referrals"],
     order: 5,
-    provisional: true,
     blocks: [
       {
         kind: "paragraph",

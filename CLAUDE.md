@@ -1188,9 +1188,8 @@ several files:
   (`app.test.ts` pins both), and reads nothing from api.
 - **`availability: "aat-only"`** on a guide or a block hides it unless `ENVIRONMENT_NAME` is in
   `AAT_ONLY_ENVIRONMENTS` (an allowlist, as `plain-http.ts`; never `!== "production"`), for flows not yet released
-  (citizen submission, production paper-case creation). **`provisional: true`** draws the "Provisional: not yet
-  approved by the business" tag, and stays on every guide holding an unconfirmed business rule (the plan's B1, B5,
-  B6) until its owner signs off. `GUIDANCE_UNDER_REVIEW` is the banner on every guide until AAT sign-off.
+  (citizen submission, production paper-case creation). The "Provisional" tags were removed on 2026-12-18 at the
+  business's request. `GUIDANCE_UNDER_REVIEW` is the banner on every guide until AAT sign-off.
 - **The case page's "What next?" panel** comes from `nextStepView` (`src/guidance/next-step.ts`): a pending applicant
   confirmation first, then a live referral, then the derived state; Enroled has none, and the panel is absent when the
   user may not read the guide.
