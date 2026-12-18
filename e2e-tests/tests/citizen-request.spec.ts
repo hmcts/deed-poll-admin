@@ -38,7 +38,7 @@ test("a caseworker sees the applicant's request to the court on the case page an
   // Assert: the request sits at the top, in staff wording and the applicant's own words, line breaks kept.
   const casePanel = page.locator("[data-citizen-request]");
   await expect(casePanel.getByRole("heading", { level: 2, name: HEADING })).toBeVisible();
-  await expect(casePanel.getByRole("listitem")).toHaveText(["Non-publication request", "Domestic abuse"]);
+  await expect(casePanel.getByRole("listitem")).toHaveText(["Non-publication request", "Domestic abuse considerations"]);
   await expect(casePanel).toContainText("In their words:");
   await expect(casePanel.locator("[data-citizen-request-details] p")).toHaveText([FIRST_LINE, SECOND_LINE]);
   await expect(casePanel).toContainText("Any evidence they uploaded is on the Documents tab as 'Evidence for a request to the court'.");
@@ -52,7 +52,7 @@ test("a caseworker sees the applicant's request to the court on the case page an
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Refer this case to a Master");
   const formPanel = page.locator("[data-citizen-request]");
   await expect(formPanel.getByRole("heading", { level: 2, name: HEADING })).toBeVisible();
-  await expect(formPanel.getByRole("listitem")).toHaveText(["Non-publication request", "Domestic abuse"]);
+  await expect(formPanel.getByRole("listitem")).toHaveText(["Non-publication request", "Domestic abuse considerations"]);
   await expect(formPanel.getByRole("link", { name: "refer the case" })).toHaveCount(0);
   const reasons = page.getByRole("group", { name: "Why are you referring this case?" });
   await expect(reasons).toBeVisible();

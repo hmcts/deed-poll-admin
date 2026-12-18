@@ -565,7 +565,7 @@ const mismatches = [
   KEEP || awaitingConfirmation === CONFIRMATION_WAIT_DAYS.length
     ? null
     : `expected ${CONFIRMATION_WAIT_DAYS.length} case(s) awaiting confirmation but the filter reports ${awaitingConfirmation}.`,
-  online.displayReference === reference("1", ONLINE_CASE) &&
+  (KEEP || online.displayReference === reference("1", ONLINE_CASE)) &&
   JSON.stringify(online.citizenConsiderations) === JSON.stringify(ONLINE_CONSIDERATIONS.citizenConsiderations) &&
   online.citizenConsiderationDetails === ONLINE_CONSIDERATIONS.citizenConsiderationDetails &&
   online.documents.some((document) => document.documentType?.id === CITIZEN_EVIDENCE_DOCUMENT_TYPE_ID) &&
