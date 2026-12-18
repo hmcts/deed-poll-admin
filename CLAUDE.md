@@ -1233,7 +1233,7 @@ several files:
 ## Citizen court consideration
 
 The online journey asks the applicant "Is there anything you want the court to consider?" (deed-poll-web#150), and api
-publishes the answer on the case detail (plan `docs/plans/20261218-citizen-court-consideration.md`; api#319, **deploy
+publishes the answer on the case detail (plan `docs/plans/completed/20261218-citizen-court-consideration.md`; api#319, **deploy
 api first, then web#150, then this**). Facts that span several files:
 
 - **Null and empty are different answers.** `citizenConsiderations` lists the `ReferralReason` names the applicant

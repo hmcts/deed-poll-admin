@@ -10,7 +10,7 @@
 export const en = {
   heading: "The applicant has asked the court to consider something",
   detailsLabel: "In their words:",
-  notReferredBefore: "Nothing has been referred. If this needs a Master, ",
+  notReferredBefore: "This does not raise a referral by itself. If it needs a Master, ",
   notReferredLink: "refer the case",
   notReferredAfter: ".",
   evidence: "Any evidence they uploaded is on the Documents tab as 'Evidence for a request to the court'."

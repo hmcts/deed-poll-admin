@@ -226,7 +226,7 @@ describe("raise a referral template", () => {
       expect(panel).toBeLessThan(page.indexOf("Why are you referring this case?"));
       expect(page.indexOf("<li>Domestic abuse considerations</li>")).toBeLessThan(page.indexOf("<li>Other</li>"));
       expect(page).toContain("Another &lt;i&gt;line&lt;/i&gt;.");
-      expect(page).toContain("If this needs a Master, refer the case.");
+      expect(page).toContain("If it needs a Master, refer the case.");
       expect(page).not.toContain('href="/deed-polls/case-1/referrals/new"');
     });
 

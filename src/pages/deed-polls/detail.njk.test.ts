@@ -1045,7 +1045,7 @@ describe("case detail template — the applicant's request to the court", () => 
 
     // Assert
     expect(rendered).toContain(
-      'Nothing has been referred. If this needs a Master, <a class="govuk-link" href="/deed-polls/case-1/referrals/new">refer the case</a>.'
+      'This does not raise a referral by itself. If it needs a Master, <a class="govuk-link" href="/deed-polls/case-1/referrals/new">refer the case</a>.'
     );
     expect(rendered).toContain("Any evidence they uploaded is on the Documents tab as &#39;Evidence for a request to the court&#39;.");
   });
@@ -1055,12 +1055,12 @@ describe("case detail template — the applicant's request to the court", () => 
     const rendered = await page([REFERRAL], asked);
 
     // Assert
-    expect(rendered).toContain("Nothing has been referred. If this needs a Master, refer the case.");
+    expect(rendered).toContain("This does not raise a referral by itself. If it needs a Master, refer the case.");
     expect(rendered).not.toContain('href="/deed-polls/case-1/referrals/new"');
   });
 
   it("should not link 'refer the case' when the referrals read failed", async () => {
-    expect(await unavailablePage(asked)).toContain("If this needs a Master, refer the case.");
+    expect(await unavailablePage(asked)).toContain("If it needs a Master, refer the case.");
   });
 
   it.each([

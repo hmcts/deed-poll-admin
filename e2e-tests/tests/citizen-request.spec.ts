@@ -1,6 +1,6 @@
 /**
  * What an online applicant asked the court to consider, end to end in a browser (plan
- * `docs/plans/20261218-citizen-court-consideration.md`, Task 3).
+ * `docs/plans/completed/20261218-citizen-court-consideration.md`, Task 3).
  *
  * One journey: a caseworker opens an online application whose applicant ticked two reasons, sees the request at the
  * top of the case page in staff wording and their own words, follows "refer the case" and finds the same request above

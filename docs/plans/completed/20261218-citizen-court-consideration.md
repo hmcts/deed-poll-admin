@@ -211,3 +211,20 @@ no resubmit). What differed from the plan:
 - An application with unresolved citizen evidence gets a sentence, not an error page, when a Delivery Manager tries to
   delete it.
 - Every validation command green.
+
+## After ralphex (2026-12-18, by hand)
+
+- **ralphex stopped after its first review**, which fixed its findings in `b22441c` and then signalled `TASK_FAILED`
+  instead of starting a second pass, so no external review ran in it. All validation commands were re-run by hand on
+  that result and were green (app 4301, deed-poll 2137, api-client 1790).
+- **e2e, run by hand** (Redis and `deed-poll-idam` started for the run, `yarn idam:users`, this worktree's mock on 3200
+  and app on 3000, ports free first, all stopped afterwards): `yarn test:e2e --workers=1` 56 passed and the new
+  `citizen-request.spec.ts` failed on `aria-allowed-attr: #urgency-2`, govuk-frontend's `aria-expanded` on the urgency
+  radio that `deed-polls.spec.ts` already waives on this form. The spec now waives that rule and element only
+  (`4839066`), and passes.
+- **External review** (Copilot `gpt-6.1-sol`, whole branch against fresh `origin/master`): the spec copy parses equal to
+  the artefact and the recorded delta is accurate. One finding, fixed: decision 4's "Nothing has been referred" would
+  stay on the case page after a caseworker raised a referral. The sentence is now "This does not raise a referral by
+  itself. If it needs a Master, refer the case."
+- **Not done** (the first review's minor items, left as judged): no handler test pins the `citizenRequest`/`referHref`
+  values `[id].ts` and `referrals/new.ts` pass (the template tests and the e2e journey cover what is drawn).

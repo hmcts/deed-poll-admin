@@ -1,5 +1,5 @@
 /**
- * What the applicant asked the court to consider online (api#319; plan `docs/plans/20261218-citizen-court-consideration.md`),
+ * What the applicant asked the court to consider online (api#319; plan `docs/plans/completed/20261218-citizen-court-consideration.md`),
  * as the case page and the raise-a-referral page draw it.
  *
  * **Flag only** (Steve, 2026-12-17): api raises no referral, and this decides nothing. It exists so the request cannot be
