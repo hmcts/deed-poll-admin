@@ -71,6 +71,7 @@ import type { Request, Response } from "express";
 import { deletionConfirmationPath } from "../../application-deletion/paths.js";
 import { callerFromRequest, userFromRequest } from "../../auth/current-user.js";
 import { casePath } from "../../case-path.js";
+import { citizenRequestPanel } from "../../citizen-request/panel.js";
 import { documentDeletionConfirmationPath } from "../../document-deletion/paths.js";
 import { caseViewerScope, documentPaths } from "../../document-viewer/context.js";
 import { forLog } from "../../for-log.js";
@@ -266,6 +267,9 @@ export const GET = async (req: Request, res: Response) => {
     pageHeading: found.displayReference,
     case: found,
     awaitingConfirmation: requestedOn === null ? "" : content.awaitingConfirmationFor(requestedOn),
+    // What the applicant asked the court to consider online, off the case like the sentence above. "refer the case"
+    // links only where the Referrals panel offers raising one, so the panel never offers what the page withholds.
+    citizenRequest: citizenRequestPanel(found, res.locals.locale, referralsView.offerRaise ? `${casePath(found.id)}/referrals/new` : null),
     // The staff guide for where the case is now (`src/guidance/next-step.ts`), null when none applies or this user may
     // not read it. English only, like every guidance string. A failed referrals read leaves the state to decide.
     nextStep: nextStepView(user, { state: found.state, referrals, awaitingConfirmationSince: found.awaitingConfirmationSince }, currentPath(req)),

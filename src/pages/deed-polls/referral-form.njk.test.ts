@@ -203,4 +203,74 @@ describe("raise a referral template", () => {
 
     expect(page.indexOf("govuk-error-summary")).toBeLessThan(page.indexOf("<h1"));
   });
+
+  describe("the applicant's request to the court", () => {
+    const asked = {
+      ...found,
+      citizenConsiderations: ["DomesticAbuse", "Other"],
+      citizenConsiderationDetails: "A synthetic line.\nAnother <i>line</i>."
+    };
+
+    it("should draw the request above the reasons question, without a link to this same page", async () => {
+      // Arrange
+      vi.mocked(findDeedPoll).mockResolvedValue(asked as never);
+      const res = pageResponse();
+
+      // Act
+      await GET(request(), res);
+      const page = html(res.render.mock.calls[0][1]);
+
+      // Assert
+      const panel = page.indexOf("The applicant has asked the court to consider something");
+      expect(panel).toBeGreaterThan(-1);
+      expect(panel).toBeLessThan(page.indexOf("Why are you referring this case?"));
+      expect(page.indexOf("<li>Domestic abuse considerations</li>")).toBeLessThan(page.indexOf("<li>Other</li>"));
+      expect(page).toContain("Another &lt;i&gt;line&lt;/i&gt;.");
+      expect(page).toContain("If this needs a Master, refer the case.");
+      expect(page).not.toContain('href="/deed-polls/case-1/referrals/new"');
+    });
+
+    it("should leave the form as it was: nothing ticked and the notes empty", async () => {
+      // Arrange
+      vi.mocked(findDeedPoll).mockResolvedValue(asked as never);
+      const res = pageResponse();
+
+      // Act
+      await GET(request(), res);
+      const page = html(res.render.mock.calls[0][1]);
+
+      // Assert
+      const start = page.indexOf('action="/deed-polls/case-1/referrals/new"');
+      const form = page.slice(start, page.indexOf("</form>", start));
+      expect(form).not.toContain("checked");
+      expect(form).toMatch(/<textarea[^>]*name="notes"[^>]*><\/textarea>/);
+      expect(form).not.toContain("A synthetic line.");
+    });
+
+    it("should keep the request on a refused POST, from the read that re-render already makes", async () => {
+      // Arrange
+      vi.mocked(findDeedPoll).mockResolvedValue(asked as never);
+      const res = pageResponse();
+
+      // Act
+      await POST(request({ reasons: [] }), res);
+      const page = html(res.render.mock.calls[0][1]);
+
+      // Assert
+      expect(findDeedPoll).toHaveBeenCalledTimes(1);
+      expect(page).toContain("The applicant has asked the court to consider something");
+    });
+
+    it("should draw nothing when the applicant asked for nothing", async () => {
+      // Arrange
+      vi.mocked(findDeedPoll).mockResolvedValue({ ...found, citizenConsiderations: [] } as never);
+      const res = pageResponse();
+
+      // Act
+      await GET(request(), res);
+
+      // Assert
+      expect(html(res.render.mock.calls[0][1])).not.toContain("data-citizen-request");
+    });
+  });
 });

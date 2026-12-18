@@ -18,6 +18,8 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { findCaseEmails, findDeedPoll, findReferrals } from "@hmcts/deed-poll";
+import axe from "axe-core";
+import { JSDOM } from "jsdom";
 import nunjucks from "nunjucks";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { type PageRequestOptions, pageRequest, pageResponse } from "../../express-doubles.js";
@@ -991,3 +993,115 @@ describe("case detail template — the what next panel", () => {
     expect(await nextStepPage("none", found)).not.toContain("What next?");
   });
 });
+
+describe("case detail template — the applicant's request to the court", () => {
+  const asked = {
+    ...found,
+    citizenConsiderations: ["NonPublication", "DomesticAbuse"],
+    citizenConsiderationDetails: "A synthetic first line.\nA <b>second</b> line & more."
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    process.env.NODE_ENV = "test";
+    vi.mocked(findCaseEmails).mockResolvedValue(CASE_EMAILS as never);
+  });
+
+  it("should draw the request as inset text below the header and before What next?", async () => {
+    // Act
+    const rendered = await page([], asked);
+
+    // Assert
+    const panel = rendered.indexOf("The applicant has asked the court to consider something");
+    expect(panel).toBeGreaterThan(rendered.indexOf("govuk-summary-list"));
+    expect(panel).toBeLessThan(rendered.indexOf("govuk-tabs"));
+    expect(rendered).toMatch(/<div class="govuk-inset-text"[^>]*data-citizen-request/);
+  });
+
+  it("should list the reasons in api's order, in the staff wording", async () => {
+    // Act
+    const rendered = await page([], { ...asked, citizenConsiderations: ["Other", "NonPublication"] });
+
+    // Assert
+    const other = rendered.indexOf("<li>Other</li>");
+    expect(other).toBeGreaterThan(-1);
+    expect(rendered.indexOf("<li>Non-publication request</li>")).toBeGreaterThan(other);
+  });
+
+  it("should escape the applicant's words and keep each line as its own paragraph", async () => {
+    // Act
+    const rendered = await page([], asked);
+
+    // Assert
+    expect(rendered).toContain("In their words:");
+    expect(rendered).toContain('<p class="govuk-body govuk-!-margin-bottom-1">A synthetic first line.</p>');
+    expect(rendered).toContain('<p class="govuk-body govuk-!-margin-bottom-1">A &lt;b&gt;second&lt;/b&gt; line &amp; more.</p>');
+    expect(rendered).not.toContain("<b>second</b>");
+  });
+
+  it("should link 'refer the case' to the raise-a-referral page while the Referrals panel offers it", async () => {
+    // Act
+    const rendered = await page([], asked);
+
+    // Assert
+    expect(rendered).toContain(
+      'Nothing has been referred. If this needs a Master, <a class="govuk-link" href="/deed-polls/case-1/referrals/new">refer the case</a>.'
+    );
+    expect(rendered).toContain("Any evidence they uploaded is on the Documents tab as &#39;Evidence for a request to the court&#39;.");
+  });
+
+  it("should not link 'refer the case' while a referral is live, because the page offers no raise then", async () => {
+    // Act
+    const rendered = await page([REFERRAL], asked);
+
+    // Assert
+    expect(rendered).toContain("Nothing has been referred. If this needs a Master, refer the case.");
+    expect(rendered).not.toContain('href="/deed-polls/case-1/referrals/new"');
+  });
+
+  it("should not link 'refer the case' when the referrals read failed", async () => {
+    expect(await unavailablePage(asked)).toContain("If this needs a Master, refer the case.");
+  });
+
+  it.each([
+    ["never asked", { citizenConsiderations: null, citizenConsiderationDetails: null }],
+    ["asked for nothing", { citizenConsiderations: [], citizenConsiderationDetails: null }],
+    ["from an api that does not send the fields", {}]
+  ])("should draw nothing when the applicant was %s", async (_label, fields) => {
+    // Act
+    const rendered = await page([], { ...found, ...fields });
+
+    // Assert
+    expect(rendered).not.toContain("data-citizen-request");
+    expect(rendered).not.toContain("asked the court to consider");
+  });
+
+  it("should leave out 'In their words' when a reason came with no words", async () => {
+    const rendered = await page([], { ...asked, citizenConsiderationDetails: null });
+
+    expect(rendered).toContain("<li>Domestic abuse considerations</li>");
+    expect(rendered).not.toContain("In their words:");
+  });
+
+  // axe-core over jsdom is slow under coverage instrumentation; see management-information/index.njk.test.ts.
+  it("should have no axe violations with the request drawn", { timeout: 30_000 }, async () => {
+    expect(await axeViolations(await page([], asked))).toEqual([]);
+  });
+});
+
+/**
+ * axe-core over the page's main content in jsdom, as `management-information/index.njk.test.ts` runs it. The layout's
+ * shared strings are not loaded here, so the header and footer are left to the browser suite, as is colour contrast,
+ * which jsdom cannot compute without layout.
+ */
+async function axeViolations(markup: string): Promise<{ id: string; nodes: string[] }[]> {
+  const dom = new JSDOM(markup, { runScripts: "outside-only" });
+  dom.window.eval(axe.source);
+  const main = dom.window.document.getElementById("main-content");
+  if (!main) throw new Error("no main-content");
+  const results = await (dom.window as unknown as { axe: typeof axe }).axe.run(main, {
+    rules: { "color-contrast": { enabled: false } }
+  });
+  dom.window.close();
+  return results.violations.map((each) => ({ id: each.id, nodes: each.nodes.map((node) => node.html) }));
+}

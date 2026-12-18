@@ -165,11 +165,26 @@ subset of `REFERRAL_REASON`. What differed from the plan:
 - Test counts: deed-poll-api-client 1,781 → 1,790; every other package unchanged (app 4,282, deed-poll 2,125).
 
 ### Task 2: The panel on the case page and the raise-a-referral page
-- [ ] Decisions 4 and 5: the pure builder with its unit tests (null, empty, each reason, multi-line text, text with
+- [x] Decisions 4 and 5: the pure builder with its unit tests (null, empty, each reason, multi-line text, text with
   markup characters shown escaped), the partial, and both pages.
-- [ ] Template tests, in `testing.md`'s spread order: the panel draws only for a non-empty list, lists the labels in
+- [x] Template tests, in `testing.md`'s spread order: the panel draws only for a non-empty list, lists the labels in
   api's order, escapes the text and keeps its line breaks, and the referral form's controls are unchanged (nothing
   ticked, `notes` empty). Axe over the case page in jsdom, as `management-information/index.njk.test.ts` does.
+
+Done as: `buildCitizenRequest` (`libs/deed-poll/src/referrals/citizen-request.ts`, exported) returns null for a null,
+absent or empty list, or `{ reasons, detailLines }`: the labels from `REFERRAL_REASON_LABEL` in the order api sent them,
+and the applicant's words split at each line break, trimmed, with blank lines dropped. The template draws one escaped
+paragraph per line, so the line breaks survive with no `| safe`. The words follow the direction notice's shape:
+`src/citizen-request/content.ts` (`en`, `cy` mirroring it) and `panel.ts` (`citizenRequestPanel(record, locale,
+referHref)`), so both pages share one copy, and `src/citizen-request` is added to the Welsh extractor's `INCLUDE`. The
+partial `deed-polls/citizen-request.njk` is a `govukInsetText` (`data-citizen-request`). What differed from the plan:
+- **"refer the case" links only on the case page, and only when `referrals.offerRaise`**, so the panel offers no raise
+  while a referral is live or the referrals read failed. On the raise-a-referral page it is plain text, since the page
+  is the link's target. The sentence "Nothing has been referred" stays fixed, as Decision 4 says, although it is not
+  strictly true of a case with a live referral raised by staff. Worth a wording check with the business.
+- "In their words:" is drawn only when a reason came with words.
+- The raise page reads the case it already reads on every render (GET and a refused POST), so no read was added.
+- Test counts: deed-poll 2,125 → 2,137; app 4,282 → 4,297; deed-poll-api-client 1,790 unchanged.
 
 ### Task 3: Application deletion, e2e spec and docs
 - [ ] Decision 6 in `delete.ts` and its tests.

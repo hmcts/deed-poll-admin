@@ -45,6 +45,7 @@ import {
 import type { Request, Response } from "express";
 import { callerFromRequest } from "../../../../auth/current-user.js";
 import { casePath } from "../../../../case-path.js";
+import { citizenRequestPanel } from "../../../../citizen-request/panel.js";
 import { forLog } from "../../../../for-log.js";
 import { pathSegment } from "../../../../path-segment.js";
 
@@ -251,6 +252,9 @@ async function render(req: Request, res: Response, values: Record<string, unknow
 
   res.render("deed-polls/referral-form", {
     case: found,
+    // Off the case this page already reads, and no link: this is the page "refer the case" would lead to. It changes
+    // nothing below it, so no reason is ticked and nothing is copied into the notes (flag only, plan Decision 5).
+    citizenRequest: citizenRequestPanel(found, res.locals.locale, null),
     values,
     // Built here rather than in the template so the checked state is computed once, in something testable.
     // The labels are this repo's; the values are api's enum members and go on the wire unchanged.
