@@ -15,7 +15,7 @@ import { DEPLOYED_STACK_SKIP_REASON, RUNS_AGAINST_DEPLOYED_STACK, signInAsCasewo
 
 const MOCK = "http://localhost:3224";
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
-const UNDER_REVIEW = "This guidance is being tested with caseworkers.";
+const UNDER_REVIEW = "Tell your Team leader if something does not match what you do.";
 
 test.skip(RUNS_AGAINST_DEPLOYED_STACK, DEPLOYED_STACK_SKIP_REASON);
 

@@ -11,7 +11,7 @@ import type { Guide, GuideBlock, GuideContext } from "./guide.js";
 import { returnPath } from "./return-path.js";
 
 /** Removed after AAT sign-off (plan Task 8). */
-export const GUIDANCE_UNDER_REVIEW = "This guidance is being tested with caseworkers. Tell your Team leader if something does not match what you do.";
+export const GUIDANCE_UNDER_REVIEW = "Tell your Team leader if something does not match what you do.";
 
 export const GUIDANCE_PATH = "/guidance";
 
