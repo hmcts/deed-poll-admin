@@ -32,6 +32,8 @@ const REFUSAL_WORDS: Record<RefusalCode, string> = {
   RETAINED_PERMANENTLY: "This application is marked to be kept permanently and cannot be deleted.",
   GAZETTE_EVIDENCE: "This application is part of Gazette publication audit evidence and cannot be deleted.",
   RETAINED_DEED_PAYLOAD: "This application has a deed whose storage is not yet settled. Resolve its document storage outcome before deleting the application.",
+  CITIZEN_EVIDENCE_UNRESOLVED:
+    "This application has evidence the applicant uploaded online that is not yet attached to it. Wait for it to be attached, or resolve it if it needs attention, before deleting the application.",
   RETAINED_STAGED_UPLOADS:
     "This application has staged uploads that are not yet settled. Remove unpromoted uploads or resolve their storage outcome before deleting the application.",
   DOCUMENT_STORAGE_UNRESOLVED: "A document on this application has an upload that is not yet settled. Resolve it before deleting the application.",

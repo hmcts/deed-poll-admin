@@ -318,6 +318,15 @@ const SEEDABLE_CASE = WIRE_SCHEMAS.SavedCaseResponse.extend({ readOnlyFields: WI
 const FEE_REFERENCE_REFUSAL = "The fee reference of an online application is its GOV.UK Pay payment ID and cannot be changed.";
 
 /**
+ * The applicant's own answers (api#319, `OnlineCaseFields.CITIZEN_ANSWERS`): read-only on every case, because citizen
+ * submit is their one writer, so a staff create or patch naming either is a 400 on that field whatever its value.
+ */
+const CITIZEN_ANSWERS = ["citizenConsiderations", "citizenConsiderationDetails"] as const;
+
+/** api#319's sentence for a staff write naming a citizen answer (`OnlineCaseFields.CITIZEN_ANSWER_REFUSAL`). */
+const CITIZEN_ANSWER_REFUSAL = "This is the applicant's own answer from their online application and cannot be changed.";
+
+/**
  * The one field `POST /__mock/referrals/{id}/confirmation-request` accepts, coerced the same way.
  *
  * Picked off the referral schema rather than restated, for the reason `SEEDABLE_CASE` is the saved-case
@@ -987,7 +996,10 @@ export function createMockApi(options: MockApiOptions = {}): MockApi {
   }
 
   async function createCase(req: IncomingMessage, res: ServerResponse): Promise<void> {
-    const parsed = WIRE_SCHEMAS.CreateCaseRequest.safeParse(await readJsonBody(req));
+    const body = await readJsonBody(req);
+    const citizenAnswerErrors = citizenAnswersNamed(body);
+    if (citizenAnswerErrors.length > 0) return send(res, 400, { error: "Request body is not valid", errors: citizenAnswerErrors });
+    const parsed = WIRE_SCHEMAS.CreateCaseRequest.safeParse(body);
     if (!parsed.success) return send(res, 400, fieldErrorsFrom(parsed.error.issues));
     if (MOCK_SCENARIOS[scenario].caseWrite === "reject") return send(res, 400, MOCK_WRITE_REJECTION);
 
@@ -1045,7 +1057,10 @@ export function createMockApi(options: MockApiOptions = {}): MockApi {
   }
 
   async function patchCase(req: IncomingMessage, res: ServerResponse, record: MockCase): Promise<void> {
-    const parsed = WIRE_SCHEMAS.UpdateCaseRequest.safeParse(await readJsonBody(req));
+    const body = await readJsonBody(req);
+    const citizenAnswerErrors = citizenAnswersNamed(body);
+    if (citizenAnswerErrors.length > 0) return send(res, 400, { error: "Request body is not valid", errors: citizenAnswerErrors });
+    const parsed = WIRE_SCHEMAS.UpdateCaseRequest.safeParse(body);
     if (!parsed.success) return send(res, 400, fieldErrorsFrom(parsed.error.issues));
     if (MOCK_SCENARIOS[scenario].caseWrite === "reject") return send(res, 400, MOCK_WRITE_REJECTION);
     const readOnlyError = readOnlyFieldError(record, parsed.data);
@@ -2855,6 +2870,16 @@ function readOnlyFieldError(record: MockCase, patch: Record<string, unknown>): {
 }
 
 /**
+ * api#319's refusal (`OnlineCaseFields.named`), checked on the raw body before it is parsed, as api's
+ * `DeedPollSchemas` does: the request schemas do not carry the two fields, so a parse would strip them and answer 200
+ * over an edit that was never made.
+ */
+function citizenAnswersNamed(body: unknown): { field: string; message: string }[] {
+  if (typeof body !== "object" || body === null) return [];
+  return CITIZEN_ANSWERS.filter((field) => Object.hasOwn(body, field)).map((field) => ({ field, message: CITIZEN_ANSWER_REFUSAL }));
+}
+
+/**
  * api's two write-path gates on an update: Publish to London Gazette = No clears the notice date, and a type
  * that hides the minor-only fields (Adult, Adult Transgender, Relinquishment) clears all four.
  */
@@ -3025,7 +3050,8 @@ function toDetail(record: MockCase): unknown {
   return {
     ...(toSaved(record) as object),
     gazetteWithheld: gazetteWithheldFor(record.type, record),
-    readOnlyFields: record.readOnlyFields ?? [],
+    // api#319: the citizen's answers are listed on every case, after anything seeded (the online Fee reference).
+    readOnlyFields: [...(record.readOnlyFields ?? []).filter((field) => !(CITIZEN_ANSWERS as readonly string[]).includes(field)), ...CITIZEN_ANSWERS],
     notes: record.notes.map(toWireNote),
     witnesses: record.witnesses.map(toWireWitness),
     documents: record.documents.map(toWireDocument)

@@ -99,6 +99,8 @@ const en = {
   RETAINED_PERMANENTLY: "The application is marked to be kept permanently, so it cannot be deleted.",
   GAZETTE_EVIDENCE: "The application has been sent to the London Gazette, so it cannot be deleted.",
   RETAINED_DEED_PAYLOAD: "The application holds deed records that must be kept, so it cannot be deleted.",
+  CITIZEN_EVIDENCE_UNRESOLVED:
+    "Evidence the applicant uploaded online has not finished being added to the application, so it cannot be deleted yet. Try again later.",
   RETAINED_STAGED_UPLOADS: "The application has documents that must be kept, so it cannot be deleted.",
   DOCUMENT_STORAGE_UNRESOLVED: "A document on the application has not finished uploading, so it cannot be deleted yet. Try again later.",
   DOCUMENT_DELETION_UNRESOLVED:
@@ -120,6 +122,7 @@ const REFUSAL_CODES = [
   "RETAINED_PERMANENTLY",
   "GAZETTE_EVIDENCE",
   "RETAINED_DEED_PAYLOAD",
+  "CITIZEN_EVIDENCE_UNRESOLVED",
   "RETAINED_STAGED_UPLOADS",
   "DOCUMENT_STORAGE_UNRESOLVED",
   "DOCUMENT_DELETION_UNRESOLVED",

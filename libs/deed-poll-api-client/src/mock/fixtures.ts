@@ -76,10 +76,16 @@ export const MOCK_WRITE_REJECTION = {
  * upload form has something to filter by. The integers are Dynamics option-set values — 1-4 for marital
  * status, 1-6 for case type — matching what api publishes.
  */
+/** api's fixed id for "Evidence for a request to the court" (V69), the same in every environment. */
+export const CITIZEN_EVIDENCE_DOCUMENT_TYPE_ID = "052f5cf9-2a97-50d6-b868-26956c12dfdf";
+
 export const MOCK_DOCUMENT_TYPES: readonly WireDocumentType[] = [
   { id: "11111111-1111-4111-8111-111111111111", name: "Birth certificate", applicableMaritalStatuses: [1, 2, 3, 4], applicableTypes: [1, 2, 3, 4, 5, 6] },
   { id: "22222222-2222-4222-8222-222222222222", name: "Marriage certificate", applicableMaritalStatuses: [2, 3, 4], applicableTypes: [1, 2] },
-  { id: "33333333-3333-4333-8333-333333333333", name: "Passport", applicableMaritalStatuses: [1, 2, 3, 4], applicableTypes: [1, 2, 3, 4, 5, 6] }
+  { id: "33333333-3333-4333-8333-333333333333", name: "Passport", applicableMaritalStatuses: [1, 2, 3, 4], applicableTypes: [1, 2, 3, 4, 5, 6] },
+  // api's V69 row, under its fixed id; empty lists mean any case type and marital status. What an applicant uploads
+  // beside a request to the court arrives under it (api#319).
+  { id: CITIZEN_EVIDENCE_DOCUMENT_TYPE_ID, name: "Evidence for a request to the court", applicableMaritalStatuses: [], applicableTypes: [] }
 ];
 
 /**
