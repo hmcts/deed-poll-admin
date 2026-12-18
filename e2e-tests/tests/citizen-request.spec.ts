@@ -21,6 +21,9 @@ const MOCK_API_URL = process.env.DEED_POLL_API_URL ?? "http://localhost:3200";
 const HEADING = "The applicant has asked the court to consider something";
 const FIRST_LINE = "Please do not publish my old name.";
 const SECOND_LINE = "My former partner must not be able to find me.";
+// govuk-frontend sets `aria-expanded` on the urgency radio that owns a reveal, which axe reports as aria-allowed-attr;
+// waived by rule and element as `deed-polls.spec.ts` waives it on this same form (see `referral-form.njk`).
+const UPSTREAM_RADIO_REVEAL = ["aria-allowed-attr: #urgency-2"];
 
 test.skip(RUNS_AGAINST_DEPLOYED_STACK, DEPLOYED_STACK_SKIP_REASON);
 
@@ -63,7 +66,7 @@ test("a caseworker sees the applicant's request to the court on the case page an
   expect(await boxes.count()).toBeGreaterThan(0);
   for (const box of await boxes.all()) await expect(box).not.toBeChecked();
   await expect(page.locator("main #notes")).toHaveValue("");
-  await expectNoAccessibilityViolations(page);
+  await expectNoAccessibilityViolations(page, UPSTREAM_RADIO_REVEAL);
 
   // Welsh: the panel renders in the cy locale (its copy mirrors English until translated).
   const languageToggle = page.locator(".language");
@@ -93,8 +96,9 @@ async function onlineApplicationWithRequest(request: APIRequestContext): Promise
 }
 
 /** The WCAG scope every other journey checks, reported as `id: selector` so a failure names the element. */
-async function expectNoAccessibilityViolations(page: Page): Promise<void> {
+async function expectNoAccessibilityViolations(page: Page, waived: readonly string[] = []): Promise<void> {
   const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  const found = results.violations.flatMap((violation) => violation.nodes.map((node) => `${violation.id}: ${node.target}`));
 
-  expect(results.violations.flatMap((violation) => violation.nodes.map((node) => `${violation.id}: ${node.target}`))).toEqual([]);
+  expect(found.filter((violation) => !waived.includes(violation))).toEqual([]);
 }
