@@ -1,0 +1,156 @@
+# Plan: show staff what the applicant asked the court to consider (admin half)
+
+## Overview
+
+The online journey now asks the applicant "Is there anything you want the court to consider?" (deed-poll-web#150).
+deed-poll-api#319 stores the answer on the case and publishes it on the case detail and saved-case responses:
+
+- `citizenConsiderations`: the referral reasons the applicant ticked, as `ReferralReason` names drawn from
+  `NonPublication`, `DomesticAbuse`, `SeparatedOrEstranged`, `DeclarantRequirementsNotMet` and `Other`. **Null**
+  means the applicant was never asked (a paper or staff-created case, or an online application submitted before the
+  question). **Empty** means they answered that there is nothing to consider.
+- `citizenConsiderationDetails`: their own words, at most 1,000 characters. Null unless a reason was ticked.
+- Uploaded evidence arrives as case documents under the new type "Evidence for a request to the court".
+
+**Steve, 2026-12-17: "flag only".** Nothing is decided for the caseworker. api raises no referral and changes no
+Gazette or referral field. Admin's job is to make the request **impossible to miss**, on the case page and on the
+raise-a-referral page, so a caseworker refers the case when it needs it. This plan pre-ticks nothing and copies
+nothing into a form.
+
+## Context
+
+| What | Where |
+|---|---|
+| Rules | `CLAUDE.md`, read first, especially "No data access layer", "Direction notice", "Citizen fee" (the precedent for an api-published fact on an online case), "Application deletion", "Case edit form saves"; `.claude/rules/backend.md`, `frontend.md`, `testing.md` (template test order), `e2e-testing.md` |
+| Precedent plan | `docs/plans/completed/20261209-citizen-fee-setting.md` (spec refresh, `SPEC-PROVENANCE.md`, `deferred-contract.json`, wire, mock, seed) |
+| The api half | deed-poll-api `docs/plans/completed/20261217-citizen-court-consideration.md` (api#319, branch head `434dc5c9`) |
+| Spec | already generated from api#319's head: `/Users/steve.newman/Documents/GitHub/deed-poll-admin-workspace/cft-workspace/.context/specs/deed-poll-api-434dc5c9.json` (raw SHA-256 `e506044aaa5ea05944ea0d57c3e191cc9c067085508f5cfbc7b0c448c7a634d1`, 211,022 bytes). **Do not run the api's build.** |
+| Adapter | `libs/deed-poll-api-client/openapi.json`, `SPEC-PROVENANCE.md`, `src/api/wire.ts` (`CaseDetailResponse`/`SavedCaseResponse` schemas ~L435, `DELETION_REFUSAL_CODE` ~L1598), `src/api/contract.test.ts`, `src/api/deferred-contract.json` |
+| Mock and seed | `libs/deed-poll-api-client/src/mock/server.ts` (`SEEDABLE_CASE`, the Fee reference refusal ~L2853), `scripts/seed-local-cases.mjs` (KBDP2026-1010, the seeded online application) |
+| Case page | `src/pages/deed-polls/[id].ts` and `src/pages/deed-polls/detail.njk` (the `awaitingConfirmation` inset text below the header is the placement pattern), `detail.njk.test.ts` |
+| Raise a referral | `src/pages/deed-polls/[id]/referrals/new.ts` and `src/pages/deed-polls/referral-form.njk`, `referral-form.njk.test.ts` |
+| Reason labels | `libs/deed-poll/src/referrals/referrals-view.ts` (`REFERRAL_REASON_LABEL`, the staff wording api's `label()` matches) |
+| Application deletion | `src/pages/deed-polls/[id]/delete.ts` (`en` sentences per refusal code, `REFUSAL_CODES`), `delete.test.ts` |
+
+## Decisions (implement these, do not revisit)
+
+1. **Refresh `openapi.json` wholesale from the spec above**, recorded in `SPEC-PROVENANCE.md` as the fee plan did:
+   source, date, hash, how it was made, and the parsed delta against the current copy. The delta is larger than this
+   feature because admin's copy predates api#315 (citizen evidence) and the citizen dashboard. Measured on 2026-12-18:
+   - **Four operations added:** `POST /caseworker/citizen-evidence/{id}/retry` and the three citizen document
+     operations (`GET`/`POST /citizen/applications/{id}/documents`, `DELETE …/{documentId}`).
+   - **Five schemas added:** `CitizenDocumentResponse`, `CitizenEvidenceError`, `CitizenEvidenceResponse`,
+     `CitizenNextStep`, `DocumentError`.
+   - **Six schemas changed:**
+     - `CaseDetailResponse` and `SavedCaseResponse` gain the two fields.
+     - `CaseDetailResponse.readOnlyFields`'s description now always names them.
+     - `DeletionError.code` gains `CITIZEN_EVIDENCE_UNRESOLVED`.
+     - `DraftError.code` gains `HOLDS_PAYMENT`.
+     - `ApplicationResponse` and `ApplicationSummaryResponse` change.
+   - **Five operations changed** (descriptions and responses, including application deletion's 409).
+   - **Nothing removed.**
+
+   Every added operation and schema admin does not call is **deferred**: pinned whole in `deferred-contract.json`,
+   never called or mocked. The staff retry screen is its own later plan. Recompute the delta yourself and record what
+   you measured, not this list, if they differ.
+2. **`citizenConsiderations` and `citizenConsiderationDetails` are `.nullish()` on the wire.** That covers an api without
+   #319, and a spec that types the array as non-null while api sends `null`. The array's members are
+   `z.enum` of the five reasons in api's order, pinned by `contract.test.ts`. Admin reads absent and null alike: there
+   is no request to show.
+3. **Neither field is in admin's field catalogue or any edit tab.** Nothing can write them, and api lists them in
+   `readOnlyFields` anyway. The edit form, saved queries and the case list are unchanged. The mock refuses a PATCH or
+   create naming either, with a 400 on that field in api's words, as it refuses a changed Fee reference.
+4. **The case page shows the request directly below the header**, beside the `awaitingConfirmation` inset (before
+   "What next?"), and only when `citizenConsiderations` is a non-empty list.
+   - It is a `govukInsetText` holding an `h2` "The applicant has asked the court to consider something".
+   - Below the heading, the reasons as a list in api's order, using `REFERRAL_REASON_LABEL` (the staff wording,
+     e.g. "Non-publication request"). Do not restate the labels.
+   - Then "In their words:" and the details, escaped, with line breaks kept (`white-space: pre-line` via an existing
+     GOV.UK-compatible class, or split into paragraphs; no `| safe` on applicant text).
+   - Then the sentence "Nothing has been referred. If this needs a Master, refer the case." The words "refer the case"
+     link to the raise-a-referral page, and the link appears only where the page already offers that action.
+   - Then "Any evidence they uploaded is on the Documents tab as 'Evidence for a request to the court'." This sentence
+     is fixed text: the page does not count the documents.
+   - An empty list (they said nothing) and null show nothing. Building the panel is a pure function in
+     `libs/deed-poll` (for example `buildCitizenRequest(record)`), unit-tested, returning null or the panel's model.
+     The template only draws it.
+5. **The raise-a-referral page shows the same panel** above "Why are you referring this case?", from the case the page
+   already reads (or one read on GET, if it reads none today, but never an extra read on POST beyond what a refused
+   POST already does). It does not change the form: no box pre-ticked, nothing copied into `notes`. One partial
+   (`deed-polls/citizen-request.njk`) draws the panel on both pages.
+6. **Application deletion gains `CITIZEN_EVIDENCE_UNRESOLVED`**, which api#315 already sends: "Evidence the applicant
+   uploaded online has not finished being added to the application, so it cannot be deleted yet. Try again later."
+   Add it to `en`, to `REFUSAL_CODES` and to the wire's `DELETION_REFUSAL_CODE` in api's order. `delete.test.ts` already
+   pins the list to api's vocabulary.
+7. **The mock and seed.**
+   - The mock stores and returns both fields like any case data, defaulting to absent.
+   - `yarn mock:seed` gives KBDP2026-1010, the seeded online application, `citizenConsiderations:
+     ["NonPublication", "DomesticAbuse"]`, a two-line synthetic `citizenConsiderationDetails`, and one supporting
+     document under "Evidence for a request to the court".
+   - Add that document type to the mock's document types if it is not already listed. Use api's fixed id
+     `052f5cf9-2a97-50d6-b868-26956c12dfdf` and any case type.
+8. **Copy:** `en`, with `cy` mirroring it (the app's convention, so `yarn welsh:check` lists it for translation).
+9. **Unchanged:** the judicial views (api does not send the fields there), the Gazette pages, the case list, MI and
+   emails. Deploy order is api#319, then web#150, then this.
+
+## Out of scope
+
+Pre-ticking referral reasons or pre-filling notes from the applicant's answer; a case-list tag or filter (api publishes
+the fields on the detail only); the citizen evidence retry screen; Welsh translation.
+
+## Development Approach
+
+- One task at a time, in order. Commit after each, with a message naming the task.
+- Run the validation commands in the **foreground**, one at a time; never a bare `yarn test` (see `CLAUDE.md`), turbo
+  with `--concurrency=1`, and check lint's exit code.
+- Do not move `dist/` aside or clear the turbo cache by hand; use `--force` as below.
+- Do not start servers or containers. Redis is already running for the session suites; if it is not, stop and record
+  it. e2e is run by hand after the plan, not by this plan.
+- Test data is synthetic. Never log case data.
+- After each task, add a **`Done as:`** note recording what differed from the plan and any test count change.
+
+## Validation Commands
+
+Run from this repository root, **in the foreground**, one at a time. They must be green after every task.
+
+```bash
+yarn lint
+yarn build
+REDIS_URL=redis://127.0.0.1:6379 yarn turbo test test:app --concurrency=1 --force
+git diff --check
+```
+
+## Implementation Steps
+
+### Task 0: Baseline
+- [ ] Run every validation command on this worktree (fresh `origin/master` plus the plan commit) and record that each is
+  green and the test counts. If any is red, stop and report it.
+
+### Task 1: Spec, wire, deferred contract, mock
+- [ ] Decisions 1, 2, 3 and 6's wire half: `openapi.json` (2-space JSON, then Biome, parsed equal to the raw artefact),
+  `SPEC-PROVENANCE.md`, `deferred-contract.json`, `wire.ts`, `contract.test.ts`.
+- [ ] Decision 7: the mock and the seed; mock tests for the fields' read-back, the PATCH/create refusal and the seed.
+
+### Task 2: The panel on the case page and the raise-a-referral page
+- [ ] Decisions 4 and 5: the pure builder with its unit tests (null, empty, each reason, multi-line text, text with
+  markup characters shown escaped), the partial, and both pages.
+- [ ] Template tests, in `testing.md`'s spread order: the panel draws only for a non-empty list, lists the labels in
+  api's order, escapes the text and keeps its line breaks, and the referral form's controls are unchanged (nothing
+  ticked, `notes` empty). Axe over the case page in jsdom, as `management-information/index.njk.test.ts` does.
+
+### Task 3: Application deletion, e2e spec and docs
+- [ ] Decision 6 in `delete.ts` and its tests.
+- [ ] One e2e spec (`e2e-tests/tests/citizen-request.spec.ts`): a caseworker opens the seeded KBDP2026-1010, sees the
+  panel and its reasons, follows "refer the case" and sees the panel above an unticked reasons list; axe on both
+  pages. Write it; do not run it (it is run by hand after the plan).
+- [ ] `CLAUDE.md`: a short "Citizen court consideration" section (what the fields mean, null versus empty, flag only,
+  where the panel is drawn and from which builder, the deletion code, the deferred operations, deploy order).
+
+## Success criteria
+
+- A case whose applicant ticked a reason shows the request, in staff wording and their own words, at the top of the
+  case page and on the raise-a-referral page. A case with none, or never asked, shows nothing.
+- Nothing is pre-filled, nothing is written, and the edit form is unchanged.
+- An application with unresolved citizen evidence gets a sentence, not an error page, when a Delivery Manager tries to
+  delete it.
+- Every validation command green.
