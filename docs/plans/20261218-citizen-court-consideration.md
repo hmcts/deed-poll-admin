@@ -123,8 +123,13 @@ git diff --check
 ## Implementation Steps
 
 ### Task 0: Baseline
-- [ ] Run every validation command on this worktree (fresh `origin/master` plus the plan commit) and record that each is
+- [x] Run every validation command on this worktree (fresh `origin/master` plus the plan commit) and record that each is
   green and the test counts. If any is red, stop and report it.
+
+Done as: all four green on `cc857ef` (2026-12-18). `yarn lint` exit 0 (778 files, one Biome config-migration info);
+`yarn build` 8/8 tasks; the turbo test run 8/8 tasks with no skipped tests (Redis reachable): app 4,282 (213 files),
+deed-poll 2,125 (86), deed-poll-api-client 1,781 (27), cloud-native-platform 156, express-govuk-starter 136,
+express-session-postgres 85, simple-router 45, express-session-redis 7; `git diff --check` clean. No code changed.
 
 ### Task 1: Spec, wire, deferred contract, mock
 - [ ] Decisions 1, 2, 3 and 6's wire half: `openapi.json` (2-space JSON, then Biome, parsed equal to the raw artefact),
