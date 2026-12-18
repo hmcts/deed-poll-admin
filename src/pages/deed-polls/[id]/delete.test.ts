@@ -383,6 +383,7 @@ describe("application deletion confirmation page", () => {
       ["RETAINED_PERMANENTLY", "The application cannot be deleted", "marked to be kept permanently"],
       ["GAZETTE_EVIDENCE", "The application cannot be deleted", "London Gazette"],
       ["RETAINED_DEED_PAYLOAD", "The application cannot be deleted", "deed records that must be kept"],
+      ["CITIZEN_EVIDENCE_UNRESOLVED", "The application cannot be deleted", "Evidence the applicant uploaded online has not finished"],
       ["RETAINED_STAGED_UPLOADS", "The application cannot be deleted", "documents that must be kept"],
       ["DOCUMENT_STORAGE_UNRESOLVED", "The application cannot be deleted", "has not finished uploading"],
       ["CCD_CREATION_UNRESOLVED", "The application cannot be deleted", "case platform"],

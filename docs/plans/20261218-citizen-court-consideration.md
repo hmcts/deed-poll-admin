@@ -187,12 +187,21 @@ partial `deed-polls/citizen-request.njk` is a `govukInsetText` (`data-citizen-re
 - Test counts: deed-poll 2,125 → 2,137; app 4,282 → 4,297; deed-poll-api-client 1,790 unchanged.
 
 ### Task 3: Application deletion, e2e spec and docs
-- [ ] Decision 6 in `delete.ts` and its tests.
-- [ ] One e2e spec (`e2e-tests/tests/citizen-request.spec.ts`): a caseworker opens the seeded KBDP2026-1010, sees the
+- [x] Decision 6 in `delete.ts` and its tests.
+- [x] One e2e spec (`e2e-tests/tests/citizen-request.spec.ts`): a caseworker opens the seeded KBDP2026-1010, sees the
   panel and its reasons, follows "refer the case" and sees the panel above an unticked reasons list; axe on both
   pages. Write it; do not run it (it is run by hand after the plan).
-- [ ] `CLAUDE.md`: a short "Citizen court consideration" section (what the fields mean, null versus empty, flag only,
+- [x] `CLAUDE.md`: a short "Citizen court consideration" section (what the fields mean, null versus empty, flag only,
   where the panel is drawn and from which builder, the deletion code, the deferred operations, deploy order).
+
+Done as: the sentence and `REFUSAL_CODES` entry were already in `delete.ts` from Task 1, so this task added
+`CITIZEN_EVIDENCE_UNRESOLVED` to `delete.test.ts`'s per-code refusal table (its heading, its own sentence, no api prose,
+no resubmit). What differed from the plan:
+- **The e2e spec seeds its own case** through `POST /__mock/cases` with KBDP2026-1010's answers, rather than opening
+  the seeded KBDP2026-1010: the default e2e config's mock starts empty unless `yarn mock:seed` was run by hand. It runs
+  in `yarn test:e2e` (it raises nothing, so it moves no shared count) and adds a Welsh toggle check on the raise page.
+  Written and listed by Playwright (`--list`), not run.
+- Test counts: app 4,297 → 4,298; every other package unchanged (deed-poll 2,137, deed-poll-api-client 1,790).
 
 ## Success criteria
 

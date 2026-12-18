@@ -1230,6 +1230,40 @@ several files:
   and `/submit`). Admin never calls or mocks them; they are pinned in `deferred-contract.json`. See `SPEC-PROVENANCE.md`.
 - **Welsh is pending**: the new copy's `cy` mirrors `en`.
 
+## Citizen court consideration
+
+The online journey asks the applicant "Is there anything you want the court to consider?" (deed-poll-web#150), and api
+publishes the answer on the case detail (plan `docs/plans/20261218-citizen-court-consideration.md`; api#319, **deploy
+api first, then web#150, then this**). Facts that span several files:
+
+- **Null and empty are different answers.** `citizenConsiderations` lists the `ReferralReason` names the applicant
+  ticked (`NonPublication`, `DomesticAbuse`, `SeparatedOrEstranged`, `DeclarantRequirementsNotMet`, `Other`, in api's
+  order, `CITIZEN_CONSIDERATION` in `wire.ts`). **Null** means they were never asked (paper, staff-created, or submitted
+  before the question); **empty** means they said there is nothing. `citizenConsiderationDetails` is their own words, at
+  most 1,000 characters, null unless a reason was ticked. Both are `.nullish()` on the wire, and absent, null and empty
+  all show nothing. Evidence arrives as ordinary case documents typed "Evidence for a request to the court" (api's
+  fixed id `052f5cf9-2a97-50d6-b868-26956c12dfdf`).
+- **Flag only (Steve, 2026-12-17).** api raises no referral and changes no Gazette or referral field, and admin decides
+  nothing either: it pre-ticks no reason and copies nothing into `notes`. Neither field is in the field catalogue or any
+  edit tab; api lists both in `readOnlyFields`, and the mock refuses a create or PATCH naming either in api's words.
+- **One builder, one partial, two pages.** `buildCitizenRequest` (`libs/deed-poll/src/referrals/citizen-request.ts`)
+  returns null or the reasons, labelled by `REFERRAL_REASON_LABEL` in api's order, and the words split into lines;
+  `citizenRequestPanel` (`src/citizen-request/panel.ts`, copy in `content.ts`) adds the page copy and the link, and
+  `deed-polls/citizen-request.njk` draws a `govukInsetText`, one escaped paragraph per line, no `| safe`. The case page
+  draws it below the header, beside the awaiting-confirmation inset, linking "refer the case" only when the Referrals
+  tab offers a raise; the raise-a-referral page draws it above "Why are you referring this case?" from the case it
+  already reads, as plain text. No read was added to either page.
+- **Application deletion's `CITIZEN_EVIDENCE_UNRESOLVED`** (api#315: uploaded evidence not yet added to the case) has
+  its own sentence in `src/pages/deed-polls/[id]/delete.ts`, in `REFUSAL_CODES` and `DELETION_REFUSAL_CODE` in api's order.
+- **The spec refresh also carried api#315's citizen evidence operations** (`POST /caseworker/citizen-evidence/{id}/retry`,
+  the citizen document operations under `/citizen/applications/{id}/documents`) and their schemas. Admin never calls or
+  mocks them; they are pinned in `deferred-contract.json`, and the staff retry screen is a later plan. See
+  `SPEC-PROVENANCE.md`.
+- **The seed and e2e.** `yarn mock:seed` gives KBDP2026-1010 two reasons, two lines of words and one evidence document,
+  and keeps it out of the referral phase so "refer the case" is offered. `e2e-tests/tests/citizen-request.spec.ts`
+  (in `yarn test:e2e`) seeds its own case with the same answers.
+- **Welsh is pending**: `src/citizen-request` is on the extractor's `INCLUDE`, and its `cy` mirrors `en`.
+
 ## Case creation
 
 `caseCreation.enabled` (`CASE_CREATION_ENABLED`) is `true` everywhere except prod, where the chart sets it `false`
