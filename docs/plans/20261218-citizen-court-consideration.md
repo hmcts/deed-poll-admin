@@ -132,9 +132,37 @@ deed-poll 2,125 (86), deed-poll-api-client 1,781 (27), cloud-native-platform 156
 express-session-postgres 85, simple-router 45, express-session-redis 7; `git diff --check` clean. No code changed.
 
 ### Task 1: Spec, wire, deferred contract, mock
-- [ ] Decisions 1, 2, 3 and 6's wire half: `openapi.json` (2-space JSON, then Biome, parsed equal to the raw artefact),
+- [x] Decisions 1, 2, 3 and 6's wire half: `openapi.json` (2-space JSON, then Biome, parsed equal to the raw artefact),
   `SPEC-PROVENANCE.md`, `deferred-contract.json`, `wire.ts`, `contract.test.ts`.
-- [ ] Decision 7: the mock and the seed; mock tests for the fields' read-back, the PATCH/create refusal and the seed.
+- [x] Decision 7: the mock and the seed; mock tests for the fields' read-back, the PATCH/create refusal and the seed.
+
+Done as: the hash and size matched (`e506044a…`, 211,022 bytes), and the measured delta matched Decision 1's list exactly
+(now 68 paths, 93 operations, 124 schemas; `ApplicationSummaryResponse` also newly requires `action`, `deletable`, `id`,
+`paid` and `status`). `deferred-contract.json` was regenerated from the spec for every deferred key, so the changed
+`/citizen/applications*` operations and `ApplicationResponse`, `ApplicationSummaryResponse` and `DraftError` are re-pinned
+whole beside the four new operations and five new schemas. The wire's reason list is a new `CITIZEN_CONSIDERATION` in
+`wire.ts` (not exported from the package; Task 2 reads the type off the case), pinned to the items enum and to being a
+subset of `REFERRAL_REASON`. What differed from the plan:
+- **Decision 6's page half landed here, not in Task 3.** `delete.test.ts` already requires a sentence for every
+  admission code in `DELETION_REFUSAL_CODE`, so adding the code to the wire made it fail. The plan's sentence went
+  into `delete.ts`'s `en` and `REFUSAL_CODES` in api's order to keep the suite green. The mock's
+  `application-deletions.ts` needed api's own words for it too, from `DeletionRefusal.java`, or the build failed.
+  Task 3 still owns any test of its own for it.
+- **The mock lists the two citizen answers in `readOnlyFields` on every case**, after any seeded `feeReference`, as
+  api's `OnlineCaseFields.readOnly` does (the spec's description says "then always"). The refusal is api's
+  `CITIZEN_ANSWER_REFUSAL`, "This is the applicant's own answer from their online application and cannot be
+  changed.". It is checked on the raw body before the parse, one error per named field, null included, on both create
+  and patch, as api's `DeedPollSchemas.parse` does.
+- **The seed keeps KBDP2026-1010 out of the referral phase.** It was the first referrable case, so it got a `Decided`
+  referral with a confirmation wait, and a case with a live referral cannot have another raised. Task 3's e2e
+  follows "refer the case" on it. The referral phase now starts at KBDP2026-1020, and every other count is unchanged.
+  The evidence goes up through the contract's multipart upload (a JSON seed cannot carry bytes), and the seed now exits
+  non-zero unless the case reads back with its answers, the evidence and no live referral.
+- **No automated test runs the seed script.** It imports `@hmcts/deed-poll`'s `dist`, which `test:app` does not build
+  first. The mock tests cover what it relies on (HTTP seeding of both fields, the evidence type under api's fixed id,
+  an upload under it). The script was run once by hand against an in-process mock on a private port: exit 0, 57
+  cases, every existing count as before.
+- Test counts: deed-poll-api-client 1,781 → 1,790; every other package unchanged (app 4,282, deed-poll 2,125).
 
 ### Task 2: The panel on the case page and the raise-a-referral page
 - [ ] Decisions 4 and 5: the pure builder with its unit tests (null, empty, each reason, multi-line text, text with

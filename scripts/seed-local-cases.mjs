@@ -70,6 +70,18 @@ const READY_CASES = 26;
 const GAZETTE_BATCHES = 26;
 /** A made-up GOV.UK Pay-style payment ID (26 lower-case letters and digits) for the one seeded online application. */
 const ONLINE_PAYMENT_ID = "q9x2mock7online4payid8k3sd";
+/** Which Received case is the online application (KBDP2026-1010). */
+const ONLINE_CASE = 1;
+/**
+ * What the online applicant asked the court to consider (api#319), synthetic, in api's reason order. Two lines, so
+ * the panel's kept line breaks show. The online case is never referred by the seed, so "refer the case" is offered.
+ */
+const ONLINE_CONSIDERATIONS = {
+  citizenConsiderations: ["NonPublication", "DomesticAbuse"],
+  citizenConsiderationDetails: "Please do not publish my old name.\nMy former partner must not be able to find me."
+};
+/** api's fixed id for "Evidence for a request to the court" (V69), which the mock lists among its document types. */
+const CITIZEN_EVIDENCE_DOCUMENT_TYPE_ID = "052f5cf9-2a97-50d6-b868-26956c12dfdf";
 const DELIVERY_MANAGER_HEADERS = {
   authorization: `Bearer x.${Buffer.from(JSON.stringify({ sub: "seed.delivery-manager", roles: [DEEDPOLL_DELIVERY_MANAGER] })).toString("base64url")}.signature`
 };
@@ -95,7 +107,8 @@ const GROUPS = [
     // and referring one would put the dashboard's worklist somewhere a caseworker cannot act. Declared here
     // rather than sniffed from the label below: a label is there to be printed, and reading which group gets
     // referrals out of one means renaming a log line changes the fixture.
-    referrable: true,
+    // Every case but the online application, which is kept unreferred so its request to the court can be referred.
+    referrable: (n) => n !== ONLINE_CASE,
     build: (n) => ({
       type: must(DeedPollType, "DeedPollType", "Adult"),
       state: must(DeedPollState, "DeedPollState", "Received"),
@@ -105,8 +118,9 @@ const GROUPS = [
       // Every fourth one Urgent, so an enum condition has a minority to find rather than all or nothing.
       urgency: must(Urgency, "Urgency", n % 4 === 0 ? "Urgent" : "Normal"),
       // The first is an online application (api#304): its Fee reference is a made-up GOV.UK Pay payment ID that the
-      // edit form draws read-only. Seeded, because the mock has no citizen submission to derive it from.
-      ...(n === 1 ? { feeReference: ONLINE_PAYMENT_ID, readOnlyFields: ["feeReference"] } : {})
+      // edit form draws read-only, and it carries a request to the court (api#319). Seeded, because the mock has no
+      // citizen submission to derive either from.
+      ...(n === ONLINE_CASE ? { feeReference: ONLINE_PAYMENT_ID, readOnlyFields: ["feeReference"], ...ONLINE_CONSIDERATIONS } : {})
     })
   },
   {
@@ -253,6 +267,8 @@ if (!KEEP) {
 let seeded = 0;
 /** The ids the referral phase drives, in seeding order. Only the Received group is drawn from. */
 const referrable = [];
+/** The online application's id, which gets the evidence its applicant uploaded. */
+let onlineCaseId;
 
 for (const group of GROUPS) {
   for (let n = 1; n <= group.count; n++) {
@@ -273,12 +289,27 @@ for (const group of GROUPS) {
       process.exit(1);
     }
 
-    if (group.referrable) referrable.push((await response.json()).id);
+    const { id } = await response.json();
+    if (group.referrable?.(n)) referrable.push(id);
+    if (group.referrable && n === ONLINE_CASE) onlineCaseId = id;
     seeded++;
   }
 
   console.log(`${group.label.padEnd(28)} ${String(group.count).padStart(2)} case(s)`);
 }
+
+// The evidence the online applicant uploaded with their request, through the contract's own upload: a JSON seed
+// cannot carry a document's bytes. A synthetic one-page PDF.
+const evidence = new FormData();
+evidence.append("file", new Blob([Buffer.from("%PDF-1.4\n%%EOF\n")], { type: "application/pdf" }), "court-request-evidence.pdf");
+evidence.append("documentTypeId", CITIZEN_EVIDENCE_DOCUMENT_TYPE_ID);
+evidence.append("name", "Evidence for a request to the court");
+const uploaded = await fetch(`${BASE}/caseworker/cases/${onlineCaseId}/documents`, { method: "POST", body: evidence });
+if (!uploaded.ok) {
+  console.error(`Failed to upload the online application's evidence: ${uploaded.status} ${await uploaded.text()}`);
+  process.exit(1);
+}
+console.log("Online application KBDP2026-1010 asks the court to consider 2 reason(s), with 1 evidence document.");
 
 console.log("");
 
@@ -473,6 +504,10 @@ const urgentFirst = REFERRAL_PLAN.filter((phase) => phase.upTo === "Open" && pha
 const awaiting = await fetch(`${BASE}/caseworker/cases?filter=awaitingConfirmation&size=1`);
 const awaitingConfirmation = awaiting.ok ? (await awaiting.json()).total : undefined;
 
+// The online application read back as the case page reads it: its request to the court, its evidence, and no live
+// referral, since "refer the case" is offered only on a case without one.
+const online = await step("GET", `/caseworker/cases/${onlineCaseId}`, undefined, {}, "read the online application back");
+
 console.log(`\nSeeded ${seeded}. The list reports total=${total} across ${totalPages} page(s).`);
 console.log(
   `Referred ${referred}: ${returnedForAction} returned and need action, ${withAMaster} with Master Judge, ${waitingForAssignment} waiting to be sent.`
@@ -529,7 +564,14 @@ const mismatches = [
   KEEP || sentQueue.total === EXPECTED_WITH_A_MASTER ? null : `expected ${EXPECTED_WITH_A_MASTER} sent referral(s) but the queue lists ${sentQueue.total}.`,
   KEEP || awaitingConfirmation === CONFIRMATION_WAIT_DAYS.length
     ? null
-    : `expected ${CONFIRMATION_WAIT_DAYS.length} case(s) awaiting confirmation but the filter reports ${awaitingConfirmation}.`
+    : `expected ${CONFIRMATION_WAIT_DAYS.length} case(s) awaiting confirmation but the filter reports ${awaitingConfirmation}.`,
+  online.displayReference === reference("1", ONLINE_CASE) &&
+  JSON.stringify(online.citizenConsiderations) === JSON.stringify(ONLINE_CONSIDERATIONS.citizenConsiderations) &&
+  online.citizenConsiderationDetails === ONLINE_CONSIDERATIONS.citizenConsiderationDetails &&
+  online.documents.some((document) => document.documentType?.id === CITIZEN_EVIDENCE_DOCUMENT_TYPE_ID) &&
+  (online.currentReferralState ?? null) === null
+    ? null
+    : "the online application's request to the court, its evidence or its unreferred state differs from the seed."
 ].filter((mismatch) => mismatch !== null);
 
 if (mismatches.length > 0) {
