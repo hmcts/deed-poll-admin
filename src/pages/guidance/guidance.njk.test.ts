@@ -161,6 +161,7 @@ describe("one guide", () => {
     const page = guide("add-a-document", { persona: "caseworker" });
 
     expect(page).toContain(GUIDANCE_UNDER_REVIEW);
+    expect(page).not.toContain("being tested with caseworkers");
     expect(page).toContain('<a href="/guidance" class="govuk-back-link">All guidance</a>');
   });
 
