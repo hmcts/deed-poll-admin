@@ -77,6 +77,7 @@ export * from "./notes/notes-view.js";
 export * from "./notes/schemas.js";
 export * from "./notes/service.js";
 export * from "./referrals/awaiting-confirmation.js";
+export * from "./referrals/citizen-request.js";
 export * from "./referrals/direction-notice.js";
 export * from "./referrals/legacy-referral-view.js";
 export * from "./referrals/queue.js";

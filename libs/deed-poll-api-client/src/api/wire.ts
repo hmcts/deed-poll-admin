@@ -113,6 +113,13 @@ export const REFERRAL_REASON = [
 export const CONFIRMATION_OUTCOME = ["Confirmed", "Withdrawn"] as const;
 
 /**
+ * The referral reasons an applicant may ask the court to consider in the online journey (api#319), in api's order.
+ * A subset of `REFERRAL_REASON`, published on `citizenConsiderations`' array items, so `contract.test.ts` pins it
+ * explicitly: the property enum comparison does not reach items.
+ */
+export const CITIZEN_CONSIDERATION = ["NonPublication", "DomesticAbuse", "SeparatedOrEstranged", "DeclarantRequirementsNotMet", "Other"] as const;
+
+/**
  * The case-list filter keys, as api's own `LIST_FILTERS` table orders them.
  *
  * Lower case, unlike every vocabulary above: these are URL parameter values rather than stored option-set
@@ -281,6 +288,12 @@ const savedCaseSchema = z.object({
   // a read per row. Nullish because api publishes no `required` entry; absent reads as false. Informs, gates nothing.
   publicationChangesDirected: z.boolean().nullish(),
 
+  // What the applicant asked the court to consider online (api#319): null if never asked, empty if they said nothing.
+  // Nullish rather than strict so an api without #319, or one sending null where the spec types an array, reads as no
+  // request. Read-only: api lists both in `readOnlyFields` and refuses a write naming either, so no form sends them.
+  citizenConsiderations: z.array(z.enum(CITIZEN_CONSIDERATION)).nullish(),
+  citizenConsiderationDetails: z.string().nullish(),
+
   returnReason: z.string().nullish(),
   refundAmount: z.number().nullish(),
   dateOfRefund: wireDateTime.nullish(),
@@ -428,8 +441,8 @@ const caseDetailSchema = savedCaseSchema.extend({
    */
   gazetteWithheld: z.array(z.string()),
   /**
-   * The fields staff may not change on this case (api#304: `["feeReference"]` on an online application, whose Fee
-   * reference is its GOV.UK Pay payment ID). Optional so admin works against an api without it, where absent reads as
+   * The fields staff may not change on this case (api#304: `feeReference` on an online application, whose Fee
+   * reference is its GOV.UK Pay payment ID; api#319: always the two citizen answers). Optional so admin works against an api without it, where absent reads as
    * none; null is refused, since api's list is never null.
    */
   readOnlyFields: z.array(z.string()).optional(),
@@ -1591,7 +1604,7 @@ const documentPreviewErrorSchema = z.object({ code: z.enum(DOCUMENT_PREVIEW_ERRO
 
 /**
  * Application deletion (api#175, `docs/APPLICATION-DELETION.md`): the two reasons, the request's five statuses, the
- * twelve 409 codes and the `NeedsAttention` failures, each in api's declaration order. Only `Completed` means deleted.
+ * 409 codes and the `NeedsAttention` failures, each in api's declaration order. Only `Completed` means deleted.
  */
 export const DELETION_REASON = ["CREATED_IN_ERROR", "DUPLICATE"] as const;
 export const DELETION_STATUS = ["Pending", "InProgress", "AwaitingDisposal", "NeedsAttention", "Completed"] as const;
@@ -1600,6 +1613,7 @@ export const DELETION_REFUSAL_CODE = [
   "RETAINED_PERMANENTLY",
   "GAZETTE_EVIDENCE",
   "RETAINED_DEED_PAYLOAD",
+  "CITIZEN_EVIDENCE_UNRESOLVED",
   "RETAINED_STAGED_UPLOADS",
   "DOCUMENT_STORAGE_UNRESOLVED",
   "DOCUMENT_DELETION_UNRESOLVED",

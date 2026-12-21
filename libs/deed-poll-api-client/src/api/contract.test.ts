@@ -17,6 +17,7 @@ import { BANK_HOLIDAY_LIMITS, DOCUMENT_PREVIEW_LIMITS, MASTER_LIMITS, PROCESS_SE
 import deferredContract from "./deferred-contract.json";
 import {
   CAPABILITY,
+  CITIZEN_CONSIDERATION,
   DELETION_FAILURE,
   DELETION_NOTE_LIMITS,
   DELETION_REASON,
@@ -31,6 +32,7 @@ import {
   GAZETTE_REFUSAL_CODE,
   MI_GRANULARITY,
   MI_STAGE_INTERVAL,
+  REFERRAL_REASON,
   STRICT_RESPONSE_PROPERTIES,
   WIRE_SCHEMAS
 } from "./wire.js";
@@ -39,7 +41,8 @@ import {
  * Operations api publishes that admin deliberately does not call: the citizen's own drafts (api#293, served to another
  * service, with its own 403). They are pinned whole in `deferred-contract.json`, and kept out of the three
  * whole-document rules below that describe what admin's adapter relies on. The Gazette resend (api#292, #295) is
- * adopted: admin's resend page calls it.
+ * adopted: admin's resend page calls it. The staff retry of a citizen's evidence (`/caseworker/citizen-evidence/…`,
+ * api#315) is deferred too, pinned whole, but under `/caseworker/` so those rules still reach it.
  */
 const isNotAdopted = (route: string): boolean => route.startsWith("/citizen/");
 
@@ -507,6 +510,26 @@ describe("openapi.json and the wire schemas", () => {
       expect(schemas.CaseSummaryResponse.properties?.readOnlyFields).toBeUndefined();
       expect(WIRE_SCHEMAS.CaseDetailResponse.shape.readOnlyFields.safeParse(undefined).success).toBe(true);
       expect(WIRE_SCHEMAS.CaseDetailResponse.shape.readOnlyFields.safeParse(["feeReference"]).success).toBe(true);
+    });
+
+    it("should publish the citizen's court considerations on both case responses, in api's reason order", () => {
+      for (const name of ["CaseDetailResponse", "SavedCaseResponse"]) {
+        const properties = schemas[name].properties ?? {};
+        expect(properties.citizenConsiderations?.items?.enum, name).toEqual([...CITIZEN_CONSIDERATION]);
+        expect(properties.citizenConsiderationDetails, name).toMatchObject({ type: ["string", "null"] });
+        expect(schemas[name].required ?? [], name).not.toContain("citizenConsiderations");
+      }
+      for (const reason of CITIZEN_CONSIDERATION) expect(REFERRAL_REASON).toContain(reason);
+      expect(schemas.CaseSummaryResponse.properties?.citizenConsiderations).toBeUndefined();
+      expect(schemas.UpdateCaseRequest.properties?.citizenConsiderations).toBeUndefined();
+      expect(schemas.CreateCaseRequest.properties?.citizenConsiderations).toBeUndefined();
+    });
+
+    it("should read the citizen's court considerations as absent, null, empty or a list of the five reasons", () => {
+      const shape = WIRE_SCHEMAS.CaseDetailResponse.shape;
+      for (const value of [undefined, null, [], ["NonPublication", "Other"]]) expect(shape.citizenConsiderations.safeParse(value).success).toBe(true);
+      expect(shape.citizenConsiderations.safeParse(["Minor"]).success).toBe(false);
+      for (const value of [undefined, null, "Line one\nLine two"]) expect(shape.citizenConsiderationDetails.safeParse(value).success).toBe(true);
     });
 
     it("should publish feeAmountPence as nullable on the read and optional but never null on the write, both 1 to 100000", () => {

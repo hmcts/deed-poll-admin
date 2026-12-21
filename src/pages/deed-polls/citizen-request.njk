@@ -1,0 +1,33 @@
+{#
+  What the applicant asked the court to consider online, drawn by the case page and the raise-a-referral page from the
+  model `src/citizen-request/panel.ts` builds, words included. A partial: it has no `.ts` beside it, so `simple-router`
+  ignores it. Import it directory-qualified.
+
+  The applicant's words are escaped like any other `{{ }}`, one line per paragraph so their line breaks survive; never
+  `| safe` them.
+#}
+{% from "govuk/components/inset-text/macro.njk" import govukInsetText %}
+
+{% macro citizenRequest(panel) %}
+  {% if panel %}
+    {% set requestHtml %}
+      <h2 class="govuk-heading-m">{{ panel.content.heading }}</h2>
+      <ul class="govuk-list govuk-list--bullet">
+        {% for reason in panel.reasons %}
+          <li>{{ reason }}</li>
+        {% endfor %}
+      </ul>
+      {% if panel.detailLines.length %}
+        <p class="govuk-body govuk-!-font-weight-bold govuk-!-margin-bottom-1">{{ panel.content.detailsLabel }}</p>
+        <div data-citizen-request-details>
+          {% for line in panel.detailLines %}
+            <p class="govuk-body govuk-!-margin-bottom-1">{{ line }}</p>
+          {% endfor %}
+        </div>
+      {% endif %}
+      <p class="govuk-body govuk-!-margin-top-4">{{ panel.content.notReferredBefore }}{% if panel.referHref %}<a class="govuk-link" href="{{ panel.referHref }}">{{ panel.content.notReferredLink }}</a>{% else %}{{ panel.content.notReferredLink }}{% endif %}{{ panel.content.notReferredAfter }}</p>
+      <p class="govuk-body govuk-!-margin-bottom-0">{{ panel.content.evidence }}</p>
+    {% endset %}
+    {{ govukInsetText({ html: requestHtml, attributes: { "data-citizen-request": "" } }) }}
+  {% endif %}
+{% endmacro %}

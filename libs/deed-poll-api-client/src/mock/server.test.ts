@@ -9,11 +9,14 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { WIRE_SCHEMAS } from "../api/wire.js";
-import { MOCK_DOCUMENT_TYPES, MOCK_EMAIL_HISTORY } from "./fixtures.js";
+import { CITIZEN_EVIDENCE_DOCUMENT_TYPE_ID, MOCK_DOCUMENT_TYPES, MOCK_EMAIL_HISTORY } from "./fixtures.js";
 import { type MockCase, type RunningMockApi, startMockApi } from "./server.js";
 
 /** `server.ts`'s `MOCK_USER_NAME` — who a write with no token forwarded is attributed to. */
 const MOCK_CASEWORKER = "Mock Caseworker";
+
+/** api#319's two citizen answers, which api lists in `readOnlyFields` on every case after the online Fee reference. */
+const CITIZEN_ANSWERS = ["citizenConsiderations", "citizenConsiderationDetails"];
 
 /** The direction a judge recorded, which is what `judges_reason` arrives pre-populated with. */
 const JUDGES_REASON = "The evidence supplied does not establish the applicant's identity.";
@@ -186,9 +189,9 @@ describe("an online application's read-only Fee reference (api#304)", () => {
     expect(response.status).toBe(200);
     expect(saved.newSurname).toBe("Amended");
 
-    expect(online.readOnlyFields).toEqual(["feeReference"]);
-    expect((await get(`/caseworker/cases/${online.id}`)).readOnlyFields).toEqual(["feeReference"]);
-    expect((await get(`/caseworker/cases/${paper.id}`)).readOnlyFields).toEqual([]);
+    expect(online.readOnlyFields).toEqual(["feeReference", ...CITIZEN_ANSWERS]);
+    expect((await get(`/caseworker/cases/${online.id}`)).readOnlyFields).toEqual(["feeReference", ...CITIZEN_ANSWERS]);
+    expect((await get(`/caseworker/cases/${paper.id}`)).readOnlyFields).toEqual(CITIZEN_ANSWERS);
     expect(saved).not.toHaveProperty("readOnlyFields");
     expect((await get("/caseworker/cases")).cases[0]).not.toHaveProperty("readOnlyFields");
   });
@@ -219,6 +222,79 @@ describe("an online application's read-only Fee reference (api#304)", () => {
     expect(same.status).toBe(200);
     expect(changed.status).toBe(200);
     expect((await get(`/caseworker/cases/${paper.id}`)).feeReference).toBe("PAPER-2");
+  });
+});
+
+describe("what the applicant asked the court to consider (api#319)", () => {
+  const REQUEST = {
+    citizenConsiderations: ["NonPublication", "DomesticAbuse"],
+    citizenConsiderationDetails: "Please do not publish my old name.\nMy former partner must not find me."
+  };
+  const REFUSAL = "This is the applicant's own answer from their online application and cannot be changed.";
+
+  it("should read the seeded answers back on the detail and the saved case, and leave them off the list", async () => {
+    const seeded = await (await post("/__mock/cases", REQUEST)).json();
+
+    const read = await get(`/caseworker/cases/${seeded.id}`);
+    const saved = await (await patch(`/caseworker/cases/${seeded.id}`, { newSurname: "Amended" })).json();
+
+    expect(read).toMatchObject(REQUEST);
+    expect(saved).toMatchObject(REQUEST);
+    expect(WIRE_SCHEMAS.CaseDetailResponse.safeParse(read).success).toBe(true);
+    expect((await get("/caseworker/cases")).cases[0]).not.toHaveProperty("citizenConsiderations");
+  });
+
+  it("should keep never-asked and nothing-to-consider apart, defaulting to absent", async () => {
+    const paper = await (await post("/__mock/cases", { newForename: "Paper" })).json();
+    const answeredNothing = await (await post("/__mock/cases", { citizenConsiderations: [] })).json();
+
+    expect((await get(`/caseworker/cases/${paper.id}`)).citizenConsiderations ?? null).toBeNull();
+    expect((await get(`/caseworker/cases/${answeredNothing.id}`)).citizenConsiderations).toEqual([]);
+  });
+
+  it.each([
+    ["citizenConsiderations", ["Other"]],
+    ["citizenConsiderations", null],
+    ["citizenConsiderationDetails", "Changed"]
+  ])("should refuse a patch naming %s (%j) in api's words, writing nothing", async (field, value) => {
+    const seeded = await (await post("/__mock/cases", REQUEST)).json();
+
+    const response = await patch(`/caseworker/cases/${seeded.id}`, { [field]: value, newSurname: "Amended" });
+
+    expect(response.status).toBe(400);
+    expect((await response.json()).errors).toEqual([{ field, message: REFUSAL }]);
+    const read = await get(`/caseworker/cases/${seeded.id}`);
+    expect(read).toMatchObject(REQUEST);
+    expect(read.newSurname).not.toBe("Amended");
+  });
+
+  it("should refuse a create naming either answer, one error per field, allocating no reference", async () => {
+    const response = await post("/caseworker/cases", { dateReceived: "2026-03-10", ...REQUEST });
+
+    expect(response.status).toBe(400);
+    expect((await response.json()).errors).toEqual([
+      { field: "citizenConsiderations", message: REFUSAL },
+      { field: "citizenConsiderationDetails", message: REFUSAL }
+    ]);
+    expect((await get("/caseworker/cases")).cases).toEqual([]);
+  });
+
+  it("should list api's evidence type under its fixed id, so the applicant's upload can be filed under it", async () => {
+    const seeded = await (await post("/__mock/cases", REQUEST)).json();
+    const form = new FormData();
+    form.append("file", new Blob([Buffer.from("%PDF-1.4\n%%EOF\n")], { type: "application/pdf" }), "evidence.pdf");
+    form.append("documentTypeId", CITIZEN_EVIDENCE_DOCUMENT_TYPE_ID);
+
+    const uploaded = await fetch(`${mock.url}/caseworker/cases/${seeded.id}/documents`, { method: "POST", body: form });
+
+    expect(uploaded.status).toBe(201);
+    expect(await get("/caseworker/document-types")).toContainEqual({
+      id: "052f5cf9-2a97-50d6-b868-26956c12dfdf",
+      name: "Evidence for a request to the court",
+      applicableMaritalStatuses: [],
+      applicableTypes: []
+    });
+    expect((await get(`/caseworker/cases/${seeded.id}`)).documents[0].documentType.name).toBe("Evidence for a request to the court");
   });
 });
 
