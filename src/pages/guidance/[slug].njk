@@ -11,9 +11,6 @@
     {{ govukNotificationBanner({ titleText: underReviewTitle, text: underReview }) }}
 
     <h1 class="govuk-heading-l">{{ guide.title }}</h1>
-    {% if guide.isProvisional %}
-      <p class="govuk-body"><strong class="govuk-tag govuk-tag--yellow">{{ provisional }}</strong></p>
-    {% endif %}
     <p class="govuk-body-l">{{ guide.summary }}</p>
 
     {% include "guidance/blocks.njk" %}

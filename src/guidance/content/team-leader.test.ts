@@ -70,13 +70,6 @@ describe("guidance/content/team-leader", () => {
     expect(TEAM_LEADER_GUIDES.filter((guide) => guideFor(JUDGE, guide.slug) !== undefined)).toEqual([]);
   });
 
-  it("should tag the Gazette and team checks guides provisional, because they hold the B6 and B5 rules", () => {
-    expect(TEAM_LEADER_GUIDES.filter((guide) => guide.provisional === true).map((guide) => guide.slug)).toEqual([
-      "sending-notices-to-the-gazette",
-      "checking-the-teams-work"
-    ]);
-  });
-
   it("should list the five Gazette checks and the four workbooks", () => {
     // Arrange
     const gazette = TEAM_LEADER_GUIDES.find((guide) => guide.slug === "sending-notices-to-the-gazette");

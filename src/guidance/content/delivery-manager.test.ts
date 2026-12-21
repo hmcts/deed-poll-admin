@@ -52,7 +52,6 @@ describe("guidance/content/delivery-manager", () => {
     const warning = deletion?.blocks.find((block) => block.kind === "callout");
 
     // Assert
-    expect(deletion?.provisional).toBe(true);
     expect(warning?.kind === "callout" ? warning.text : "").toContain("does not mean the deletion has finished");
   });
 
