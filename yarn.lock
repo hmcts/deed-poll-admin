@@ -6314,7 +6314,22 @@ __metadata:
   languageName: node
   linkType: hard
 
-"tsx@npm:*, tsx@npm:4.23.15":
+"tsx@npm:*":
+  version: 4.23.18
+  resolution: "tsx@npm:4.23.18"
+  dependencies:
+    esbuild: "npm:~0.28.0"
+    fsevents: "npm:~2.3.3"
+  dependenciesMeta:
+    fsevents:
+      optional: true
+  bin:
+    tsx: dist/cli.mjs
+  checksum: 10c0/da883e70968bf5a4547671490a05de299d0239e08bcd920854688775f93bfbe39b385601f140d9202eb5ae125c776810791955e03cd1bc42f6b3ac264529f074
+  languageName: node
+  linkType: hard
+
+"tsx@npm:4.23.15":
   version: 4.23.15
   resolution: "tsx@npm:4.23.15"
   dependencies:
